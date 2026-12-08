@@ -24,7 +24,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 
 | Phase | Goal | Status |
 |---|---|---|
-| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | in progress (T1–T4, T6 done; T8 built, check waiting; T5 building, then T7: both change `ci.yml`) |
+| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | in progress (T1–T6 done; T8 built, check waiting; T7 building) |
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 building) |
 | 2 | The critique's fixes (the owner's picks, at most 8) | not started |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
