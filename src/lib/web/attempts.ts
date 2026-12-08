@@ -85,24 +85,30 @@ export async function tryToFit<M extends Made>(tries: Tries<M>): Promise<Tried<M
   const notes: string[] = [];
   let videoKbps = tries.videoKbps;
   let made: M | null = null;
-  for (let n = 0; n <= planner.sizeRetries; n++) {
-    signal?.throwIfAborted();
-    const began = performance.now();
-    const over: M | null = made;
-    made = await encode(n, videoKbps);
-    // An attempt that came out over is never kept.
-    await over?.drop();
-    const size = made.blob.size;
-    attempts.push({ videoKbps, bytes: size, seconds: (performance.now() - began) / 1000 });
-    if (size <= target) break;
-    const previous = attempts[attempts.length - 2];
-    if (previous && size > previous.bytes * FLOOR_SHRINK) {
-      notes.push(`The encoder won't go below ${Math.round((size * 8) / 1000 / duration)} kbps here.`);
-      break;
+  try {
+    for (let n = 0; n <= planner.sizeRetries; n++) {
+      signal?.throwIfAborted();
+      const began = performance.now();
+      const over: M | null = made;
+      made = await encode(n, videoKbps);
+      // An attempt that came out over is never kept.
+      await over?.drop();
+      const size = made.blob.size;
+      attempts.push({ videoKbps, bytes: size, seconds: (performance.now() - began) / 1000 });
+      if (size <= target) break;
+      const previous = attempts[attempts.length - 2];
+      if (previous && size > previous.bytes * FLOOR_SHRINK) {
+        notes.push(`The encoder won't go below ${Math.round((size * 8) / 1000 / duration)} kbps here.`);
+        break;
+      }
+      if (n === planner.sizeRetries) break;
+      videoKbps = planner.lowerBitrate(videoKbps, size, target, duration);
+      onRetry?.(n + 1, (size / target - 1) * 100, videoKbps);
     }
-    if (n === planner.sizeRetries) break;
-    videoKbps = planner.lowerBitrate(videoKbps, size, target, duration);
-    onRetry?.(n + 1, (size / target - 1) * 100, videoKbps);
+  } catch (error) {
+    // Canceled or failed: the last finished attempt was over, so it goes too.
+    await made?.drop();
+    throw error;
   }
   return { made: made!, attempts, under: made!.blob.size <= target, notes };
 }

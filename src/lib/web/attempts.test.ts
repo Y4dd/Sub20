@@ -113,10 +113,11 @@ describe("tryToFit", () => {
     assert.equal(fake.encoded.length, 1);
   });
 
-  it("passes a failed retry on", async () => {
+  it("passes a failed retry on, and drops the attempt that was over", async () => {
     const { tried, fake } = run([2000]);
     await assert.rejects(tried, /not scripted/);
     assert.deepEqual(fake.encoded, [1000, 800]);
+    assert.deepEqual(fake.dropped, [0]);
   });
 
   it("stops between attempts once canceled", async () => {
@@ -133,6 +134,7 @@ describe("tryToFit", () => {
     });
     await assert.rejects(tried, { name: "AbortError" });
     assert.deepEqual(fake.encoded, [1000], "no second encode after cancel");
+    assert.deepEqual(fake.dropped, [0], "the over attempt isn't left behind");
   });
 });
 
