@@ -8,7 +8,8 @@ import {
   type AudioCodec, type VideoSample,
 } from "mediabunny";
 import type { Codec, MediaInfo, Plan } from "../types";
-import { LADDER, gpuTakes, scaled } from "./gpu";
+import { gpuTakes } from "./gpu";
+import { onTheGpu, tryToFit, type Attempt } from "./attempts";
 import { Mixer, RATE } from "./mix";
 import { DISK_FROM_BYTES, newResult, resultsFolder } from "./store";
 import { loadPlanner } from "./planner";
@@ -47,11 +48,7 @@ function toOrdinaryColour(width: number, height: number) {
   };
 }
 
-export interface Attempt {
-  videoKbps: number;
-  bytes: number;
-  seconds: number;
-}
+export type { Attempt };
 
 export interface Fitted {
   /** The plan as encoded: smaller than asked when the GPU couldn't take the size. */
@@ -77,30 +74,6 @@ export interface FitEvents {
   onRetry?: (attempt: number, overPercent: number, videoKbps: number) => void;
   /** Stops the encode; `fit` then throws an `AbortError`. */
   signal?: AbortSignal;
-}
-
-/** A retry that shrinks the file by less than this means the encoder is at its floor (as in `crates/core/src/engine.rs`). */
-const FLOOR_SHRINK = 0.95;
-
-/**
- * The plan at the largest size the GPU can take, at the same frame rate.
- * The backend plans within what the GPU takes (`gpu.ts`), so this changes
- * nothing then; it is the safety net for a GPU that refuses the exact
- * bitrate, or a plan made without asking.
- */
-async function onTheGpu(source: MediaInfo, plan: Plan, fps: number, codec: Codec): Promise<{ plan: Plan; note: string | null } | null> {
-  if (await gpuTakes(codec, plan.width, plan.height, plan.videoKbps, fps)) return { plan, note: null };
-  const asked = Math.min(plan.width, plan.height);
-  for (const side of LADDER.filter((s) => s < asked)) {
-    const { width, height } = scaled(source, side);
-    if (await gpuTakes(codec, width, height, plan.videoKbps, fps)) {
-      return {
-        plan: { ...plan, width, height, scaled: true },
-        note: `Scaled to ${side}p: this GPU can't encode ${asked}p at ${Math.round(fps)} fps.`,
-      };
-    }
-  }
-  return null;
 }
 
 /** Reads what the planner needs from a file. */
@@ -161,7 +134,7 @@ export async function fit(
   const notes: string[] = [];
   let hardware = settings.hardware;
   if (hardware !== "prefer-software") {
-    const gpu = await onTheGpu(source, plan, fps, settings.codec);
+    const gpu = await onTheGpu(source, plan, fps, settings.codec, gpuTakes);
     if (gpu) {
       plan = gpu.plan;
       if (gpu.note) notes.push(gpu.note);
@@ -171,33 +144,23 @@ export async function fit(
     }
   }
 
-  const attempts: Attempt[] = [];
-  let videoKbps = plan.videoKbps;
-  let made: Made | null = null;
   // Large results go to disk, so a 1 GB limit doesn't hold a 1 GB file in memory.
   const folder = (plan.targetBytes ?? plan.expectedBytes) >= DISK_FROM_BYTES ? await resultsFolder() : null;
-  for (let n = 0; n <= planner.sizeRetries; n++) {
-    const began = performance.now();
-    const over = made;
-    made = await encode(file, source, plan, fps, videoKbps, audio, { ...settings, hardware }, folder, (f) => onProgress?.(n, f), signal);
-    // An attempt that came out over is never kept.
-    await over?.drop();
-    const blob = made.blob;
-    attempts.push({ videoKbps, bytes: blob.size, seconds: (performance.now() - began) / 1000 });
-    if (blob.size <= target) break;
-    const previous = attempts[attempts.length - 2];
-    if (previous && blob.size > previous.bytes * FLOOR_SHRINK) {
-      notes.push(`The encoder won't go below ${Math.round((blob.size * 8) / 1000 / plan.duration)} kbps here.`);
-      break;
-    }
-    if (n === planner.sizeRetries) break;
-    videoKbps = planner.lowerBitrate(videoKbps, blob.size, target, plan.duration);
-    onRetry?.(n + 1, (blob.size / target - 1) * 100, videoKbps);
-  }
+  const encoding = { ...settings, hardware };
+  const tried = await tryToFit({
+    videoKbps: plan.videoKbps,
+    target,
+    duration: plan.duration,
+    planner,
+    encode: (n, videoKbps) => encode(file, source, plan, fps, videoKbps, audio, encoding, folder, (f) => onProgress?.(n, f), signal),
+    onRetry,
+    signal,
+  });
+  notes.push(...tried.notes);
 
   const gpu = hardware === "prefer-hardware";
-  const { blob, drop } = made!;
-  return { plan, fps, attempts, blob, drop, under: blob.size <= target, audio, hardware: gpu, notes };
+  const { blob, drop } = tried.made;
+  return { plan, fps, attempts: tried.attempts, blob, drop, under: tried.under, audio, hardware: gpu, notes };
 }
 
 /** One attempt's file, and how to delete it. */

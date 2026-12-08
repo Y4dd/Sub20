@@ -1,0 +1,183 @@
+// Lite's retry loop and GPU step-down (`attempts.ts`), with a fake encoder
+// that returns sizes. The planner is a stub with the wasm planner's contract
+// (`planner.ts`): `lowerBitrate` answers from a script and records what it
+// was asked, so these tests check the loop, not the rule (`plan.rs` tests
+// that), and `sizeRetries: 2` mirrors `SIZE_RETRIES`.
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { MediaInfo, Plan } from "../types";
+import { onTheGpu, tryToFit, type Made } from "./attempts.ts";
+
+const TARGET = 1000;
+const DURATION = 10;
+
+/** A fake encoder: each attempt returns the next size, and the test sees what was encoded and dropped. */
+function encoder(sizes: number[]) {
+  const encoded: number[] = [];
+  const dropped: number[] = [];
+  const files: Made[] = [];
+  const encode = async (attempt: number, videoKbps: number) => {
+    assert.equal(attempt, encoded.length, "attempts count from 0");
+    encoded.push(videoKbps);
+    if (attempt >= sizes.length) throw new Error("not scripted");
+    const file: Made = { blob: { size: sizes[attempt] }, drop: async () => void dropped.push(attempt) };
+    files.push(file);
+    return file;
+  };
+  return { encode, encoded, dropped, files };
+}
+
+/** The planner's retry rule, scripted: each call answers the next of `answers`. */
+function planner(answers: number[]) {
+  const asked: [number, number, number, number][] = [];
+  return {
+    asked,
+    sizeRetries: 2,
+    lowerBitrate(videoKbps: number, size: number, target: number, duration: number) {
+      asked.push([videoKbps, size, target, duration]);
+      return answers[asked.length - 1];
+    },
+  };
+}
+
+function run(sizes: number[], answers: number[] = [800, 600], target = TARGET) {
+  const fake = encoder(sizes);
+  const rule = planner(answers);
+  const retries: [number, number, number][] = [];
+  const tried = tryToFit({
+    videoKbps: 1000,
+    target,
+    duration: DURATION,
+    planner: rule,
+    encode: fake.encode,
+    onRetry: (attempt, overPercent, videoKbps) => retries.push([attempt, overPercent, videoKbps]),
+  });
+  return { tried, fake, rule, retries };
+}
+
+describe("tryToFit", () => {
+  it("keeps a first attempt that fits and asks for no retry", async () => {
+    const { tried, fake, rule, retries } = run([900]);
+    const result = await tried;
+    assert.equal(result.under, true);
+    assert.equal(result.made, fake.files[0]);
+    assert.deepEqual(fake.encoded, [1000]);
+    assert.deepEqual(result.attempts.map((a) => [a.videoKbps, a.bytes]), [[1000, 900]]);
+    assert.deepEqual([rule.asked, retries, fake.dropped, result.notes], [[], [], [], []]);
+  });
+
+  it("counts the limit itself as under, and one byte over as over", async () => {
+    assert.equal((await run([TARGET]).tried).under, true);
+    const over = run([TARGET + 1, 900]);
+    const result = await over.tried;
+    assert.equal(result.attempts.length, 2);
+    assert.deepEqual(over.fake.dropped, [0]);
+  });
+
+  it("retries at the planner's bitrate and never keeps the attempt that was over", async () => {
+    const { tried, fake, rule, retries } = run([1200, 950]);
+    const result = await tried;
+    assert.equal(result.under, true);
+    assert.deepEqual(rule.asked, [[1000, 1200, TARGET, DURATION]]);
+    assert.deepEqual(fake.encoded, [1000, 800], "the planner's answer is the next encode's bitrate");
+    assert.deepEqual(retries.map(([attempt, over, kbps]) => [attempt, Math.round(over), kbps]), [[1, 20, 800]]);
+    assert.deepEqual(fake.dropped, [0], "the over attempt dropped once, the kept one not");
+    assert.equal(result.made, fake.files[1]);
+  });
+
+  it("tries SIZE_RETRIES more times, then hands the last over back as over", async () => {
+    const { tried, fake, rule, retries } = run([2000, 1500, 1100]);
+    const result = await tried;
+    assert.equal(result.under, false, "never reported under");
+    assert.equal(result.attempts.length, rule.sizeRetries + 1);
+    assert.deepEqual(fake.encoded, [1000, 800, 600]);
+    assert.equal(rule.asked.length, 2, "not asked after the last try");
+    assert.deepEqual(retries.map(([attempt, , kbps]) => [attempt, kbps]), [[1, 800], [2, 600]]);
+    assert.deepEqual(fake.dropped, [0, 1], "the last is the caller's to drop");
+    assert.equal(result.made, fake.files[2]);
+  });
+
+  it("stops when a retry shrinks the file by less than 5%", async () => {
+    const { tried, fake, rule } = run([2000, 1950]);
+    const result = await tried;
+    assert.equal(result.under, false);
+    assert.deepEqual(fake.encoded, [1000, 800]);
+    assert.equal(rule.asked.length, 1);
+    assert.deepEqual(result.notes, ["The encoder won't go below 2 kbps here."]);
+  });
+
+  it("encodes once with no limit", async () => {
+    const { tried, fake } = run([5_000_000], [], Infinity);
+    assert.equal((await tried).under, true);
+    assert.equal(fake.encoded.length, 1);
+  });
+
+  it("passes a failed retry on", async () => {
+    const { tried, fake } = run([2000]);
+    await assert.rejects(tried, /not scripted/);
+    assert.deepEqual(fake.encoded, [1000, 800]);
+  });
+
+  it("stops between attempts once canceled", async () => {
+    const stop = new AbortController();
+    const fake = encoder([2000, 1500]);
+    const tried = tryToFit({
+      videoKbps: 1000,
+      target: TARGET,
+      duration: DURATION,
+      planner: planner([800, 600]),
+      encode: fake.encode,
+      onRetry: () => stop.abort(),
+      signal: stop.signal,
+    });
+    await assert.rejects(tried, { name: "AbortError" });
+    assert.deepEqual(fake.encoded, [1000], "no second encode after cancel");
+  });
+});
+
+const source = (width: number, height: number) => ({ displayWidth: width, displayHeight: height }) as MediaInfo;
+const plan = (width: number, height: number) =>
+  ({ width, height, videoKbps: 5000, scaled: false }) as Plan;
+
+/** A GPU that takes sizes whose short side is at most `most`, and records what it was asked. */
+function gpu(most: number) {
+  const asked: string[] = [];
+  const takes = async (codec: string, width: number, height: number, kbps: number, fps: number) => {
+    asked.push(`${codec} ${width}x${height} ${kbps} ${fps}`);
+    return Math.min(width, height) <= most;
+  };
+  return { asked, takes };
+}
+
+describe("onTheGpu", () => {
+  it("keeps a plan the GPU takes", async () => {
+    const p = plan(1920, 1080);
+    const { asked, takes } = gpu(1080);
+    assert.deepEqual(await onTheGpu(source(1920, 1080), p, 60, "h264", takes), { plan: p, note: null });
+    assert.deepEqual(asked, ["h264 1920x1080 5000 60"]);
+  });
+
+  it("steps down the ladder to the first size the GPU takes", async () => {
+    const { asked, takes } = gpu(1080);
+    const stepped = await onTheGpu(source(2560, 1440), plan(2560, 1440), 59.94, "av1", takes);
+    assert.deepEqual(stepped, {
+      plan: { width: 1920, height: 1080, videoKbps: 5000, scaled: true },
+      note: "Scaled to 1080p: this GPU can't encode 1440p at 60 fps.",
+    });
+    assert.deepEqual(asked, ["av1 2560x1440 5000 59.94", "av1 1920x1080 5000 59.94"]);
+  });
+
+  it("steps a portrait video down by its short side", async () => {
+    const { takes } = gpu(720);
+    const stepped = await onTheGpu(source(1080, 1920), plan(1080, 1920), 30, "hevc", takes);
+    assert.equal(stepped?.note, "Scaled to 720p: this GPU can't encode 1080p at 30 fps.");
+    assert.deepEqual([stepped?.plan.width, stepped?.plan.height], [720, 1280]);
+  });
+
+  it("gives up when the GPU takes no size", async () => {
+    const { asked, takes } = gpu(0);
+    assert.equal(await onTheGpu(source(1280, 720), plan(1280, 720), 30, "h264", takes), null);
+    assert.equal(asked.length, 1 + 3, "the plan, then 480p, 360p and 240p");
+  });
+});
