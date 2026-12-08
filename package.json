@@ -8,13 +8,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check": "npm run check:ui && npm run check:rust",
+    "check:ui": "svelte-check --tsconfig ./tsconfig.json && node --test \"scripts/**/*.test.mts\" \"src/**/*.test.ts\"",
+    "check:rust": "node scripts/cargo.mjs fmt --all --check && node scripts/cargo.mjs clippy --workspace --all-targets --locked -- -D warnings && node scripts/cargo.mjs test --workspace --lib --bins --locked",
     "tauri": "tauri",
     "set-version": "node scripts/set-version.mjs",
     "build:web": "node scripts/build-plan-wasm.mjs && vite build --mode web",
     "status": "node scripts/status.mts",
     "task": "node scripts/task.mts",
-    "test:scripts": "node --test scripts/status.test.mts scripts/task.test.mts",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

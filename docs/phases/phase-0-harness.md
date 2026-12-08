@@ -17,12 +17,14 @@ New features, refactors beyond what a seam needs, the critique itself, site chec
 
 **Order:** wave 1: T1, T6, T8. Wave 2 (after T1): T2, T3, T4. Wave 3 (after T4): T5, T7 (T4 and T7 share `ci.yml`). T2 and T3 add test files only: T1's glob picks them up, so they never touch `package.json`. Check budget: 25 of 30 minutes (T8).
 
-### P0-T1: One `check`, the hook, CI on it
+### P0-T1: One `check`, the hook, CI on it [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 Replace `check` (today `svelte-check` only) with `check:ui` (svelte-check + `node --test` over a glob, `scripts/**/*.test.mts` and `src/**/*.test.ts`, so later tasks add tests without editing `package.json`) and `check:rust` (`cargo fmt --all --check`, `clippy --workspace --all-targets --locked -D warnings`, `cargo test --workspace --lib --bins --locked`; e2e stays CI-only). `src-tauri` needs `dist/`, so build it first when missing. Cargo must default to `%LOCALAPPDATA%\sub20-target` on the owner's machine without an env var, so the workers' worktrees share one build instead of each building cold: a small `scripts/cargo.mjs` wrapper (a committed `.cargo/config.toml` can't, per the audit), keeping the generic hook untouched. In the same commit move CI's Interface job to Node 24 running `check:ui`.
 
 **Acceptance.** Automated: `npm run check` passes on Windows warm in under about 3 minutes; it also passes in a fresh worktree with no `dist/`, and in two worktrees sharing one `CARGO_TARGET_DIR` (cargo's lock serialises them; say how long the second waits); CI green; a push from a fresh `npm ci` runs the hook. Manual (the owner): none.
+
+**Built:** `check` is `check:ui && check:rust`; `test:scripts` is gone, since the glob covers it. `scripts/cargo.mjs` defaults `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\sub20-target` on Windows (a set one wins; elsewhere cargo keeps its own) and builds `dist/` with `vite build` when `dist/index.html` is missing. The brief assumed cargo's lock serialises worktrees, but it doesn't: worktrees write the same file names (cargo's hash ignores the workspace path), and cargo lets its lock go before `cargo test` runs the binaries, so a second worktree linked over the first's running test binary (LNK1104). So each cargo call through the wrapper, except `fmt`, also holds `sub20-cargo.lock` in the target folder: an atomic folder holding the pid, taken over from a dead holder or after an hour (Windows reuses pids). When it has to wait, it names the holder and the folder to delete. Raw `cargo` bypasses it. Measured on the owner's machine: 75 s in a fresh worktree with no `dist/`, 18 s warm, and 42 s just after another worktree built, because switching recompiles the workspace crates. With two worktrees at once (three runs), the first finished in about 40 s and the second waited 33–35 s, finishing in 73–126 s; all passed. CI's Interface job runs `check:ui` on Node 24, and the Rust job is unchanged.
 
 ### P0-T2: Release keys tested
 **Depends on:** P0-T1 (scripts in `package.json`). **Model:** Sonnet.
