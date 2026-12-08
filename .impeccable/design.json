@@ -1,0 +1,722 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T23:17:22.388Z",
+  "title": "Design System: Sub20",
+  "extensions": {
+    "colorMeta": {
+      "bench": {
+        "role": "neutral",
+        "displayName": "Bench",
+        "canonical": "#15171c",
+        "tonalRamp": [
+          "oklch(15% 0.004 268.2)",
+          "oklch(25% 0.006 268.2)",
+          "oklch(35% 0.009 268.2)",
+          "oklch(48% 0.010 268.2)",
+          "oklch(60% 0.010 268.2)",
+          "oklch(72% 0.007 268.2)",
+          "oklch(84% 0.004 268.2)",
+          "oklch(95% 0.001 268.2)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#1c1f26",
+        "tonalRamp": [
+          "oklch(15% 0.005 267.0)",
+          "oklch(25% 0.008 267.0)",
+          "oklch(35% 0.012 267.0)",
+          "oklch(48% 0.014 267.0)",
+          "oklch(60% 0.014 267.0)",
+          "oklch(72% 0.010 267.0)",
+          "oklch(84% 0.005 267.0)",
+          "oklch(95% 0.002 267.0)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#252933",
+        "tonalRamp": [
+          "oklch(15% 0.007 268.0)",
+          "oklch(25% 0.012 268.0)",
+          "oklch(35% 0.016 268.0)",
+          "oklch(48% 0.019 268.0)",
+          "oklch(60% 0.019 268.0)",
+          "oklch(72% 0.013 268.0)",
+          "oklch(84% 0.007 268.0)",
+          "oklch(95% 0.002 268.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#2f3440",
+        "tonalRamp": [
+          "oklch(15% 0.008 267.3)",
+          "oklch(25% 0.013 267.3)",
+          "oklch(35% 0.019 267.3)",
+          "oklch(48% 0.022 267.3)",
+          "oklch(60% 0.022 267.3)",
+          "oklch(72% 0.015 267.3)",
+          "oklch(84% 0.009 267.3)",
+          "oklch(95% 0.003 267.3)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "canonical": "#454c5b",
+        "tonalRamp": [
+          "oklch(15% 0.010 265.5)",
+          "oklch(25% 0.016 265.5)",
+          "oklch(35% 0.022 265.5)",
+          "oklch(48% 0.027 265.5)",
+          "oklch(60% 0.026 265.5)",
+          "oklch(72% 0.018 265.5)",
+          "oklch(84% 0.010 265.5)",
+          "oklch(95% 0.003 265.5)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#eceef2",
+        "tonalRamp": [
+          "oklch(15% 0.002 264.5)",
+          "oklch(25% 0.003 264.5)",
+          "oklch(35% 0.005 264.5)",
+          "oklch(48% 0.006 264.5)",
+          "oklch(60% 0.006 264.5)",
+          "oklch(72% 0.004 264.5)",
+          "oklch(84% 0.002 264.5)",
+          "oklch(95% 0.001 264.5)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#9aa1ae",
+        "tonalRamp": [
+          "oklch(15% 0.007 263.0)",
+          "oklch(25% 0.012 263.0)",
+          "oklch(35% 0.017 263.0)",
+          "oklch(48% 0.021 263.0)",
+          "oklch(60% 0.020 263.0)",
+          "oklch(72% 0.014 263.0)",
+          "oklch(84% 0.008 263.0)",
+          "oklch(95% 0.002 263.0)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "#6c7381",
+        "tonalRamp": [
+          "oklch(15% 0.008 264.4)",
+          "oklch(25% 0.014 264.4)",
+          "oklch(35% 0.020 264.4)",
+          "oklch(48% 0.023 264.4)",
+          "oklch(60% 0.022 264.4)",
+          "oklch(72% 0.016 264.4)",
+          "oklch(84% 0.009 264.4)",
+          "oklch(95% 0.003 264.4)"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#0b0c0f",
+        "tonalRamp": [
+          "oklch(15% 0.002 271.0)",
+          "oklch(25% 0.004 271.0)",
+          "oklch(35% 0.006 271.0)",
+          "oklch(48% 0.007 271.0)",
+          "oklch(60% 0.006 271.0)",
+          "oklch(72% 0.004 271.0)",
+          "oklch(84% 0.003 271.0)",
+          "oklch(95% 0.001 271.0)"
+        ]
+      },
+      "trim": {
+        "role": "primary",
+        "displayName": "Trim Yellow",
+        "canonical": "#ffd02b",
+        "tonalRamp": [
+          "oklch(15% 0.061 91.1)",
+          "oklch(25% 0.102 91.1)",
+          "oklch(35% 0.143 91.1)",
+          "oklch(48% 0.170 91.1)",
+          "oklch(60% 0.163 91.1)",
+          "oklch(72% 0.114 91.1)",
+          "oklch(84% 0.065 91.1)",
+          "oklch(95% 0.020 91.1)"
+        ]
+      },
+      "trim-ink": {
+        "role": "primary",
+        "displayName": "Bracket Ink",
+        "canonical": "#1c1600",
+        "tonalRamp": [
+          "oklch(15% 0.015 96.0)",
+          "oklch(25% 0.025 96.0)",
+          "oklch(35% 0.035 96.0)",
+          "oklch(48% 0.041 96.0)",
+          "oklch(60% 0.040 96.0)",
+          "oklch(72% 0.028 96.0)",
+          "oklch(84% 0.016 96.0)",
+          "oklch(95% 0.005 96.0)"
+        ]
+      },
+      "trim-mark": {
+        "role": "primary",
+        "displayName": "Amber Mark",
+        "canonical": "#ffd02b",
+        "tonalRamp": [
+          "oklch(15% 0.061 91.1)",
+          "oklch(25% 0.102 91.1)",
+          "oklch(35% 0.143 91.1)",
+          "oklch(48% 0.170 91.1)",
+          "oklch(60% 0.163 91.1)",
+          "oklch(72% 0.114 91.1)",
+          "oklch(84% 0.065 91.1)",
+          "oklch(95% 0.020 91.1)"
+        ]
+      },
+      "trim-edge": {
+        "role": "primary",
+        "displayName": "Yellow Edge",
+        "canonical": "transparent"
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Done Green",
+        "canonical": "#6fd6a8",
+        "tonalRamp": [
+          "oklch(15% 0.042 162.8)",
+          "oklch(25% 0.071 162.8)",
+          "oklch(35% 0.099 162.8)",
+          "oklch(48% 0.118 162.8)",
+          "oklch(60% 0.113 162.8)",
+          "oklch(72% 0.079 162.8)",
+          "oklch(84% 0.045 162.8)",
+          "oklch(95% 0.014 162.8)"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Coral",
+        "canonical": "#ff8576",
+        "tonalRamp": [
+          "oklch(15% 0.054 28.4)",
+          "oklch(25% 0.091 28.4)",
+          "oklch(35% 0.127 28.4)",
+          "oklch(48% 0.151 28.4)",
+          "oklch(60% 0.145 28.4)",
+          "oklch(72% 0.101 28.4)",
+          "oklch(84% 0.058 28.4)",
+          "oklch(95% 0.018 28.4)"
+        ]
+      },
+      "shade": {
+        "role": "neutral",
+        "displayName": "Shade",
+        "canonical": "rgb(0 0 0 / 0.45)"
+      },
+      "bench-light": {
+        "role": "neutral",
+        "displayName": "Bench (light)",
+        "canonical": "#eceef2",
+        "tonalRamp": [
+          "oklch(15% 0.002 264.5)",
+          "oklch(25% 0.003 264.5)",
+          "oklch(35% 0.005 264.5)",
+          "oklch(48% 0.006 264.5)",
+          "oklch(60% 0.006 264.5)",
+          "oklch(72% 0.004 264.5)",
+          "oklch(84% 0.002 264.5)",
+          "oklch(95% 0.001 264.5)"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Surface (light)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(25% 0.000 89.9)",
+          "oklch(35% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "raised-light": {
+        "role": "neutral",
+        "displayName": "Raised (light)",
+        "canonical": "#f4f5f8",
+        "tonalRamp": [
+          "oklch(15% 0.001 271.4)",
+          "oklch(25% 0.002 271.4)",
+          "oklch(35% 0.003 271.4)",
+          "oklch(48% 0.004 271.4)",
+          "oklch(60% 0.004 271.4)",
+          "oklch(72% 0.003 271.4)",
+          "oklch(84% 0.002 271.4)",
+          "oklch(95% 0.000 271.4)"
+        ]
+      },
+      "line-light": {
+        "role": "neutral",
+        "displayName": "Line (light)",
+        "canonical": "#dcdfe6",
+        "tonalRamp": [
+          "oklch(15% 0.004 267.4)",
+          "oklch(25% 0.006 267.4)",
+          "oklch(35% 0.008 267.4)",
+          "oklch(48% 0.010 267.4)",
+          "oklch(60% 0.010 267.4)",
+          "oklch(72% 0.007 267.4)",
+          "oklch(84% 0.004 267.4)",
+          "oklch(95% 0.001 267.4)"
+        ]
+      },
+      "line-strong-light": {
+        "role": "neutral",
+        "displayName": "Line Strong (light)",
+        "canonical": "#b9bfcb",
+        "tonalRamp": [
+          "oklch(15% 0.007 264.5)",
+          "oklch(25% 0.011 264.5)",
+          "oklch(35% 0.015 264.5)",
+          "oklch(48% 0.018 264.5)",
+          "oklch(60% 0.017 264.5)",
+          "oklch(72% 0.012 264.5)",
+          "oklch(84% 0.007 264.5)",
+          "oklch(95% 0.002 264.5)"
+        ]
+      },
+      "text-light": {
+        "role": "neutral",
+        "displayName": "Ink (light)",
+        "canonical": "#14161b",
+        "tonalRamp": [
+          "oklch(15% 0.004 268.2)",
+          "oklch(25% 0.006 268.2)",
+          "oklch(35% 0.009 268.2)",
+          "oklch(48% 0.010 268.2)",
+          "oklch(60% 0.010 268.2)",
+          "oklch(72% 0.007 268.2)",
+          "oklch(84% 0.004 268.2)",
+          "oklch(95% 0.001 268.2)"
+        ]
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (light)",
+        "canonical": "#596070",
+        "tonalRamp": [
+          "oklch(15% 0.010 266.7)",
+          "oklch(25% 0.016 266.7)",
+          "oklch(35% 0.023 266.7)",
+          "oklch(48% 0.027 266.7)",
+          "oklch(60% 0.026 266.7)",
+          "oklch(72% 0.018 266.7)",
+          "oklch(84% 0.010 266.7)",
+          "oklch(95% 0.003 266.7)"
+        ]
+      },
+      "faint-light": {
+        "role": "neutral",
+        "displayName": "Faint (light)",
+        "canonical": "#858c9a",
+        "tonalRamp": [
+          "oklch(15% 0.008 264.4)",
+          "oklch(25% 0.013 264.4)",
+          "oklch(35% 0.019 264.4)",
+          "oklch(48% 0.022 264.4)",
+          "oklch(60% 0.022 264.4)",
+          "oklch(72% 0.015 264.4)",
+          "oklch(84% 0.009 264.4)",
+          "oklch(95% 0.003 264.4)"
+        ]
+      },
+      "well-light": {
+        "role": "neutral",
+        "displayName": "Well (light)",
+        "canonical": "#101216",
+        "tonalRamp": [
+          "oklch(15% 0.003 264.3)",
+          "oklch(25% 0.005 264.3)",
+          "oklch(35% 0.007 264.3)",
+          "oklch(48% 0.009 264.3)",
+          "oklch(60% 0.008 264.3)",
+          "oklch(72% 0.006 264.3)",
+          "oklch(84% 0.003 264.3)",
+          "oklch(95% 0.001 264.3)"
+        ]
+      },
+      "trim-light": {
+        "role": "primary",
+        "displayName": "Trim Yellow (light)",
+        "canonical": "#ffc61a",
+        "tonalRamp": [
+          "oklch(15% 0.061 86.9)",
+          "oklch(25% 0.102 86.9)",
+          "oklch(35% 0.143 86.9)",
+          "oklch(48% 0.171 86.9)",
+          "oklch(60% 0.164 86.9)",
+          "oklch(72% 0.115 86.9)",
+          "oklch(84% 0.066 86.9)",
+          "oklch(95% 0.020 86.9)"
+        ]
+      },
+      "trim-mark-light": {
+        "role": "primary",
+        "displayName": "Amber Mark (light)",
+        "canonical": "#9a7000",
+        "tonalRamp": [
+          "oklch(15% 0.042 82.4)",
+          "oklch(25% 0.071 82.4)",
+          "oklch(35% 0.099 82.4)",
+          "oklch(48% 0.118 82.4)",
+          "oklch(60% 0.113 82.4)",
+          "oklch(72% 0.079 82.4)",
+          "oklch(84% 0.045 82.4)",
+          "oklch(95% 0.014 82.4)"
+        ]
+      },
+      "trim-edge-light": {
+        "role": "primary",
+        "displayName": "Yellow Edge (light)",
+        "canonical": "#9a7000",
+        "tonalRamp": [
+          "oklch(15% 0.042 82.4)",
+          "oklch(25% 0.071 82.4)",
+          "oklch(35% 0.099 82.4)",
+          "oklch(48% 0.118 82.4)",
+          "oklch(60% 0.113 82.4)",
+          "oklch(72% 0.079 82.4)",
+          "oklch(84% 0.045 82.4)",
+          "oklch(95% 0.014 82.4)"
+        ]
+      },
+      "ok-light": {
+        "role": "secondary",
+        "displayName": "Done Green (light)",
+        "canonical": "#08774a",
+        "tonalRamp": [
+          "oklch(15% 0.041 158.1)",
+          "oklch(25% 0.069 158.1)",
+          "oklch(35% 0.096 158.1)",
+          "oklch(48% 0.115 158.1)",
+          "oklch(60% 0.110 158.1)",
+          "oklch(72% 0.077 158.1)",
+          "oklch(84% 0.044 158.1)",
+          "oklch(95% 0.014 158.1)"
+        ]
+      },
+      "bad-light": {
+        "role": "secondary",
+        "displayName": "Coral (light)",
+        "canonical": "#c43727",
+        "tonalRamp": [
+          "oklch(15% 0.065 30.2)",
+          "oklch(25% 0.108 30.2)",
+          "oklch(35% 0.152 30.2)",
+          "oklch(48% 0.180 30.2)",
+          "oklch(60% 0.173 30.2)",
+          "oklch(72% 0.121 30.2)",
+          "oklch(84% 0.069 30.2)",
+          "oklch(95% 0.022 30.2)"
+        ]
+      },
+      "shade-light": {
+        "role": "neutral",
+        "displayName": "Shade (light)",
+        "canonical": "rgb(20 22 27 / 0.28)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The empty-state line inside the drop bracket only; width set with font-stretch: 80%."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The target size in the dock; font-stretch: 78%."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The stage's clip name and sheet headings; font-stretch 85-88%."
+      },
+      "title-sm": {
+        "displayName": "Title Small",
+        "purpose": "Size tiles, the batch count, Settings section headings."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Sub20 in the title bar; font-stretch: 76%."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All interface text, tabular figures."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary and quiet buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Second lines, badges, captions, key hints."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "The FFmpeg log, and as built the install commands on the FFmpeg screen."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover-lift",
+        "value": "0 18px 50px -12px rgb(0 0 0 / 0.55)",
+        "purpose": "The size picker."
+      },
+      {
+        "name": "notice-lift",
+        "value": "0 12px 32px -10px rgb(0 0 0 / 0.5)",
+        "purpose": "Notices and the watch's pile question."
+      },
+      {
+        "name": "encode-front",
+        "value": "0 0 12px 1px var(--trim)",
+        "purpose": "The moving edge of an encode across the kept range."
+      },
+      {
+        "name": "playhead-keyline",
+        "value": "0 0 0 1px rgb(0 0 0 / 0.5)",
+        "purpose": "Keeps the white playhead visible over any frame."
+      },
+      {
+        "name": "yellow-edge",
+        "value": "inset 0 0 0 1px var(--trim-edge)",
+        "purpose": "Yellow controls: primary button, timeline handles, toggle track, current size tile. Amber in light, invisible in dark."
+      },
+      {
+        "name": "overlay-blur",
+        "value": "backdrop-filter: blur(8px) over rgb(12 13 16 / 0.72)",
+        "purpose": "Transport and Original/Result switch over video."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "The house easing for state changes (--ease)."
+      },
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Hover and press feedback; press scales to 0.98."
+      },
+      {
+        "name": "toggle",
+        "value": "140ms",
+        "purpose": "Toggle knob slide."
+      },
+      {
+        "name": "popover-rise",
+        "value": "160ms, translateY(6px) to 0",
+        "purpose": "Size picker."
+      },
+      {
+        "name": "notice-rise",
+        "value": "180ms, translateY(8px) to 0",
+        "purpose": "Notices and pile question."
+      },
+      {
+        "name": "sheet-slide",
+        "value": "220ms, translateX(24px) to 0, scrim fades 160ms",
+        "purpose": "Sheets."
+      },
+      {
+        "name": "progress",
+        "value": "300ms linear, transform only",
+        "purpose": "Progress fills and the encode veil."
+      },
+      {
+        "name": "bracket-open",
+        "value": "700ms",
+        "purpose": "Empty-state bracket entrance; width eases 320ms while files are held over it."
+      },
+      {
+        "name": "shimmer",
+        "value": "1.4s linear infinite",
+        "purpose": "Filmstrip loading."
+      },
+      {
+        "name": "reduced",
+        "value": "0.001ms",
+        "purpose": "prefers-reduced-motion collapses all animation and transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "720px"
+      },
+      {
+        "name": "phone",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action per state: Compress in the dock.",
+      "html": "<button class=\"ds-primary\">Compress 3 videos</button>",
+      "css": ".ds-primary{height:44px;padding:0 22px;border:0;border-radius:10px;background:var(--trim);box-shadow:inset 0 0 0 1px var(--trim-edge);color:var(--trim-ink);font:650 0.9375rem/1 var(--body);cursor:pointer;transition:transform 120ms var(--ease),filter 120ms}.ds-primary:hover{filter:brightness(1.07)}.ds-primary:active{transform:scale(0.98)}.ds-primary:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Quiet Button (as built)",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Bordered secondary in the dock: Cancel all, Clear finished.",
+      "html": "<button class=\"ds-quiet\">Clear finished</button>",
+      "css": ".ds-quiet{height:44px;padding:0 22px;border:1px solid var(--line-strong);border-radius:10px;background:none;color:var(--text);font:650 0.9375rem/1 var(--body);cursor:pointer}.ds-quiet:hover{background:var(--raised)}.ds-quiet:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Text Link",
+      "kind": "button",
+      "refersTo": "link",
+      "description": "The default action: named in words, no chrome.",
+      "html": "<button class=\"ds-link\">Choose videos</button> <button class=\"ds-link ds-quiet-link\">Leave out</button>",
+      "css": ".ds-link{background:none;border:0;padding:0;color:var(--text);font:400 0.84375rem/1.45 var(--body);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent);text-underline-offset:3px;text-decoration-thickness:1px;border-radius:3px;cursor:pointer}.ds-link:hover{text-decoration-color:currentColor}.ds-quiet-link{color:var(--muted)}.ds-link:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Shared form control in the sheets.",
+      "html": "<input class=\"ds-field\" value=\"clip-trimmed\" aria-label=\"Name\">",
+      "css": ".ds-field{width:100%;height:34px;padding:0 10px;background:var(--bench);border:1px solid var(--line);border-radius:6px;color:var(--text);font:400 0.84375rem var(--body)}.ds-field:hover{border-color:var(--line-strong)}.ds-field:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Segmented",
+      "kind": "chip",
+      "refersTo": "segmented",
+      "description": "Radio group with one tab stop; the checked option is raised.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\">H.264</button><button role=\"radio\" aria-checked=\"false\">HEVC</button><button role=\"radio\" aria-checked=\"false\">AV1</button></div>",
+      "css": ".ds-seg{display:flex;padding:3px;background:var(--bench);border:1px solid var(--line);border-radius:8px}.ds-seg button{flex:1;height:28px;padding:0 8px;border:0;border-radius:5px;background:none;color:var(--muted);font:400 0.84375rem var(--body);cursor:pointer;transition:background 120ms,color 120ms}.ds-seg button:hover{color:var(--text)}.ds-seg button[aria-checked=\"true\"]{background:var(--raised);color:var(--text);box-shadow:0 0 0 1px var(--line-strong)}.ds-seg button:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Toggle",
+      "kind": "input",
+      "refersTo": "toggle-on",
+      "description": "Switch; yellow means on.",
+      "html": "<label class=\"ds-toggle\"><span>Mix audio tracks</span><input type=\"checkbox\" role=\"switch\" checked><i></i></label>",
+      "css": ".ds-toggle{display:flex;align-items:center;gap:12px;min-height:34px;color:var(--text);font:400 0.84375rem var(--body);cursor:pointer}.ds-toggle span{flex:1}.ds-toggle input{position:absolute;opacity:0}.ds-toggle i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--line-strong);transition:background 140ms}.ds-toggle i::after{content:\"\";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:transform 140ms var(--ease)}.ds-toggle input:checked+i{background:var(--trim);box-shadow:inset 0 0 0 1px var(--trim-edge)}.ds-toggle input:checked+i::after{transform:translateX(14px);background:var(--trim-ink)}.ds-toggle input:focus-visible+i{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Clip Row",
+      "kind": "nav",
+      "refersTo": "clip-row-selected",
+      "description": "Clip list entry; the selected one carries the amber marker.",
+      "html": "<ul class=\"ds-rail\"><li class=\"sel\"><button><span class=\"t\"></span><span class=\"w\"><b>ranked-clutch.mp4</b><small>0:42, ready</small></span></button></li><li><button><span class=\"t\"></span><span class=\"w\"><b>boss-fight.mkv</b><small>2:10, ready</small></span></button></li></ul>",
+      "css": ".ds-rail{list-style:none;margin:0;padding:0 0 0 8px;width:250px;font:400 0.84375rem/1.45 var(--body);color:var(--text)}.ds-rail li{position:relative;border-radius:8px}.ds-rail li.sel{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}.ds-rail li.sel::before{content:\"\";position:absolute;left:-7px;top:13px;bottom:13px;width:3px;border-radius:2px;background:var(--trim-mark)}.ds-rail button{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.ds-rail li:not(.sel) button:hover{background:color-mix(in srgb,var(--surface) 60%,transparent)}.ds-rail .t{width:60px;height:40px;border-radius:4px;background:var(--well);flex:none}.ds-rail .w{display:grid}.ds-rail b{font-weight:550}.ds-rail small{color:var(--muted);font-size:0.75rem}.ds-rail button:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "File Chip and Copy",
+      "kind": "custom",
+      "refersTo": "file-chip",
+      "description": "The finished file: drag it out or click to play, beside Copy.",
+      "html": "<div class=\"ds-result\"><button class=\"ds-file\"><span class=\"t\"></span><span class=\"w\"><b>ranked-clutch-20mb.mp4</b><small><strong>19.4 MB</strong>, down from 248 MB</small></span><span class=\"g\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.5 5.5h.01M12.5 5.5h.01M7.5 10h.01M12.5 10h.01M7.5 14.5h.01M12.5 14.5h.01\"/></svg></span></button><button class=\"ds-copy\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.5 7.5h8.5v8.5H7.5zM4 12.5V4h8.5\"/></svg>Copy <kbd>Ctrl+C</kbd></button></div>",
+      "css": ".ds-result{display:flex;gap:8px;font:400 0.84375rem/1.45 var(--body);color:var(--text)}.ds-file{display:flex;align-items:center;gap:12px;max-width:440px;padding:6px 10px 6px 6px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:grab;transition:transform 120ms var(--ease),border-color 120ms}.ds-file:hover{border-color:var(--ok);transform:translateY(-1px)}.ds-file .t{width:54px;height:36px;border-radius:5px;background:var(--well);flex:none}.ds-file .w{display:grid}.ds-file b{font-weight:600}.ds-file small{color:var(--muted);font-size:0.75rem}.ds-file strong{color:var(--ok)}.ds-file .g{margin-left:auto;color:var(--faint)}.ds-copy{display:flex;align-items:center;gap:8px;padding:0 14px;border:1px solid var(--line-strong);border-radius:10px;background:none;color:inherit;font:650 0.84375rem var(--body);cursor:pointer}.ds-copy:hover{background:var(--raised)}.ds-copy:active{transform:scale(0.98)}.ds-copy kbd{padding:1px 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:500 0.75rem var(--body)}.ds-file:focus-visible,.ds-copy:focus-visible{outline:2px solid var(--trim);outline-offset:2px}"
+    },
+    {
+      "name": "Trim Bracket",
+      "kind": "custom",
+      "refersTo": "trim-handle",
+      "description": "The signature: the kept range between two yellow handles on the filmstrip.",
+      "html": "<div class=\"ds-tl\"><div class=\"rail\"><div class=\"strip\"></div><div class=\"cut\" style=\"left:0;width:20%\"></div><div class=\"cut\" style=\"left:75%;right:0\"></div><div class=\"br\" style=\"left:20%;right:25%\"><button class=\"h s\" aria-label=\"Start\"></button><button class=\"h e\" aria-label=\"End\"></button></div></div></div>",
+      "css": ".ds-tl{padding:0 16px;width:520px}.ds-tl .rail{position:relative;height:68px}.ds-tl .strip{position:absolute;inset:0;border-radius:4px;background:linear-gradient(100deg,var(--well) 30%,var(--raised) 50%,var(--well) 70%)}.ds-tl .cut{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--bench) 78%,transparent)}.ds-tl .br{position:absolute;top:-3px;bottom:-3px;border-block:3px solid var(--trim)}.ds-tl .h{position:absolute;top:-3px;bottom:-3px;width:16px;border:0;background:var(--trim);box-shadow:inset 0 0 0 1px var(--trim-edge);cursor:ew-resize}.ds-tl .h.s{right:100%;border-radius:7px 0 0 7px}.ds-tl .h.e{left:100%;border-radius:0 7px 7px 0}.ds-tl .h::after{content:\"\";position:absolute;top:50%;left:50%;width:3px;height:22px;margin:-11px 0 0 -1.5px;border-radius:2px;background:var(--trim-ink);opacity:.75}.ds-tl .h:hover{filter:brightness(1.08)}.ds-tl .h:focus-visible{outline:2px solid var(--text);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cutting Bench",
+    "overview": "Sub20 is a dark workbench for one job: take a clip, mark what to keep, shrink it under a size, hand it on. The window is graphite (the background token is literally `bench`), the video sits in an even darker well, and almost nothing on screen has colour. The exception is the trim yellow. It draws the bracket that holds the kept range, and that bracket is also the empty-state drop target, the progress display and the app icon. Everything else stays neutral so the yellow keeps its meaning.\n\nDensity is that of a focused tool. One screen (title bar, clip list, stage, dock), sheets that slide in from the right for Options, Settings and History, and one primary button. Actions are named in words as underlined text links, not drawn as chrome. Type is quiet Hanken Grotesk with tabular figures, and Bricolage Grotesque is squeezed narrow for the few things that should be read first: the target size, the clip's name, the empty-state line.\n\nDark is the default because this is a place to look at video. Light follows the system and keeps the same structure, with a deep amber standing in wherever yellow has to read against white. The reasoning behind each rule lives in [CLAUDE.md, \"Interface decisions\"](CLAUDE.md#interface-decisions); this file records how the shipped window carries it out.",
+    "keyCharacteristics": [
+      "Graphite neutrals with a faint blue cast, layered by tone (bench, surface, raised, well), not by shadow.",
+      "One reserved accent, the trim yellow, always with dark ink on it.",
+      "Condensed display type for the few loud facts, and a calm 13.5px interface face with tabular figures.",
+      "Text links for actions, one filled primary button, and small line icons.",
+      "Motion that confirms (rise, slide, the bracket opening), with progress moved by transform."
+    ],
+    "rules": [
+      {
+        "name": "The Earned Yellow Rule",
+        "body": "`trim` belongs to the bracket and the few things that share its meaning. [CLAUDE.md](CLAUDE.md#interface-decisions) names four: the bracket, the primary action, the selected-clip marker and switched-on toggles. Never use it for decoration, headings or a second accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Companion Rule",
+        "body": "A thin standalone mark in yellow (a marker bar, a snap line, a dot, a field border) uses `trim-mark`, and a yellow control carries a `trim-edge` inset outline, so both read on the light ground. The timeline's top and bottom bars stay plain `trim`. As built, the empty-state grips, the timeline readout and the progress fills carry no edge, a light-scheme gap rather than a rule.",
+        "section": "colors"
+      },
+      {
+        "name": "The Faint Is Not For Words Rule",
+        "body": "`faint` is for marks, the drag grip and struck-through choices only. Text that carries meaning is `muted` or stronger, at least 4.5:1 in both schemes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Squeezed Display Rule",
+        "body": "Bricolage appears only narrowed (76–88% width) and only for the size figure, the wordmark, titles and the empty-state line. Interface text is never set in it.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Loud Number Rule",
+        "body": "On a working screen the largest type is the target size in the dock. Nothing else competes with it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Figures are tabular everywhere (`tabular-nums` on `body`), so times, sizes and counts don't shift while they change.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Screen Rule",
+        "body": "New features become a sheet, a stage state or a link on the existing screen, never a second screen or a page.",
+        "section": "layout"
+      },
+      {
+        "name": "The Floating-Only Shadow Rule",
+        "body": "A surface gets a drop shadow only when it floats over the window (a popover or a notice). Rows, tiles, the dock and sheets stay flat: sheets get a left border and the scrim.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one filled Trim Yellow button per state, and name every other action as a `.link` (exceptions: the file chip and Copy; see [CLAUDE.md](CLAUDE.md#interface-decisions)). As built, the dock's two Quiet buttons are a third exception.",
+      "**Do** put Bracket Ink (`trim-ink`) on anything filled yellow, and give yellow controls the `trim-edge` inset outline.",
+      "**Do** use `trim-mark` for thin yellow marks, so they read in light.",
+      "**Do** move progress with `transform` (`scaleX`, `translateX`) and a 300ms linear transition.",
+      "**Do** use the house easing `cubic-bezier(0.2, 0.8, 0.2, 1)` at 120–220ms for state changes, and let `prefers-reduced-motion` collapse every animation.",
+      "**Do** write sentence case, plain verbs and commas between facts. Say what will happen, is happening or happened, and give an action one name everywhere.",
+      "**Do** draw icons as 20px-grid line icons (1.6 stroke, round caps) from `Icon.svelte`, and label icon-only buttons with `aria-label`. As built, `Icon.svelte` also draws plus, down, sliders, folder, trash, check, play/pause and download/share, beyond the list in CLAUDE.md.",
+      "**Do** check every change in both colour schemes."
+    ],
+    "donts": [
+      "**Don't** use `trim` as decoration, as a heading colour or as a second accent.",
+      "**Don't** put words in `faint`.",
+      "**Don't** set interface text in Bricolage, or set Bricolage at full width.",
+      "**Don't** give in-window surfaces drop shadows. Shadows are for popovers and notices.",
+      "**Don't** add a second screen. Add a sheet, a stage state or a link.",
+      "**Don't** animate `width` or `left` for progress.",
+      "**Don't** use monospace for interface text. It is for the FFmpeg log (as built, the FFmpeg screen's install commands use it too)."
+    ]
+  }
+}

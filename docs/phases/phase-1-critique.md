@@ -17,12 +17,29 @@ Fixing anything (Phase 2 does, from the owner's picks), new features beyond nami
 
 **Order:** wave 1: T1, T2, T4, T5. Wave 2: T3 (needs T1). Wave 3: T6 (needs T2–T5). Check budget: 20 of 30 minutes.
 
-### P1-T1: DESIGN.md from the shipped app
+### P1-T1: DESIGN.md from the shipped app [built 2026-12-08, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Record the app's design system as it is, with the `impeccable` skill's documenter: tokens from `src/app.css`, type, radii by role, the trim bracket's uses, one-primary-button and copy rules, from the Interface decisions in `CLAUDE.md` (link, don't copy them). This is the reference the UI critique and every later UI task judge against.
 
 **Acceptance.** Automated: none beyond `check`. Manual (the owner): taste, 5 min, reading it: "is this the app's look?".
+
+**Built:** `DESIGN.md` (the skill's eight sections, with frontmatter tokens) and its sidecar `.impeccable/design.json` were written by the `impeccable-documenter` agent from `src/app.css` and the components, recording the code where it differs from CLAUDE.md. Every frontmatter colour was checked against `app.css` (dark and light), and a sample of values against the components. There was no owner interview: the North Star ("The Cutting Bench", after the `--bench` token and the clip list's name) and the colour names are inferred, and the taste check is where the owner confirms or renames them. DESIGN.md links to CLAUDE.md's Interface decisions for the reasoning rather than copying it. There is no PRODUCT.md (the skill offers one; not made, out of scope). The sidecar's tonal ramps are generated, not project tokens. **Where the code differs from CLAUDE.md**, recorded for P1-T3 to rank:
+- Bordered Quiet buttons beside the one primary (`Dock.svelte:153,163`), a third exception to "one primary button".
+- `--trim` beyond its four reserved uses:
+  - the dark focus ring, `app.css:112`;
+  - the drag-over outline, `App.svelte:236`;
+  - the current size tile, `Dock.svelte:316`;
+  - the timeline readout, `Timeline.svelte:385`;
+  - through `--trim-mark`, yellow in dark: the rename border, `ClipRail.svelte:409`, and the "soft" verdict dot, `Stage.svelte:689`;
+  - `accent-color` in Options and Settings;
+  - the progress fills.
+- Icons outside CLAUDE.md's list: plus, down, sliders, folder, trash, check, play/pause, download/share.
+- Monospace outside the FFmpeg log: the install commands, `DropStage.svelte:286`.
+- One uppercase label: `KeysSheet.svelte:74`.
+- Light-scheme defects:
+  - the toggle's focus ring stays yellow, `Toggle.svelte:82`;
+  - yellow fills without `--trim-edge`: `DropStage.svelte:199`, `Timeline.svelte:385`, the progress fills.
 
 ### P1-T2: Performance
 **Depends on:** none. **Model:** Opus.
