@@ -11,6 +11,7 @@
     "check": "npm run check:ui && npm run check:rust",
     "check:ui": "svelte-check --tsconfig ./tsconfig.json && node --test \"scripts/**/*.test.mts\" \"src/**/*.test.ts\"",
     "check:rust": "node scripts/cargo.mjs fmt --all --check && node scripts/cargo.mjs clippy --workspace --all-targets --locked -- -D warnings && node scripts/cargo.mjs test --workspace --lib --bins --locked",
+    "e2e": "node --test --test-concurrency=1 \"e2e/**/*.spec.mts\"",
     "tauri": "tauri",
     "set-version": "node scripts/set-version.mjs",
     "build:web": "node scripts/build-plan-wasm.mjs && vite build --mode web",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@tauri-apps/cli": "^2.12.0",
+    "playwright-core": "^1.65.2",
     "svelte": "^5.57.0",
     "svelte-check": "^4.7.0",
     "typescript": "^5.9.0",

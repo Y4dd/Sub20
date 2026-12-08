@@ -33,6 +33,20 @@ jobs:
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
+  # The window on the mock backend, driven in the runner's own Chrome (headless).
+  # ?lite skips itself here: plan.wasm isn't built in this job.
+  window:
+    name: Window (e2e)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run e2e
+
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

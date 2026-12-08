@@ -1,0 +1,133 @@
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { open, shoot, start, stop } from "./harness.mts";
+
+before(start, { timeout: 120_000 });
+after(stop);
+
+describe("the window with the demo clips (?clips)", () => {
+  test("loads with no error", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    assert.equal(await page.locator("button.primary").innerText(), "Compress 3 videos");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("] and [ set the trim's end and start at the playhead", async () => {
+    const { page, errors } = await open("?clips");
+    const plan = page.getByRole("list", { name: "What will come out" });
+    await plan.waitFor();
+    assert.doesNotMatch(await plan.innerText(), / of /);
+    await page.keyboard.press("9");
+    await page.keyboard.press("w"); // the playhead 9 s on
+    await page.keyboard.press("]");
+    assert.equal(await page.getByLabel("End time").inputValue(), "0:09.0");
+    await page.keyboard.press("5");
+    await page.keyboard.press("b"); // back to 4 s
+    await page.keyboard.press("[");
+    assert.equal(await page.getByLabel("Start time").inputValue(), "0:04.0");
+    assert.match(await plan.innerText(), /^5 s\s+of /);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("s leaves the clip out of Compress, and in again", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.keyboard.press("s");
+    assert.equal(await page.locator("button.primary").innerText(), "Compress 2 of 3 videos");
+    await page.getByRole("button", { name: "Include", exact: true }).waitFor();
+    await page.keyboard.press("s");
+    assert.equal(await page.locator("button.primary").innerText(), "Compress 3 videos");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("? opens the keys sheet, and Escape closes it and gives focus back", async () => {
+    const { page, errors } = await open("?clips");
+    const options = page.locator("button.options");
+    await options.focus();
+    await page.keyboard.press("?");
+    await page.getByRole("dialog", { name: "Keyboard" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Keyboard" }).waitFor({ state: "detached" });
+    assert.ok(await options.evaluate((element) => element === document.activeElement));
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
+// Each flag opens without error and shows what it is for. The notice flags act seconds after
+// load; the wait covers their effect.
+const FLAGS: [string, (page: import("playwright-core").Page) => Promise<unknown>][] = [
+  ["?watch", (page) => page.getByRole("button", { name: /^Watching/ }).waitFor()],
+  // ?watch benches what it finds; =compress compresses it, which the title bar counts.
+  ["?watch=compress", (page) => page.getByRole("button", { name: /^Watching, compressing/ }).waitFor({ timeout: 30_000 })],
+  ["?watch=pile", (page) => page.getByRole("region", { name: "Clips that arrived while Sub20 wasn't watching" }).waitFor()],
+  // shortcut: the pile notice's click only refreshes the watch, which shows the same pile as ?watch=pile,
+  // so this covers the open, not the click; give the click a visible effect to test it.
+  ["?watch=pile-notice", (page) => page.getByRole("region", { name: "Clips that arrived while Sub20 wasn't watching" }).waitFor()],
+  // The bench notice selects the clip the watch put on the bench (the game clip, from its own
+  // folder); arriving alone, it would join the demo clips without taking the selection.
+  ["?clips&watch=bench-notice", (page) => page.getByRole("region", { name: "clutch-1v4-ranked.mp4" }).waitFor({ timeout: 30_000 })],
+  // The results notice puts the finished clip on the bench.
+  ["?watch=notice", (page) => page.getByText(/down from/).waitFor({ timeout: 40_000 })],
+  ["?noffmpeg", (page) => page.getByRole("button", { name: "Download FFmpeg" }).waitFor()],
+  ["?noffmpeg=broken", (page) => page.getByText(/0xC0000142/).waitFor()],
+  [
+    "?noffmpeg=fail",
+    async (page) => {
+      await page.getByRole("button", { name: "Download FFmpeg" }).click();
+      await page.getByRole("alert").filter({ hasText: "connection reset" }).waitFor();
+    },
+  ],
+  ["?update", (page) => page.getByRole("button", { name: "Sub20 0.2.0 is out" }).waitFor()],
+  ["?frame=native", async (page) => {
+    await page.getByRole("button", { name: "Settings" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Minimize" }).count(), 0);
+  }],
+  ["", async (page) => {
+    await page.getByRole("button", { name: "Minimize" }).waitFor();
+    await page.getByRole("button", { name: "Or choose a folder of videos" }).waitFor();
+  }],
+];
+
+describe("each mock flag opens without error", () => {
+  for (const [query, shows] of FLAGS) {
+    test(query || "(none)", { timeout: 60_000 }, async () => {
+      const { page, errors } = await open(query);
+      await shows(page);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+
+  const wasm = existsSync(new URL("../src/lib/web/plan.wasm", import.meta.url));
+  test("?lite", { skip: !wasm && "plan.wasm isn't built (node scripts/build-plan-wasm.mjs)" }, async () => {
+    const { page, errors } = await open("?lite");
+    await page.getByRole("button", { name: "Settings" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.getByRole("button", { name: "Or choose a folder of videos" }).count(), 0, "Lite has no folders");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
+test("shoot writes both schemes at a fixed size", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sub20-shots-"));
+  try {
+    const files = await shoot("?clips", "bench", { size: { width: 900, height: 620 }, dir });
+    assert.deepEqual(files.map((file) => file.slice(dir.length + 1)), ["bench-900x620-dark.png", "bench-900x620-light.png"]);
+    for (const file of files) {
+      const png = readFileSync(file); // width and height sit at bytes 16 and 20 of a PNG's header
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [900, 620]);
+    }
+    assert.notDeepEqual(readFileSync(files[0]), readFileSync(files[1]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
