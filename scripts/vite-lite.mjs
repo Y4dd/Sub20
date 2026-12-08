@@ -1,10 +1,24 @@
 // The parts of Sub20 Lite that only a web build has: an app manifest (so it
 // can be installed, opened from "Open with", and shared to on Android), its
 // icons, and a service worker that keeps the built files for offline use and
-// receives shared videos. Used by vite.config.ts when VITE_TARGET=web.
+// receives shared videos. It also keeps Mediabunny's MPL-2.0 notice on the
+// chunk that holds it. Used by vite.config.ts when VITE_TARGET=web.
 
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+
+// Mediabunny's own licence header (MPL-2.0), word for word. The minifier drops
+// it, so it goes back on top of the chunk after minifying (owner's condition
+// for using Mediabunny, 2026-12-08). Its text points to the full licence; the
+// line after it says where the source is, which MPL-2.0 asks of a minified copy.
+function mediabunnyNotice() {
+  const source = readFileSync("node_modules/mediabunny/dist/modules/src/index.js", "utf8");
+  const notice = source.match(/^\/\*![\s\S]*?\*\//)?.[0];
+  if (!notice?.includes("Mozilla Public")) throw new Error("Mediabunny's licence header was not found; Lite must keep it.");
+  const { version, repository } = JSON.parse(readFileSync("node_modules/mediabunny/package.json", "utf8"));
+  const home = repository.url.replace(/^git\+/, "").replace(/\.git$/, "");
+  return `${notice}\n/*! Mediabunny ${version}, unmodified. Source: ${home} */`;
+}
 
 const BACKGROUND = "#15171c"; // --bench in src/app.css
 const DESCRIPTION = "Trim a video and fit it under Discord's size limit, in your browser. Nothing is uploaded.";
@@ -95,6 +109,12 @@ export function lite() {
         );
     },
     generateBundle(_options, bundle) {
+      const notice = mediabunnyNotice();
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === "chunk" && chunk.moduleIds.some((id) => id.replace(/\\/g, "/").includes("/node_modules/mediabunny/"))) {
+          chunk.code = `${notice}\n${chunk.code}`;
+        }
+      }
       const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
       emit("manifest.webmanifest", JSON.stringify(manifest, null, 2));
       emit("icon-256.png", readFileSync("src-tauri/icons/128x128@2x.png"));
