@@ -71,12 +71,14 @@ Pull the predicates out of `src-tauri/src/lib.rs` as plain functions, no behavio
 
 **Built:** `produced` takes the results set (a `Mutex`, as `bench_arrivals` already does) instead of `AppState`, because a test can't build one. `open_file`'s rule is `may_open` and `save_settings`'s is `ffmpeg_folder_chosen`; both keep their error strings and check order, and the tests assert which error comes back. `local()` was already plain and only gained a test; relative drops in `find_videos` were already tested in `crawl.rs`. The tray menu is `tray::items(&Shown)`, a list of (id, label, enabled) that `menu()` turns into `MenuItem`s, so no `AppHandle` is needed to test it. Not covered: each command's wiring to its predicate, which needs Tauri's mock runtime; that harness wasn't added.
 
-### P0-T7: The release-style build in CI
+### P0-T7: The release-style build in CI [done 2026-12-08]
 **Depends on:** P0-T4 (shares `.github/workflows/ci.yml`). **Model:** Sonnet.
 
 A CI job on Ubuntu: `npx tauri build --debug --no-bundle` (UI embedded, CSP enforced), then the bundle check from `CLAUDE.md`: the desktop build's assets contain no `webBackend`, and `dist-web/` none of `mockBackend` or Tauri code, as a small script also runnable locally.
 
 **Acceptance.** Automated: the job passes, and fails when the alias in `vite.config.ts` is removed. Manual: none.
+
+**Built:** CI's new job, Release-style build, runs on Ubuntu: `npx tauri build --debug --no-bundle`, then `npm run build:web`, then `node scripts/check-bundles.mjs`. Minifying renames `webBackend` and `mockBackend`, so grepping the built assets for those names (as CLAUDE.md's Lite section says) never finds them and can't fail. The script instead looks for a string literal from each backend's own source: `_browsercpu` (Lite), `harbour-drone-take3.mov` (the mock) and `download_ffmpeg` (Tauri). It checks that each string is still in its source file and still reaches the build that should have it, so a renamed marker fails rather than passing quietly. `scripts/check-bundles.test.mts` covers it on fake builds. With the alias removed, the check fails because `dist-web/` carries the mock. `dist/` stays clean either way, because the build turns `LITE` into a constant and drops Lite's code; the alias is what keeps the mock out of Lite. Ran locally on Windows: the debug build, `build:web` and the check all pass.
 
 ### P0-T8: Plan 7's waiting checks, in one sitting [built 2026-12-08, manual check pending]
 **Depends on:** none. **Model:** Sonnet.
