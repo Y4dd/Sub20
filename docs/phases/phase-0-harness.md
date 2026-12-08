@@ -20,7 +20,7 @@ New features, refactors beyond what a seam needs, the critique itself, site chec
 ### P0-T1: One `check`, the hook, CI on it
 **Depends on:** none. **Model:** Opus.
 
-Replace `check` (today `svelte-check` only) with `check:ui` (svelte-check + `node --test` over a glob, `scripts/**/*.test.mts` and `src/**/*.test.ts`, so later tasks add tests without editing `package.json`) and `check:rust` (`cargo fmt --all --check`, `clippy --workspace --all-targets --locked -D warnings`, `cargo test --workspace --lib --bins --locked`; e2e stays CI-only). `src-tauri` needs `dist/`, so build it first when missing. Cargo must default to `%LOCALAPPDATA%\sub20-target` on the owner's machine without an env var: a small `scripts/cargo.mjs` wrapper (a committed `.cargo/config.toml` can't, per the audit), keeping the generic hook untouched. In the same commit move CI's Interface job to Node 24 running `check:ui`.
+Replace `check` (today `svelte-check` only) with `check:ui` (svelte-check + `node --test` over a glob, `scripts/**/*.test.mts` and `src/**/*.test.ts`, so later tasks add tests without editing `package.json`) and `check:rust` (`cargo fmt --all --check`, `clippy --workspace --all-targets --locked -D warnings`, `cargo test --workspace --lib --bins --locked`; e2e stays CI-only). `src-tauri` needs `dist/`, so build it first when missing. Cargo must default to `%LOCALAPPDATA%\sub20-target` on the owner's machine without an env var, so the workers' worktrees share one build instead of each building cold: a small `scripts/cargo.mjs` wrapper (a committed `.cargo/config.toml` can't, per the audit), keeping the generic hook untouched. In the same commit move CI's Interface job to Node 24 running `check:ui`.
 
 **Acceptance.** Automated: `npm run check` passes on Windows warm in under about 3 minutes; it also passes in a fresh worktree with no `dist/`, and in two worktrees sharing one `CARGO_TARGET_DIR` (cargo's lock serialises them; say how long the second waits); CI green; a push from a fresh `npm ci` runs the hook. Manual (the owner): none.
 
@@ -76,4 +76,4 @@ Plan 7 (the watch without a window) is built; six owner checks wait (archived `d
 ---
 
 ## Open questions
-- The 6.6 GB `target/` inside the repo folder is synced by OneDrive. Delete it once `check` uses `%LOCALAPPDATA%\sub20-target` (the owner's call).
+- None.

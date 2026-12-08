@@ -2,6 +2,8 @@
 
 Work found along the way that no phase holds yet: audit findings past a phase's three fix tasks, flaky tests, ideas. Each entry: **a bold title** (source, date), then what and why in a few lines. The next phase's planning reads this; check-free entries are what idle workers and nightly `/goal` runs take. Delete an entry in the commit that does it.
 
+**Keep Mediabunny's licence notice in Lite's build** (owner's condition for MPL-2.0, 2026-12-08; check-free, take first). `node_modules/mediabunny` starts with an MPL-2.0 header, but the built `dist-web/assets/media-*.js` has none: Vite drops it. Keep it (legal comments kept in that chunk, or Mediabunny's LICENSE shipped beside Lite and named where the site lists licences), with a check that fails when the notice is missing.
+
 **Plan 6, after 1.0** (archived `docs/plans/6-after-1.0.md`, 2026-12-08). Read there for detail; each becomes a task only when a phase takes it.
 - **Package managers** (6.1): winget, Scoop, Flathub, AUR, one at a time.
 - **Smaller things asked for or left over** (6.4).

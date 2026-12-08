@@ -41,13 +41,13 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 ---
 
 ## Decisions log
-- 2026-12-08: **Adopted the coordinator workflow** (kickoff). `docs/plans/` archived as history; its open tasks moved into phases 3–5 and plan 6 into `docs/backlog.md`. Stack unchanged (Rust, Tauri 2, Svelte 5, Astro; Mediabunny is MPL-2.0, see Open questions). Research pass: one gap audit (no prior-art or library pass, as the owner asked): `check` covers svelte-check only, no window tests, release keys and Lite retry untested, release-style build not in CI. Critique (advisor): push policy left to the owner; four workflow scripts and the hooks path added at kickoff; Phase 0's waves fixed and a test glob so T2/T3 skip `package.json`; plan 7's waiting checks pulled into Phase 0's unused budget (P0-T8); testers and SignPath started now, not in Phase 3; P1-T6 given a default; plans README marked archived; untested audit findings moved to the backlog; P0-T1 covers fresh and shared worktrees; P1-T4 limited to public feature descriptions. Dismissed: none.
+- 2026-12-08: **Adopted the coordinator workflow** (kickoff). `docs/plans/` archived as history; its open tasks moved into phases 3–5 and plan 6 into `docs/backlog.md`. Stack unchanged (Rust, Tauri 2, Svelte 5, Astro). Research pass: one gap audit (no prior-art or library pass, as the owner asked): `check` covers svelte-check only, no window tests, release keys and Lite retry untested, release-style build not in CI. Critique (advisor): push policy left to the owner; four workflow scripts and the hooks path added at kickoff; Phase 0's waves fixed and a test glob so T2/T3 skip `package.json`; plan 7's waiting checks pulled into Phase 0's unused budget (P0-T8); testers and SignPath started now, not in Phase 3; P1-T6 given a default; plans README marked archived; untested audit findings moved to the backlog; P0-T1 covers fresh and shared worktrees; P1-T4 limited to public feature descriptions. Dismissed: none.
 - 2026-12-08: **Push per task** (owner): each landed task goes to `origin/main` once `check` and its review pass; replaces "push only on the owner's word, in batches". Releases still need the owner's word.
+- 2026-12-08: **Mediabunny's MPL-2.0 accepted** (owner) while its code is never edited and its licence notice is preserved. The built Lite chunk drops the notice today: backlog, first.
+- 2026-12-08: **`target/` is excluded from OneDrive sync** (owner); nothing to delete. The shared `CARGO_TARGET_DIR` stays, for worktrees.
 
 ---
 
 ## Open questions
-- **Mediabunny is MPL-2.0** (file-level copyleft, used unmodified from npm), outside the permissive list in the Hard rules: log it as accepted, or not.
-- **The 6.6 GB `target/` in the repo folder** is synced by OneDrive: delete it once `check` builds in `%LOCALAPPDATA%sub20-target` (the owner's call).
 - **SignPath** (3.8): granted yet?
 - **Visits on the site** (5.5): a counter or none.

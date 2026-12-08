@@ -10,7 +10,7 @@ The map. The decisions behind each part live in `CLAUDE.md` (Layers, Engine, She
 | Planner in the browser | `crates/plan-wasm`, `wasm32-unknown-unknown`, no bindgen | one planner for desktop, Lite and the size test | MIT (ours) |
 | Desktop shell | Tauri 2 (`src-tauri`), plugins: updater, dialog, notification, single-instance, drag (CrabNebula) | native app, small, Windows and Linux | MIT / Apache-2.0 |
 | Window | Svelte 5 (runes), TypeScript, Vite 8 | one window on three backends (`Backend` in `src/lib/types.ts`) | MIT |
-| Lite media | WebCodecs, Mediabunny 1.62.1 | browser encode, read and write MP4 | MPL-2.0 (its package.json; used unmodified from npm; no decision logged yet, see PLAN.md Open questions) |
+| Lite media | WebCodecs, Mediabunny 1.62.1 | browser encode, read and write MP4 | MPL-2.0 (its package.json): accepted unmodified, notice preserved (PLAN.md, 2026-12-08) |
 | Site | Astro 7, `@astrojs/sitemap`, the taste kit | static, GitHub Pages | MIT |
 | Rust checks | rustfmt, clippy `-D warnings`, `cargo test`, `cargo deny check advisories` | in CI today | — |
 | Window checks | svelte-check; browser driver `playwright-core` on the system browser (to add in P0-T4) | the mock backend as the simulated input | Apache-2.0 |

@@ -40,13 +40,12 @@ test_safety: never touch the owner's real Sub20 settings, history, bench or watc
 - **The limit is strict:** no code path saves a result over the target size; over-limit attempts retry, switch to the CPU or fail with `OverLimit` (Engine decisions).
 - **Never lose a file:** an original only ever goes to the system bin, after the result is safely saved; partial files are cleaned on every exit path.
 - **No telemetry:** the update check is the only request the app makes by itself. No analytics in the app.
-- **Licences:** MIT; dependencies MIT, Apache-2.0, BSD, ISC or similar permissive; anything else needs a logged decision. FFmpeg ships as GPL 3 binaries built by `scripts/ffmpeg-build/` with their sources.
+- **Licences:** MIT; dependencies MIT, Apache-2.0, BSD, ISC or similar permissive; anything else needs a logged decision. Accepted: Mediabunny (MPL-2.0, Lite) as long as its code is never edited and its licence notice is preserved (owner, 2026-12-08). FFmpeg ships as GPL 3 binaries built by `scripts/ffmpeg-build/` with their sources.
 - **Credit:** the README's one inspiration line is the only mention of another project; write code and wording from scratch.
 - **Discord:** its name may describe what Sub20 is for; never its logo or colours; "Not affiliated with Discord" stays.
 - **Nothing invented in public copy:** every number on the site, in the README or in a post was measured; every quote was said.
 - **Secrets:** the updater's private key never enters the repo or a log.
 - **Test safety:** as `test_safety` above.
-- **Licences, open:** Mediabunny (Lite) is MPL-2.0, used unmodified; see `PLAN.md` Open questions.
 - **Layers:** dependencies point `crates/core` ← `src-tauri` ← `src`; behaviour goes in the core with a test; `types.ts` mirrors the Rust serde types in the same edit.
 - Don't state unverified library, platform or hardware facts as true in code comments or docs ("Verified, and not" below says what is).
 
@@ -128,7 +127,7 @@ Adding a capability touches, in order: a core function with a test → a command
 - `cargo test --workspace`: `crates/core/tests/e2e.rs` runs real FFmpeg encodes and skips itself when FFmpeg is missing.
 - `cargo run -p sub20-core --example compress -- [--mb 20] [--encoder NAME] [--out DIR] FILE...` compresses real clips with the app's engine and prints size, encoder and attempts. History stays off.
 - Before finishing: `cargo fmt --all`, `cargo clippy --workspace --all-targets`, `npx svelte-check`. All three are clean today; keep them clean.
-- The repo lives in a OneDrive folder on the owner's machine. Point `CARGO_TARGET_DIR` outside it so build output is not synced.
+- The repo lives in a OneDrive folder on the owner's machine; `target/` is excluded from sync (owner, 2026-12-08). `CARGO_TARGET_DIR` still points outside the repo (`%LOCALAPPDATA%sub20-target`) so worktrees share one build.
 - CI (`.github/workflows/ci.yml`) skips commits that change only prose (`*.md`, `docs/`, licences). It runs fmt, `clippy -D warnings` and the tests on Windows and Ubuntu with FFmpeg installed, plus `svelte-check`, the build, `npm audit --omit=dev` and `cargo deny check advisories`. `deny.toml` fails "unmaintained" only for direct dependencies; the ones inside Tauri's tree (zbus, proc-macro-error) are Tauri's.
 - `npm run set-version -- x.y.z` writes the version into `package.json`, `tauri.conf.json` and the workspace `Cargo.toml`, and refreshes both lock files.
 - `/lite-lab.html` under `npm run dev` is the Sub20 Lite size test: it encodes chosen files with WebCodecs through `src/lib/web/fit.ts` and reports how close each lands to the limit. Dev only; neither build includes it. `lab.run(files)` runs it from a script.
