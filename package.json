@@ -30,6 +30,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@tauri-apps/cli": "^2.12.0",
+    "accessibility-checker-engine": "^4.0.35",
     "playwright-core": "^1.65.2",
     "svelte": "^5.57.0",
     "svelte-check": "^4.7.0",

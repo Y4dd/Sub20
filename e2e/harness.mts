@@ -45,6 +45,34 @@ export async function open(query = "", size = { width: 1180, height: 780 }, colo
   return { page, errors };
 }
 
+/** The two sizes the critique judges the window at. */
+export const SIZES = [
+  { width: 1180, height: 780 },
+  { width: 900, height: 620 },
+];
+
+/**
+ * Screenshots a page as it stands, in both colour schemes at each size, into `.shots/` (or `dir`),
+ * then puts the page back to dark at its first size. Returns the files.
+ */
+export async function snap(page: Page, name: string, { sizes = SIZES, dir = join(root, ".shots") } = {}): Promise<string[]> {
+  mkdirSync(dir, { recursive: true });
+  const files: string[] = [];
+  const was = page.viewportSize();
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    for (const scheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const file = join(dir, `${name}-${size.width}x${size.height}-${scheme}.png`);
+      await page.screenshot({ path: file, animations: "disabled" });
+      files.push(file);
+    }
+  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  if (was) await page.setViewportSize(was);
+  return files;
+}
+
 /**
  * Screenshots the window at `query` in both colour schemes, at a fixed size and scale, into
  * `.shots/` (git-ignored). `act` drives the page into the state to capture. Returns the files.

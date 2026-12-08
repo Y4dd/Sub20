@@ -48,12 +48,14 @@ Measure, on this machine, with numbers in `docs/plans/record.md`: launch to usab
 
 **Acceptance.** Automated: the measuring scripts are committed and rerunnable. Manual: none.
 
-### P1-T3: Usability, UI and UX
+### P1-T3: Usability, UI and UX [done 2026-12-08]
 **Depends on:** P1-T1. **Model:** Opus.
 
 An `impeccable` critique of the window on the mock, through the browser driver: first run, empty state, adding, trimming, compressing, the finished clip and Cut, errors (`?noffmpeg`, a refused plan), Settings, Options, History, keyboard only, both schemes, 1180×780 and 900×620, and an axe pass. Screenshots in the findings.
 
 **Acceptance.** Automated: the axe pass and flows run as specs. Manual: none (taste comes in T6).
+
+**Built:** [`docs/critique/ui.md`](../critique/ui.md): 17 findings ranked as must (3), should (6) and nice to have (8), plus a ranking of P1-T1's "as built" differences (2 to fix, the rest for CLAUDE.md to adopt). It scores 30/40 on Nielsen's heuristics. The critique followed the skill's dual-agent method, with design review and detector as separate agents, and every claim the review made was checked against a screenshot or the source before it went in. The crops are in `docs/critique/ui/`. The flows run as `e2e/flows.spec.mts`, which saves screenshots under `E2E_SHOTS=1` through a new `snap()` helper in the harness (both schemes, 1180×780 and 900×620). The accessibility pass is `e2e/a11y.spec.mts`. It uses IBM's `accessibility-checker-engine` (Apache-2.0, a dev dependency) in place of axe-core, which is MPL-2.0 and waits on the owner's licence decision; this was the Main Agent's fallback, (b). It checks WCAG 2.2 A and AA over ten states in both schemes. Known violations are listed with their finding, so only new ones fail; removing the History button's label failed every state. It waits for entrance animations before scanning, because the empty bracket's fade-in read as a contrast failure. The time fields' missing focus ring is a `todo` spec until Phase 2 fixes finding 2. `npm run e2e` is now 48 specs and one todo.
 
 ### P1-T4: Feature completeness
 **Depends on:** none. **Model:** Opus.

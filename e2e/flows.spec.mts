@@ -1,0 +1,167 @@
+// The window's main flows on the mock, end to end. With E2E_SHOTS set, each flow also leaves
+// screenshots of its states in .shots/ (both schemes, 1180×780 and 900×620) for the UI critique.
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { open, snap, start, stop } from "./harness.mts";
+
+before(start, { timeout: 120_000 });
+after(stop);
+
+const shots = !!process.env.E2E_SHOTS;
+const shot = (page: Page, name: string) => (shots ? snap(page, name) : Promise.resolve([]));
+const status = (page: Page) => page.locator(".status").innerText();
+
+describe("first run", () => {
+  test("the empty window offers the drop bracket", async () => {
+    const { page, errors } = await open("");
+    await page.getByRole("button", { name: "Or choose a folder of videos" }).waitFor();
+    await shot(page, "empty");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("without FFmpeg it offers the download, and says why it failed", async () => {
+    const { page, errors } = await open("?noffmpeg=fail");
+    const download = page.getByRole("button", { name: "Download FFmpeg" });
+    await download.waitFor();
+    await shot(page, "noffmpeg");
+    await download.click();
+    await page.getByRole("alert").filter({ hasText: "connection reset" }).waitFor();
+    await page.getByRole("button", { name: "Try again" }).waitFor();
+    await shot(page, "noffmpeg-failed");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("an FFmpeg that won't start is named, with the problem", async () => {
+    const { page, errors } = await open("?noffmpeg=broken");
+    await page.getByText(/0xC0000142/).waitFor();
+    await shot(page, "noffmpeg-broken");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
+describe("a clip from bench to Discord", () => {
+  test("adding, trimming by mouse, compressing, the result and Cut", { timeout: 90_000 }, async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await shot(page, "bench");
+
+    // Trim by dragging the end handle a third of the way back.
+    const end = page.getByRole("slider", { name: "End of the part to keep" });
+    const box = (await end.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 200, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    assert.match(await status(page), /\sof 1 min 12 s/);
+    await page.getByRole("button", { name: "Keep all of it" }).waitFor();
+    await shot(page, "trimmed");
+
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.getByText(/^Compressing on the/).waitFor();
+    await page.getByRole("button", { name: "Cancel all" }).waitFor();
+    await shot(page, "compressing");
+
+    await page.getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
+    await page.getByRole("button", { name: /^Copy/ }).waitFor();
+    await shot(page, "done");
+
+    // The result's own trim: what Cut keeps, then Cut.
+    await page.getByRole("group", { name: "Preview" }).getByRole("button", { name: "Result" }).click();
+    await page.keyboard.press("5");
+    await page.keyboard.press("w");
+    await page.keyboard.press("]");
+    const keeps = page.getByRole("list", { name: "What the cut keeps" });
+    assert.match(await keeps.innerText(), /^5 s\s+of /);
+    await shot(page, "cut");
+    await page.getByRole("button", { name: "Cut", exact: true }).click();
+    await keeps.waitFor({ state: "detached" });
+    await page.getByText(/down from 612 MB/).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("a size too small for the clip is refused, with the fix", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.locator('button[aria-haspopup="dialog"]').click();
+    await page.getByRole("dialog", { name: "Size limit" }).waitFor();
+    await shot(page, "size-picker");
+    await page.getByLabel("Another size in MB").fill("0.2");
+    await page.keyboard.press("Enter");
+    await page.getByText(/too small/).waitFor();
+    assert.match(await status(page), /0\.2 MB is too small for 72 seconds of video: it holds 22 seconds at most\. Trim it shorter or raise the size\./);
+    await shot(page, "refused");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
+describe("the sheets", () => {
+  for (const [opener, title, name] of [
+    ["Settings", "Settings", "settings"],
+    ["History", "History", "history"],
+    ["options", "Options", "options"],
+  ] as const) {
+    test(`${title} opens as a dialog and Escape closes it`, async () => {
+      const { page, errors } = await open("?clips");
+      await page.getByLabel("Start time").waitFor();
+      const button = opener === "options" ? page.locator("button.options") : page.getByRole("button", { name: opener, exact: true });
+      await button.click();
+      const sheet = page.getByRole("dialog", { name: title });
+      await sheet.waitFor();
+      await page.waitForTimeout(300); // the slide-in
+      await shot(page, name);
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.ok(await button.evaluate((element) => element === document.activeElement), "focus back on the opener");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+});
+
+describe("keyboard only", () => {
+  test("Tab reaches Compress, and Enter compresses", { timeout: 60_000 }, async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    let tabs = 0;
+    for (; tabs < 60; tabs++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches("button.primary"))) break;
+    }
+    assert.ok(tabs < 60, "Compress is reachable by Tab");
+    // Every stop on the way shows where focus is.
+    await shot(page, "keyboard-compress");
+    console.log(`# Tab presses from load to Compress: ${tabs + 1}`);
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Cancel all" }).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  // shortcut: a todo while the time fields drop their ring (docs/critique/ui.md); drop the todo once fixed.
+  // shortcut: reads the focused element's own outline, so a lost ring on the custom checkboxes and toggles
+  // (drawn on a sibling of the hidden input) would pass; check the drawn shape when those change.
+  test("every focusable control shows a visible focus ring", { todo: "the time fields drop the ring (docs/critique/ui.md)" }, async () => {
+    const { page } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    const missing: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Tab");
+      const ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const s = getComputedStyle(el);
+        const shows = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none";
+        return { shows, what: `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30)}` };
+      });
+      if (ring && !ring.shows) missing.push(ring.what);
+    }
+    assert.deepEqual([...new Set(missing)], []);
+    await page.close();
+  });
+});
