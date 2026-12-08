@@ -62,12 +62,14 @@ What someone sending clips to Discord needs that Sub20 doesn't do, or does halfw
 
 **Acceptance.** Automated: none. Manual: none.
 
-### P1-T5: Code quality and reliability
+### P1-T5: Code quality and reliability [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 A whole-repo audit (`ponytail:ponytail-audit` or equal): bugs, what loses a file or saves one over the limit, untested risky code left after Phase 0, error paths, security of the shell's commands, slow paths, what to delete. Each finding with file:line and a failure scenario.
 
 **Acceptance.** Automated: none. Manual: none.
+
+**Built:** [`docs/critique/code.md`](../critique/code.md): eight findings ranked by how much a user would feel them, plus one on Lite kept outside the ranking. Fix first: the watch's "Delete them" deletes originals instead of binning them; quitting or updating mid-encode can leave `.part.` files (a fixed 600 ms wait); a canceled watched clip is recorded as failed and never compressed. Nothing found that saves over the limit or opens the shell's commands. Done with `ponytail:ponytail-audit`, by reading: no encode, build or test was run for it, and each finding says what was read and what is unverified (the launcher-kill ordering in `ffmpeg::run`). The file lists what wasn't opened.
 
 ### P1-T6: The owner's pick
 **Depends on:** P1-T2, P1-T3, P1-T4, P1-T5. **Model:** Opus.
