@@ -367,6 +367,8 @@ until after the owner's Arch sitting.
 
 ## Needs the owner
 
+Scripted as one sitting in [`../manual-tests/P0-T8.md`](../manual-tests/P0-T8.md) (Phase 0's P0-T8, 8 December 2026). The results are recorded here as they come in.
+
 - [ ] **What closing does while a manual compress runs,** with the
       setting on. Until the owner says otherwise: it asks, as today. Since
       7.13 the clips on the bench are kept either way.
