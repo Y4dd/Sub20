@@ -24,8 +24,8 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 
 | Phase | Goal | Status |
 |---|---|---|
-| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | in progress (T1–T6 done; T8 built, check waiting; T7 building) |
-| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 building) |
+| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | built (T8's check waiting; no design round: Phase 1 is the critique) |
+| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 built, taste waiting; T5 building) |
 | 2 | The critique's fixes (the owner's picks, at most 8) | not started |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
 | 4 | 1.0 and the launch (plan 5) | not started |
@@ -49,6 +49,8 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **Tests under `src/` are type-stripped by Node, not type-checked** (P0-T3): `tsconfig.json` excludes `src/**/*.test.ts` (no `@types/node`) and allows `.ts` imports. Lite's retry loop now lives in `src/lib/web/attempts.ts` (added to `risky_paths`).
 - 2026-12-08: **P0-T8's update-from-the-tray step moves to Phase 4's release (5.6)** (owner), since it needs a release after 0.9.6; P0-T8 keeps steps 1–5.
 - 2026-12-08: **The window is tested through `npm run e2e`** (P0-T4): specs in `e2e/*.spec.mts` drive the mock in the system browser, headless; `check` and the hook don't run them, CI's Window (e2e) job does. `shoot()` in `e2e/harness.mts` is how the critique takes screenshots (fixed size, both schemes, `.shots/`).
+- 2026-12-08: **DESIGN.md is the UI reference** (P1-T1): it records the shipped window and links CLAUDE.md's Interface decisions for the reasons; where code and CLAUDE.md differ it says "as built", and P1-T3 ranks those differences.
+- 2026-12-08: **Phase 0 skips its design round** (Main Agent): it changed no screen, and Phase 1 is the full critique.
 
 ---
 
