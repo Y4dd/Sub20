@@ -11,7 +11,11 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
     "set-version": "node scripts/set-version.mjs",
-    "build:web": "node scripts/build-plan-wasm.mjs && vite build --mode web"
+    "build:web": "node scripts/build-plan-wasm.mjs && vite build --mode web",
+    "status": "node scripts/status.mts",
+    "task": "node scripts/task.mts",
+    "test:scripts": "node --test scripts/status.test.mts scripts/task.test.mts",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@crabnebula/tauri-plugin-drag": "^2.1.0",

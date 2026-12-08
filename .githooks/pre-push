@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs the local checks before a push (CLAUDE.md, Project config: `check`, `check_docs`), so they are
+# enforced, not remembered. A push that changes only docs (docs/**, root *.md) runs only `check:docs`,
+# and nothing if the project has none. Fails closed: if the changed files can't be listed, the full
+# check runs.
+# shortcut: e2e specs aren't run here (too slow for every push); CI runs them all.
+zero=0000000000000000000000000000000000000000
+docs_only=yes
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then base=$(git merge-base origin/main "$local_sha"); else base=$remote_sha; fi
+  if ! files=$(git diff --name-only "$base" "$local_sha" 2>/dev/null) || [ -z "$base" ]; then docs_only=no; continue; fi
+  if printf '%s\n' "$files" | grep -Ev '^docs/|^[^/]+\.md$' | grep -q .; then docs_only=no; fi
+done
+if [ "$docs_only" = yes ]; then exec npm run --if-present --silent check:docs; fi
+exec npm run --silent check

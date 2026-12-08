@@ -1,0 +1,79 @@
+# Phase 0: Harness
+
+**Status:** see `PLAN.md`. **Depends on:** nothing. **Read first:** `CLAUDE.md` (Project config, Commands worth knowing), [`../architecture.md`](../architecture.md)
+
+## Goal
+Make every later task checkable without the owner: one `check` that passes today and runs before every push, CI running it, and a browser driver over the mock so the window's behaviour is tested, not looked at. Serves every priority; the critique (Phase 1) stands on it.
+
+## In scope
+The `check` script and its CI wiring, the pre-push hook, a browser test runner against the mock backend, and tests for the highest-risk untested code the gap audit (2026-12-08) found: the release keys, Lite's retry loop, the shell's path guards, mock-vs-Rust planner parity, the release-style build.
+
+## Out of scope
+New features, refactors beyond what a seam needs, the critique itself, site checks (`site/` keeps its own taste-skill checks), coverage targets.
+
+---
+
+## Tasks
+
+**Order:** wave 1: T1, T6, T8. Wave 2 (after T1): T2, T3, T4. Wave 3 (after T4): T5, T7 (T4 and T7 share `ci.yml`). T2 and T3 add test files only: T1's glob picks them up, so they never touch `package.json`. Check budget: 25 of 30 minutes (T8).
+
+### P0-T1: One `check`, the hook, CI on it
+**Depends on:** none. **Model:** Opus.
+
+Replace `check` (today `svelte-check` only) with `check:ui` (svelte-check + `node --test` over a glob, `scripts/**/*.test.mts` and `src/**/*.test.ts`, so later tasks add tests without editing `package.json`) and `check:rust` (`cargo fmt --all --check`, `clippy --workspace --all-targets --locked -D warnings`, `cargo test --workspace --lib --bins --locked`; e2e stays CI-only). `src-tauri` needs `dist/`, so build it first when missing. Cargo must default to `%LOCALAPPDATA%\sub20-target` on the owner's machine without an env var: a small `scripts/cargo.mjs` wrapper (a committed `.cargo/config.toml` can't, per the audit), keeping the generic hook untouched. In the same commit move CI's Interface job to Node 24 running `check:ui`.
+
+**Acceptance.** Automated: `npm run check` passes on Windows warm in under about 3 minutes; it also passes in a fresh worktree with no `dist/`, and in two worktrees sharing one `CARGO_TARGET_DIR` (cargo's lock serialises them; say how long the second waits); CI green; a push from a fresh `npm ci` runs the hook. Manual (the owner): none.
+
+### P0-T2: Release keys tested
+**Depends on:** P0-T1 (scripts in `package.json`). **Model:** Sonnet.
+
+A `node --test` for `scripts/collect-release.mjs`: fake bundle files in a temp folder, every download renamed and keyed as `update_key` in `src-tauri/src/lib.rs` expects (lean and full, deb, rpm, AppImage, NSIS), and `ROWS` matching what is collected. Also `set-version.mjs` on copies of the three files, and `fetch-ffmpeg.mjs` refusing a wrong SHA-256 (no download: a local file). Name the files `scripts/*.test.mts` so T1's glob runs them; no `package.json` change.
+
+**Acceptance.** Automated: the tests pass, and fail when a key in the Rust table or the script is changed alone. Manual: none.
+
+### P0-T3: Lite's retry loop behind a seam
+**Depends on:** P0-T1. **Model:** Opus.
+
+Pull `src/lib/web/fit.ts`'s attempt loop out behind an injected `encode` (returns a size), with no behaviour change, and test it under `node --test`: an over-limit result is never kept or reported under, retries follow `lower_bitrate` up to `SIZE_RETRIES`, cancel stops it, the GPU refusal steps down. No `package.json` change: T1's glob runs the test. The planner calls stay the wasm ones (or a stub with the same contract, said in the test).
+
+**Acceptance.** Automated: the tests pass; `npm run build:web` still builds; lite-lab unchanged. Manual: none.
+
+### P0-T4: A browser driver over the mock
+**Depends on:** P0-T1. **Model:** Opus.
+
+`playwright-core` (Apache-2.0) with the system browser (`channel: msedge` here, `chrome` on CI; no browser download), started against `vite` on the mock, as `npm run e2e`. First specs: `?clips` loads with no console error; `]`, `[`, `s` (Leave out), `?` (keys sheet, Escape returns focus) change what the dock and stage say; each mock flag (`?watch`, `?watch=compress|pile|notice|bench-notice|pile-notice`, `?noffmpeg`, `?noffmpeg=fail|broken`, `?update`, `?frame=native`, `?lite` if `plan.wasm` is built) opens without error. A screenshot helper at a fixed size, both schemes, for later critique tasks. A CI job runs `npm run e2e` on Ubuntu.
+
+**Acceptance.** Automated: `npm run e2e` passes locally and on CI, and fails when a key binding is removed. Manual: none.
+
+### P0-T5: Mock and Rust planners agree
+**Depends on:** P0-T4. **Model:** Sonnet.
+
+A spec in the browser driver that imports `src/lib/mock.ts`'s planner and the wasm planner (`planner.ts`) in the page and compares their plans over a grid of sources, sizes, codecs and trims (the 972 cases of November 2026 or more), reporting the first disagreement. It needs `plan.wasm` built: the CI job builds it.
+
+**Acceptance.** Automated: the spec passes, and fails when the mock's AAC floor is changed. Manual: none.
+
+### P0-T6: The shell's guards tested
+**Depends on:** none. **Model:** Opus.
+
+Pull the predicates out of `src-tauri/src/lib.rs` as plain functions, no behaviour change, with unit tests: `result_url`, `open_file`, `copy_file` refuse paths that aren't results (and the licence notice for `open_file`); `save_settings` refuses an `ffmpeg_folder` not picked through `pick_folder`; relative sources are dropped. Same for `tray::refresh`'s menu items as a list built from state (update offered, downloading, paused).
+
+**Acceptance.** Automated: the tests pass on Windows and Ubuntu CI (tray tests Windows only). Manual: none.
+
+### P0-T7: The release-style build in CI
+**Depends on:** P0-T4 (shares `.github/workflows/ci.yml`). **Model:** Sonnet.
+
+A CI job on Ubuntu: `npx tauri build --debug --no-bundle` (UI embedded, CSP enforced), then the bundle check from `CLAUDE.md`: the desktop build's assets contain no `webBackend`, and `dist-web/` none of `mockBackend` or Tauri code, as a small script also runnable locally.
+
+**Acceptance.** Automated: the job passes, and fails when the alias in `vite.config.ts` is removed. Manual: none.
+
+### P0-T8: Plan 7's waiting checks, in one sitting
+**Depends on:** none. **Model:** Sonnet.
+
+Plan 7 (the watch without a window) is built; six owner checks wait (archived `docs/plans/7-tray.md`, "Needs the owner"). Prepare them as one manual-test script, with the test copy built and installed so the owner only clicks: closing during a manual compress, a full-screen and a borderless game while a watched clip encodes (frame-time overlay), sign out and in with start at sign-in, an update from the tray, Task Manager's Startup toggle, uninstall leaving no Run value. Record results in plan 7 and close it, or move it back to plan 6.
+
+**Acceptance.** Automated: none (real Windows session). Manual (the owner): must-pass 1–6, about 25 min, one or two sittings.
+
+---
+
+## Open questions
+- The 6.6 GB `target/` inside the repo folder is synced by OneDrive. Delete it once `check` uses `%LOCALAPPDATA%\sub20-target` (the owner's call).

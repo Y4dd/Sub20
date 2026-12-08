@@ -1,0 +1,7 @@
+# Keep LF line endings everywhere (the pre-push hook is a shell script, and formatters expect LF),
+# even with core.autocrlf on Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.wav binary
+*.mp3 binary

@@ -1,5 +1,7 @@
 # Sub20: the plans to 1.0
 
+> **Archived 8 December 2026.** Work now runs from [`PLAN.md`](../../PLAN.md) and `docs/phases/` (the coordinator workflow). The plans below are history: their open tasks moved into phases 3 to 5, plan 6 into `docs/backlog.md`. `record.md` stays the home for measurements. The rules under "How to work from these plans" no longer apply; `CLAUDE.md` has the current ones.
+
 Goal: a free, open-source 1.0 that anyone can install in one click, a
 browser version for people who can't or won't install anything, a website
 that ranks for "video too big for Discord", and a launch that gets it in

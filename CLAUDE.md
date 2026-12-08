@@ -10,6 +10,102 @@ Sub20 is a Tauri 2 desktop app with a Rust engine driving FFmpeg, free and open 
 
 The owner's brief, which every change should still serve: written in Rust; a step to go through one or more videos and trim them with left/right handles before compressing; a modern, simple interface with fewer buttons. Chosen along the way: native desktop app, no login.
 
+## Project config
+Everything specific to how work runs here is in this section. The rest of the workflow (the `main-agent` and `task-session` skills, the `reviewer` agent and the pre-push hook) is generic: it reads these keys by name. The product's decisions stay in the sections below it.
+
+```yaml
+name: Sub20
+goal: a complete critique of the app (performance, usability and UI, feature completeness, code quality), its fixes, then 1.0 out and posted
+user: the owner, alone (a developer who records game clips and sends them to Discord); 15 minutes a sitting, sporadically, about two a week
+priorities: [the critique and its fixes, reliability (never over the limit, never lose a file), the 1.0 launch, Lite past its gate]
+stack: Rust (Cargo workspace, crates/core + crates/plan-wasm + src-tauri) on Tauri 2; Svelte 5 + Vite 8 + TypeScript; Astro 7 for site/. Versions in Cargo.lock and package-lock.json
+install: npm ci                               # also sets core.hooksPath to .githooks
+check: npm run check                          # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests (P0-T1; until it lands, svelte-check only)
+e2e: npm run e2e (browser specs on the mock, from P0-T4) and cargo test --workspace (real FFmpeg encodes); CI runs both
+local_checks: npm run e2e when the window changes; cargo test --workspace (with the e2e encodes) when the engine's encode or output paths change; npm run build:web when Lite or the planner changes; npx tauri build --debug --no-bundle after touching tauri.conf.json, the CSP or anything loaded by URL
+push: git push origin HEAD:main               # fast-forward only, never force; per task, after check and review (owner, 2026-12-08)
+deploy: none                                  # a push to main runs CI only; releases go out from a v* tag (release.yml), the site by hand or on release (pages.yml)
+human_checks: the feel and taste of the interface; picture quality by eye; and, in one batched sitting per phase, real Discord (paste, drag, plays on desktop and phone) and real hardware and OS (installed build, tray, sign-in, notices during games, Intel/AMD encoders, Linux on Arch)
+simulated_input: the window: the mock backend opened by URL flags (?clips, ?watch=…, ?noffmpeg, ?frame=native) and driven by playwright-core specs on the system browser; the engine: EventSink, injected fake bin, generated clips through real FFmpeg; Lite: an injected encode behind fit.ts's loop
+check_slot: { minutes_per_day: 15, days_per_week: 2 }
+risky_paths: [crates/core/src/engine.rs, crates/core/src/plan.rs, crates/core/src/output.rs, crates/core/src/cut.rs, crates/core/src/watch.rs, crates/core/src/fetch.rs, crates/core/src/settings.rs, crates/core/src/bench.rs, crates/core/src/history.rs, src-tauri/src/, src-tauri/tauri*.conf.json, src-tauri/capabilities/, src-tauri/windows/hooks.nsh, src/lib/web/fit.ts, src/lib/web/store.ts, .github/workflows/, scripts/fetch-ffmpeg.mjs, scripts/ffmpeg.json, scripts/ffmpeg-build/, scripts/collect-release.mjs]
+opus_work: the engine's encode, retry and output paths; the shell; anything in the window; Lite's encoder; releases and the updater; site design
+hot_spots: [package.json, package-lock.json, .github/workflows/ci.yml, Cargo.toml, Cargo.lock, src/lib/types.ts, src/lib/app.svelte.ts, src/App.svelte, src-tauri/src/lib.rs, src/lib/mock.ts, CLAUDE.md, CHANGELOG.md]
+design_skill: impeccable
+real_use: none                                # no telemetry, by rule; Copy diagnostics and History are the owner's own, read only when they paste them
+test_safety: never touch the owner's real Sub20 settings, history, bench or watch memory (test copies use their own identifier); never download or run third-party FFmpeg binaries on this machine (CI fetches them); never capture the owner's screen; never print the updater key; cargo always with CARGO_TARGET_DIR outside OneDrive
+```
+
+### Hard rules
+- **The limit is strict:** no code path saves a result over the target size; over-limit attempts retry, switch to the CPU or fail with `OverLimit` (Engine decisions).
+- **Never lose a file:** an original only ever goes to the system bin, after the result is safely saved; partial files are cleaned on every exit path.
+- **No telemetry:** the update check is the only request the app makes by itself. No analytics in the app.
+- **Licences:** MIT; dependencies MIT, Apache-2.0, BSD, ISC or similar permissive; anything else needs a logged decision. FFmpeg ships as GPL 3 binaries built by `scripts/ffmpeg-build/` with their sources.
+- **Credit:** the README's one inspiration line is the only mention of another project; write code and wording from scratch.
+- **Discord:** its name may describe what Sub20 is for; never its logo or colours; "Not affiliated with Discord" stays.
+- **Nothing invented in public copy:** every number on the site, in the README or in a post was measured; every quote was said.
+- **Secrets:** the updater's private key never enters the repo or a log.
+- **Test safety:** as `test_safety` above.
+- **Licences, open:** Mediabunny (Lite) is MPL-2.0, used unmodified; see `PLAN.md` Open questions.
+- **Layers:** dependencies point `crates/core` ← `src-tauri` ← `src`; behaviour goes in the core with a test; `types.ts` mirrors the Rust serde types in the same edit.
+- Don't state unverified library, platform or hardware facts as true in code comments or docs ("Verified, and not" below says what is).
+
+### Environment
+- **The owner's machine:** Windows 11, RTX 5070 Ti laptop GPU (NVENC verified), FFmpeg 9.0, Node 26, Git Bash and PowerShell 5.1. The repo is in OneDrive: build output goes to `%LOCALAPPDATA%\sub20-target`. Verified.
+- **Linux:** the owner's Arch machine, by hand; CI's Ubuntu 24.04 with distro FFmpeg. The installed Linux build is unverified.
+- **Other GPUs (Quick Sync, AMF, Media Foundation, VAAPI):** success paths unverified; only fall-back has run.
+- **CI:** GitHub Actions, Ubuntu 24.04 and windows-latest (Chocolatey FFmpeg).
+- **Discord:** free limit 20 MiB, verified by upload (Engine decisions, "Discord facts").
+
+## Before any work
+1. Read [`PLAN.md`](PLAN.md): phase status, the decisions log and open questions. `npm run status` lists each phase's open tasks and the manual checks waiting. Older decisions are still in force: grep this file, [`docs/decisions/`](docs/decisions/), the phase files and the archived [`docs/plans/`](docs/plans/README.md) for what your task touches.
+2. Run `npm run task <ID>`. It prints your phase's intro, your task's section and the sections it depends on. Take **one task ID** at a time.
+3. Read the decisions below that your task touches before writing code ([`docs/architecture.md`](docs/architecture.md) is the map), and [`DESIGN.md`](DESIGN.md) only when the task designs UI.
+4. **Phases are open to discussion.** If a task should change, propose it to the owner first. Once agreed, the phase file changes and `PLAN.md`'s decisions log gets a dated line (a task session gives that line in its report). Don't silently diverge from the plan.
+5. When a task is finished, mark its heading `[done YYYY-MM-DD]`. A task whose manual check hasn't happened yet is `[built YYYY-MM-DD, manual check pending]`, never `[done]`.
+6. **Facts keep one home:** a product decision goes in this file's sections below, a measurement in [`docs/plans/record.md`](docs/plans/record.md), a task's own finding in its phase file.
+
+## Sessions
+- The owner's **Main Agent** session coordinates and follows the `main-agent` skill. It writes no product code, and it alone edits `PLAN.md`.
+- Each task and each side job runs in a session with its own worktree and follows the `task-session` skill. It writes only its own phase-file section and its own `docs/manual-tests/` file.
+- **Worker pool:** the app lets the Main Agent start sessions only while the owner is at the desktop, so the owner starts three worker sessions when they sit down and the Main Agent feeds them one task at a time by message. A worker rebases on `main` before each task and treats earlier tasks as background.
+
+
+## Working autonomously
+The owner wants to be in the loop as little as possible. This replaces the earlier "push only on the owner's word, in batches" rule (`docs/plans/README.md`), which existed because sessions waited on CI; workers now watch CI in the background.
+- **Commit and push to `main` without asking** once `check`, the `local_checks` and the review pass. A push runs CI only; releases still go out only from a `v*` tag the owner asks for.
+- **Coding style:** the smallest complete change, and a `shortcut: <limit>, <when to upgrade>` comment on every known limit.
+- **Small choices are yours.** Decide implementation and reversible design choices, and record them in the task's `Built:` line.
+- **Stop for the owner only when:**
+  1. a task should change what it delivers ("Before any work", rule 4);
+  2. an action is destructive: force-push, rewriting history, deleting user data, a settings, history, bench or watch-memory format change without a migration, a release tag, or anything with the updater key;
+  3. a task appears in a waiting check's **blocks** list. Only that task waits.
+- **Manual checks never stop other work.** Building runs at most one phase ahead of the oldest waiting must-pass check (taste checks don't count). At that cap, workers take check-free work: the backlog, test fixes, pure logic, docs.
+
+## Design
+- **Design with the `impeccable` skill** whenever a task designs a component or screen, following `DESIGN.md` and the Interface decisions below. A change to the theme itself is the owner's call.
+- **One design round per phase:** one Impeccable audit at the phase's end, as a task, yielding at most three fix tasks. Every other finding goes to [`docs/backlog.md`](docs/backlog.md).
+- **Show new screens early:** a task that adds or reshapes a screen adds a taste step to its manual check, with a `?flag` on the mock that opens it.
+- **Taste in one round:** when a result is a matter of taste, build 3–4 candidates selectable on the mock and queue one audition step. The pick becomes the default and the rest are removed in the same task.
+
+## Manual checks
+- **Only `human_checks`.** Anything the simulated input or an automated test can check is automated, never a manual check.
+- **Scripts live in [`docs/manual-tests/`](docs/manual-tests/README.md)**, one file per waiting task (`P1-T1.md`), and the folder holds only waiting checks. Under its title each file has a **Queue** line that `npm run status` prints: `**Queue:** must-pass 1, 2 · taste 3 · blocks none · <where> · 6 min`. **Blocks** lists only task IDs whose code would change with a must-pass result, or "none".
+- **Each script** has at most six steps and one setup line. For every step it says what a pass looks like *and* what a failure looks like. Steps are **must-pass** or **taste**. Taste never blocks anything, and a taste-only script unanswered for 7 days ships its default.
+- **Hardware and Discord checks batch:** steps on the installed build, real Discord or other machines go in one sitting per phase, prepared by an agent (the test copy built and launched with its own identifier; see the memory on test copies), so the owner only clicks.
+- **Results are shorthand:** `P0-T6 pass`, `P0-T6 3 fail: <what happened>`, `P0-T6 taste: <choice>`. A pass marks the task `[done …]`, records the result in the phase file and deletes the script. A failure becomes the next task: reproduce it as an automated test first, then fix it.
+- [`docs/testing.md`](docs/testing.md) stays the beta testers' sheet; it is not a manual-test script.
+
+## Commands
+```sh
+npm run status       # each phase's open tasks and the manual checks waiting
+npm run task <ID>    # a task's brief: phase intro, its section, its dependencies
+npm run check        # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests (P0-T1; until it lands, svelte-check only)
+```
+**Local checks before a push:** `check` plus `local_checks`. `npm ci` sets `core.hooksPath` to `.githooks`, whose pre-push hook runs `check`.
+
+**Commits:** a subject of 72 characters at most (`P3-T2: <what it does>`), the detail in the body. Stage explicit paths, never `git add -A`.
+
 ## Layers
 
 Dependencies point one way: `crates/core` ← `src-tauri` ← `src`.
@@ -168,7 +264,7 @@ The brief was "modern, intuitive, fewer buttons, sleek and simple". How that was
 
 ## Planned next
 
-`docs/plans/` is the road to a public 1.0, as seven plans that run in order: 1 the website, 2 the first release (v0.9.0), 3 the desktop beta, 4 Sub20 Lite (beside 3), 7 the watch without a window (beside 3, Windows, moved up from 6.3 on 20 November 2026; it goes back to plan 6 if its memory budget fails, and 1.0 doesn't wait on it), 5 1.0 and the launch, 6 after 1.0. `docs/plans/README.md` has the order, each plan's status, how to work from them and the rules that hold in all of them. Each plan is the source of truth for its work: numbered tasks with a "Done when" line, what only the owner can do, and exit criteria. Work on the lowest-numbered unfinished plan, tick tasks there as they land, and put new ideas into a plan before writing code for them. `docs/plans/record.md` keeps what was built and measured before the split. Highlights:
+[`PLAN.md`](PLAN.md) and `docs/phases/` are the road from here (adopted 8 December 2026). `docs/plans/` was the road to a public 1.0 as seven numbered plans; it is kept as history, and its open tasks moved into phases 3 to 5. `docs/plans/record.md` stays the home for measurements. Highlights from before:
 
 - **Releases**: v0.9.0 to v0.9.3 are out (15 November 2026), and Windows installs have updated themselves through them. Plans 1 and 2 are finished.
 - **The beta** (plan 3) is small by the owner's choice: three to five testers, at least one not on NVIDIA; the owner takes Linux on Arch. Plan 5's drafts may be written while it waits on people, the beta post first.
