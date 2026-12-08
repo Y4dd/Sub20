@@ -46,6 +46,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **Mediabunny's MPL-2.0 accepted** (owner) while its code is never edited and its licence notice is preserved. The built Lite chunk drops the notice today: backlog, first.
 - 2026-12-08: **`target/` is excluded from OneDrive sync** (owner); nothing to delete. The shared `CARGO_TARGET_DIR` stays, for worktrees.
 - 2026-12-08: **Cargo goes through `node scripts/cargo.mjs`** (P0-T1). Worktrees sharing `%LOCALAPPDATA%\sub20-target` build files with the same names, and cargo releases its lock before `cargo test` runs the binaries, so raw cargo can collide (LNK1104). The wrapper sets the folder and holds a lock of its own; workers run cargo through it, `local_checks`' `cargo test --workspace` included.
+- 2026-12-08: **Tests under `src/` are type-stripped by Node, not type-checked** (P0-T3): `tsconfig.json` excludes `src/**/*.test.ts` (no `@types/node`) and allows `.ts` imports. Lite's retry loop now lives in `src/lib/web/attempts.ts` (added to `risky_paths`).
 
 ---
 

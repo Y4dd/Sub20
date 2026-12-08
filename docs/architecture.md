@@ -35,7 +35,7 @@ docs/            PLAN's phases, manual tests, decisions, the archived plans and 
 
 - **The window:** the mock backend (`src/lib/mock.ts`), opened by URL flags (`?clips`, `?watch=…`, `?noffmpeg`, `?frame=native`, `?lite`), driven by `playwright-core` specs against `npm run dev` (P0-T4).
 - **The engine:** `EventSink` collects job events; e2e tests run real FFmpeg on generated clips (`crates/core/tests/e2e.rs`); the bin and other system effects are injected closures.
-- **Lite's encoder:** an injected `encode` behind `fit.ts`'s loop (P0-T3).
+- **Lite's encoder:** an injected `encode` behind the retry loop in `attempts.ts`, which `fit.ts` drives (P0-T3).
 - **Not simulated:** real Discord, GPUs other than NVENC, the tray, notices and sign-in on a real Windows session, picture quality.
 
 ## Core types
