@@ -20,9 +20,9 @@ user: the owner, alone (a developer who records game clips and sends them to Dis
 priorities: [the critique and its fixes, reliability (never over the limit, never lose a file), the 1.0 launch, Lite past its gate]
 stack: Rust (Cargo workspace, crates/core + crates/plan-wasm + src-tauri) on Tauri 2; Svelte 5 + Vite 8 + TypeScript; Astro 7 for site/. Versions in Cargo.lock and package-lock.json
 install: npm ci                               # also sets core.hooksPath to .githooks
-check: npm run check                          # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests (P0-T1; until it lands, svelte-check only)
+check: npm run check                          # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests
 e2e: npm run e2e (browser specs on the mock, from P0-T4) and cargo test --workspace (real FFmpeg encodes); CI runs both
-local_checks: npm run e2e when the window changes; cargo test --workspace (with the e2e encodes) when the engine's encode or output paths change; npm run build:web when Lite or the planner changes; npx tauri build --debug --no-bundle after touching tauri.conf.json, the CSP or anything loaded by URL
+local_checks: npm run e2e when the window changes; `node scripts/cargo.mjs test --workspace` (with the e2e encodes) when the engine's encode or output paths change; npm run build:web when Lite or the planner changes; npx tauri build --debug --no-bundle after touching tauri.conf.json, the CSP or anything loaded by URL
 push: git push origin HEAD:main               # fast-forward only, never force; per task, after check and review (owner, 2026-12-08)
 deploy: none                                  # a push to main runs CI only; releases go out from a v* tag (release.yml), the site by hand or on release (pages.yml)
 human_checks: the feel and taste of the interface; picture quality by eye; and, in one batched sitting per phase, real Discord (paste, drag, plays on desktop and phone) and real hardware and OS (installed build, tray, sign-in, notices during games, Intel/AMD encoders, Linux on Arch)
@@ -33,7 +33,7 @@ opus_work: the engine's encode, retry and output paths; the shell; anything in t
 hot_spots: [package.json, package-lock.json, .github/workflows/ci.yml, Cargo.toml, Cargo.lock, src/lib/types.ts, src/lib/app.svelte.ts, src/App.svelte, src-tauri/src/lib.rs, src/lib/mock.ts, CLAUDE.md, CHANGELOG.md]
 design_skill: impeccable
 real_use: none                                # no telemetry, by rule; Copy diagnostics and History are the owner's own, read only when they paste them
-test_safety: never touch the owner's real Sub20 settings, history, bench or watch memory (test copies use their own identifier); never download or run third-party FFmpeg binaries on this machine (CI fetches them); never capture the owner's screen; never print the updater key; cargo always with CARGO_TARGET_DIR outside OneDrive
+test_safety: never touch the owner's real Sub20 settings, history, bench or watch memory (test copies use their own identifier); never download or run third-party FFmpeg binaries on this machine (CI fetches them); never capture the owner's screen; never print the updater key; cargo always through `node scripts/cargo.mjs` (the shared target outside OneDrive, with a lock)
 ```
 
 ### Hard rules
@@ -99,7 +99,7 @@ The owner wants to be in the loop as little as possible. This replaces the earli
 ```sh
 npm run status       # each phase's open tasks and the manual checks waiting
 npm run task <ID>    # a task's brief: phase intro, its section, its dependencies
-npm run check        # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests (P0-T1; until it lands, svelte-check only)
+npm run check        # svelte-check, the script tests, cargo fmt, clippy -D warnings and the unit tests
 ```
 **Local checks before a push:** `check` plus `local_checks`. `npm ci` sets `core.hooksPath` to `.githooks`, whose pre-push hook runs `check`.
 
@@ -127,7 +127,7 @@ Adding a capability touches, in order: a core function with a test → a command
 - `cargo test --workspace`: `crates/core/tests/e2e.rs` runs real FFmpeg encodes and skips itself when FFmpeg is missing.
 - `cargo run -p sub20-core --example compress -- [--mb 20] [--encoder NAME] [--out DIR] FILE...` compresses real clips with the app's engine and prints size, encoder and attempts. History stays off.
 - Before finishing: `cargo fmt --all`, `cargo clippy --workspace --all-targets`, `npx svelte-check`. All three are clean today; keep them clean.
-- The repo lives in a OneDrive folder on the owner's machine; `target/` is excluded from sync (owner, 2026-12-08). `CARGO_TARGET_DIR` still points outside the repo (`%LOCALAPPDATA%sub20-target`) so worktrees share one build.
+- The repo lives in a OneDrive folder on the owner's machine; `target/` is excluded from sync (owner, 2026-12-08). `node scripts/cargo.mjs` points `CARGO_TARGET_DIR` outside the repo (`%LOCALAPPDATA%\sub20-target`) so worktrees share one build, and holds a lock of its own, because cargo lets its lock go before `cargo test` runs the binaries (LNK1104 between worktrees). Run cargo through it.
 - CI (`.github/workflows/ci.yml`) skips commits that change only prose (`*.md`, `docs/`, licences). It runs fmt, `clippy -D warnings` and the tests on Windows and Ubuntu with FFmpeg installed, plus `svelte-check`, the build, `npm audit --omit=dev` and `cargo deny check advisories`. `deny.toml` fails "unmaintained" only for direct dependencies; the ones inside Tauri's tree (zbus, proc-macro-error) are Tauri's.
 - `npm run set-version -- x.y.z` writes the version into `package.json`, `tauri.conf.json` and the workspace `Cargo.toml`, and refreshes both lock files.
 - `/lite-lab.html` under `npm run dev` is the Sub20 Lite size test: it encodes chosen files with WebCodecs through `src/lib/web/fit.ts` and reports how close each lands to the limit. Dev only; neither build includes it. `lab.run(files)` runs it from a script.

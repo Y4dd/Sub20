@@ -24,7 +24,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 
 | Phase | Goal | Status |
 |---|---|---|
-| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | in progress (wave 1: T1, T6, T8) |
+| 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | in progress (T1, T6 done; T8 built, check waiting; wave 2: T2, T3, T4) |
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | not started |
 | 2 | The critique's fixes (the owner's picks, at most 8) | not started |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
@@ -45,6 +45,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **Push per task** (owner): each landed task goes to `origin/main` once `check` and its review pass; replaces "push only on the owner's word, in batches". Releases still need the owner's word.
 - 2026-12-08: **Mediabunny's MPL-2.0 accepted** (owner) while its code is never edited and its licence notice is preserved. The built Lite chunk drops the notice today: backlog, first.
 - 2026-12-08: **`target/` is excluded from OneDrive sync** (owner); nothing to delete. The shared `CARGO_TARGET_DIR` stays, for worktrees.
+- 2026-12-08: **Cargo goes through `node scripts/cargo.mjs`** (P0-T1). Worktrees sharing `%LOCALAPPDATA%\sub20-target` build files with the same names, and cargo releases its lock before `cargo test` runs the binaries, so raw cargo can collide (LNK1104). The wrapper sets the folder and holds a lock of its own; workers run cargo through it, `local_checks`' `cargo test --workspace` included.
 
 ---
 
