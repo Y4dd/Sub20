@@ -153,21 +153,23 @@ export function planFor(source: MediaInfo, trim: Trim | null, options: EncodeOpt
   const total = (options.targetMb * 8192) / duration;
   let audioKbps = options.audio === "none" ? 0 : options.audioKbps;
   const notes: string[] = [];
-  if (audioKbps > total * 0.34) {
+  // A fixed bitrate ignores the size: no step-down for the sound, no refusal.
+  const fixed = options.videoKbps && options.videoKbps > 0 ? options.videoKbps : null;
+  if (!fixed && audioKbps > total * 0.34) {
     // Opus in MP4 becomes AAC, whose floor is higher.
     const floor = options.audio === "opus" && options.container !== "mp4" ? 24 : 48;
     const step = [256, 192, 160, 128, 96, 64, 48, 32, 24].find((s) => s <= total * 0.34 && s < audioKbps) ?? 0;
     audioKbps = Math.min(audioKbps, Math.max(floor, step));
   }
-  const video = options.videoKbps ?? total - audioKbps;
-  if (video < 24) {
+  const video = fixed ?? total - audioKbps;
+  if (!fixed && video < 24) {
     const fits = (options.targetMb * 8192) / (24 + audioKbps);
     const most = fits >= 90 ? Math.floor(fits / 60) * 60 : Math.floor(fits);
     throw `${options.targetMb} MB is too small for ${spoken(duration)} of video: it holds ${spoken(most)} at most. Trim it shorter or raise the size.`;
   }
   let [width, height] = [source.displayWidth, source.displayHeight];
   const short = Math.min(width, height);
-  const fps = options.maxFps && source.fps && source.fps > options.maxFps ? options.maxFps : source.fps ?? 30;
+  const fps = options.maxFps && source.fps && source.fps > options.maxFps + 0.01 ? options.maxFps : source.fps ?? 30;
   const kbps = Math.round(video);
   // Same rule as plan.rs: weighted density, a cap for pictures shrunk under
   // 720p, and the size with the best verdict (good is good enough).

@@ -34,17 +34,22 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   # The window on the mock backend, driven in the runner's own Chrome (headless).
-  # ?lite skips itself here: plan.wasm isn't built in this job.
+  # plan.wasm is built first, so ?lite and the mock-against-Rust planner spec run.
   window:
     name: Window (e2e)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node scripts/build-plan-wasm.mjs
       - run: npm run e2e
 
   rust:
