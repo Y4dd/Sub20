@@ -157,7 +157,7 @@ async function run(job: Job) {
   }
   const began = performance.now();
   try {
-    const { fit, probe } = await media();
+    const { fit, probe, refuseOver } = await media();
     const planner = await loadPlanner();
     const source = await probe(file);
     // The codec asked for, or the first this browser encodes (the log says so).
@@ -184,14 +184,7 @@ async function run(job: Job) {
       },
       onRetry: (attempt, overPercent, videoKbps) => emit({ type: "retry", id, attempt, overPercent, videoKbps }),
     });
-    if (!fitted.under) {
-      await fitted.drop();
-      const over = ((fitted.blob.size / (plan.targetBytes ?? fitted.blob.size)) - 1) * 100;
-      throw new Error(
-        `Could not get under the size limit: still ${over.toFixed(1)}% over after ${fitted.attempts.length} tries, so nothing was saved. ` +
-          `Pick a larger size, keep a shorter part, or use the Sub20 desktop app.`,
-      );
-    }
+    await refuseOver(fitted, plan.targetBytes);
     const name = `${request.outputName?.trim() || `${stem(file.name)}-${request.options.targetMb}mb`}.mp4`;
     const output = `result-${id}/${name}`;
     results.set(output, fitted.blob);

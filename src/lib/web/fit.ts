@@ -9,7 +9,7 @@ import {
 } from "mediabunny";
 import type { Codec, MediaInfo, Plan } from "../types";
 import { gpuTakes } from "./gpu";
-import { onTheGpu, tryToFit, type Attempt } from "./attempts";
+import { placeOnGpu, tryToFit, type Attempt } from "./attempts";
 import { Mixer, RATE } from "./mix";
 import { DISK_FROM_BYTES, newResult, resultsFolder } from "./store";
 import { loadPlanner } from "./planner";
@@ -131,18 +131,9 @@ export async function fit(
   const target = plan.targetBytes ?? Infinity;
   const audio = source.hasAudio && plan.audio ? await audioCodec(plan.audioKbps) : null;
   const fps = plan.fpsCap ?? source.fps ?? 30;
-  const notes: string[] = [];
-  let hardware = settings.hardware;
-  if (hardware !== "prefer-software") {
-    const gpu = await onTheGpu(source, plan, fps, settings.codec, gpuTakes);
-    if (gpu) {
-      plan = gpu.plan;
-      if (gpu.note) notes.push(gpu.note);
-      hardware = "prefer-hardware";
-    } else {
-      notes.push("No GPU encoder for this video here; the CPU encoder may not reach low limits.");
-    }
-  }
+  const placed = await placeOnGpu(source, plan, fps, settings, gpuTakes);
+  plan = placed.plan;
+  const { hardware, notes } = placed;
 
   // Large results go to disk, so a 1 GB limit doesn't hold a 1 GB file in memory.
   const folder = (plan.targetBytes ?? plan.expectedBytes) >= DISK_FROM_BYTES ? await resultsFolder() : null;

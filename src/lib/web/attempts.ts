@@ -1,9 +1,11 @@
-// The part of Sub20 Lite's encode that decides rather than encodes: the size
-// the GPU takes, and how many times to encode before a result fits. It has no
+// The part of Sub20 Lite's encode that decides rather than encodes: the GPU
+// or the CPU, the size the GPU takes, how many times to encode before a
+// result fits, and refusing one that doesn't. It has no
 // Mediabunny or browser in it, so `node --test` runs it (`attempts.test.ts`);
 // `fit.ts` hands it the real encoder, planner and GPU question.
 
 import type { Codec, MediaInfo, Plan } from "../types";
+import type { FitSettings } from "./fit";
 import type { Planner } from "./planner";
 import { LADDER, scaled } from "./gpu.ts";
 
@@ -50,6 +52,26 @@ export async function onTheGpu(
     }
   }
   return null;
+}
+
+/**
+ * Where the encode runs: on the GPU, at a size it takes, or (when it takes
+ * none) left to the browser with `settings.hardware` as asked, which means
+ * its CPU encoder. `prefer-software` doesn't ask the GPU.
+ */
+export async function placeOnGpu(
+  source: MediaInfo,
+  plan: Plan,
+  fps: number,
+  settings: Pick<FitSettings, "hardware" | "codec">,
+  gpuTakes: GpuTakes,
+): Promise<{ plan: Plan; hardware: FitSettings["hardware"]; notes: string[] }> {
+  if (settings.hardware === "prefer-software") return { plan, hardware: settings.hardware, notes: [] };
+  const gpu = await onTheGpu(source, plan, fps, settings.codec, gpuTakes);
+  if (!gpu) {
+    return { plan, hardware: settings.hardware, notes: ["No GPU encoder for this video here; the CPU encoder may not reach low limits."] };
+  }
+  return { plan: gpu.plan, hardware: "prefer-hardware", notes: gpu.note ? [gpu.note] : [] };
 }
 
 export interface Tries<M extends Made> {
@@ -111,4 +133,21 @@ export async function tryToFit<M extends Made>(tries: Tries<M>): Promise<Tried<M
     throw error;
   }
   return { made: made!, attempts, under: made!.blob.size <= target, notes };
+}
+
+/**
+ * A result over the limit is never kept: its file is deleted and the job
+ * fails with what to do instead. A result that fits passes.
+ */
+export async function refuseOver(
+  fitted: { under: boolean; blob: { size: number }; drop: () => Promise<void>; attempts: unknown[] },
+  targetBytes: number | null,
+): Promise<void> {
+  if (fitted.under) return;
+  await fitted.drop();
+  const over = ((fitted.blob.size / (targetBytes ?? fitted.blob.size)) - 1) * 100;
+  throw new Error(
+    `Could not get under the size limit: still ${over.toFixed(1)}% over after ${fitted.attempts.length} tries, so nothing was saved. ` +
+      `Pick a larger size, keep a shorter part, or use the Sub20 desktop app.`,
+  );
 }

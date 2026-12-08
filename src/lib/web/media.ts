@@ -2,3 +2,4 @@
 // most of the web build's size, and nothing needs it until a video is added.
 export { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 export { fit, probe } from "./fit";
+export { refuseOver } from "./attempts";

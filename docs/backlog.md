@@ -4,8 +4,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **Type-check the tests under `src/`** (P0-T3, 2026-12-08; check-free, after P0-T4 lands, since it owns `package.json`). `tsconfig.json` excludes `src/**/*.test.ts` because `@types/node` isn't installed, so `attempts.test.ts` is never type-checked. Add `@types/node` as a dev dependency and a tsconfig for the tests, then drop the exclusion and its `shortcut:` comment.
 
-**Lite: two paths still untested** (P0-T3, 2026-12-08; check-free). `backend.ts` dropping an over-limit result, and `fit`'s CPU path when no GPU size fits.
-
 **Plan 6, after 1.0** (archived `docs/plans/6-after-1.0.md`, 2026-12-08). Read there for detail; each becomes a task only when a phase takes it.
 - **Package managers** (6.1): winget, Scoop, Flathub, AUR, one at a time.
 - **Smaller things asked for or left over** (6.4).

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { MediaInfo, Plan } from "../types";
-import { onTheGpu, tryToFit, type Made } from "./attempts.ts";
+import { onTheGpu, placeOnGpu, refuseOver, tryToFit, type Made } from "./attempts.ts";
 
 const TARGET = 1000;
 const DURATION = 10;
@@ -186,5 +186,57 @@ describe("onTheGpu", () => {
     const { asked, takes } = gpu(0);
     assert.equal(await onTheGpu(source(1280, 720), plan(1280, 720), 30, "h264", takes), null);
     assert.equal(asked.length, 1 + 3, "the plan, then 480p, 360p and 240p");
+  });
+});
+
+describe("placeOnGpu", () => {
+  it("encodes on the GPU at a size it takes", async () => {
+    const placed = await placeOnGpu(source(2560, 1440), plan(2560, 1440), 30, { hardware: "no-preference", codec: "h264" }, gpu(1080).takes);
+    assert.equal(placed.hardware, "prefer-hardware");
+    assert.deepEqual([placed.plan.width, placed.plan.height], [1920, 1080]);
+    assert.deepEqual(placed.notes, ["Scaled to 1080p: this GPU can't encode 1440p at 30 fps."]);
+  });
+
+  it("leaves the plan to the CPU encoder when no GPU size fits", async () => {
+    const p = plan(1920, 1080);
+    const placed = await placeOnGpu(source(1920, 1080), p, 30, { hardware: "no-preference", codec: "h264" }, gpu(0).takes);
+    assert.equal(placed.plan, p, "the plan as made, unscaled");
+    assert.equal(placed.hardware, "no-preference", "not forced onto the GPU, so `fit` reports the CPU");
+    assert.deepEqual(placed.notes, ["No GPU encoder for this video here; the CPU encoder may not reach low limits."]);
+  });
+
+  it("doesn't ask the GPU when told to prefer software", async () => {
+    const { asked, takes } = gpu(2160);
+    const p = plan(1920, 1080);
+    assert.deepEqual(await placeOnGpu(source(1920, 1080), p, 30, { hardware: "prefer-software", codec: "h264" }, takes), {
+      plan: p,
+      hardware: "prefer-software",
+      notes: [],
+    });
+    assert.deepEqual(asked, []);
+  });
+});
+
+describe("refuseOver", () => {
+  function result(under: boolean, size: number) {
+    let drops = 0;
+    const fitted = { under, blob: { size }, drop: async () => void drops++, attempts: [{}, {}, {}] };
+    return { fitted, drops: () => drops };
+  }
+
+  it("passes a result that fits and keeps its file", async () => {
+    const { fitted, drops } = result(true, 900);
+    await refuseOver(fitted, 1000);
+    assert.equal(drops(), 0);
+  });
+
+  it("deletes a result that is over and fails with what to do", async () => {
+    const { fitted, drops } = result(false, 1100);
+    await assert.rejects(refuseOver(fitted, 1000), {
+      message:
+        "Could not get under the size limit: still 10.0% over after 3 tries, so nothing was saved. " +
+        "Pick a larger size, keep a shorter part, or use the Sub20 desktop app.",
+    });
+    assert.equal(drops(), 1);
   });
 });
