@@ -52,12 +52,14 @@ A spec in the browser driver that imports `src/lib/mock.ts`'s planner and the wa
 
 **Acceptance.** Automated: the spec passes, and fails when the mock's AAC floor is changed. Manual: none.
 
-### P0-T6: The shell's guards tested
+### P0-T6: The shell's guards tested [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 Pull the predicates out of `src-tauri/src/lib.rs` as plain functions, no behaviour change, with unit tests: `result_url`, `open_file`, `copy_file` refuse paths that aren't results (and the licence notice for `open_file`); `save_settings` refuses an `ffmpeg_folder` not picked through `pick_folder`; relative sources are dropped. Same for `tray::refresh`'s menu items as a list built from state (update offered, downloading, paused).
 
 **Acceptance.** Automated: the tests pass on Windows and Ubuntu CI (tray tests Windows only). Manual: none.
+
+**Built:** `produced` takes the results set (a `Mutex`, as `bench_arrivals` already does) instead of `AppState`, because a test can't build one. `open_file`'s rule is `may_open` and `save_settings`'s is `ffmpeg_folder_chosen`; both keep their error strings and check order, and the tests assert which error comes back. `local()` was already plain and only gained a test; relative drops in `find_videos` were already tested in `crawl.rs`. The tray menu is `tray::items(&Shown)`, a list of (id, label, enabled) that `menu()` turns into `MenuItem`s, so no `AppHandle` is needed to test it. Not covered: each command's wiring to its predicate, which needs Tauri's mock runtime; that harness wasn't added.
 
 ### P0-T7: The release-style build in CI
 **Depends on:** P0-T4 (shares `.github/workflows/ci.yml`). **Model:** Sonnet.

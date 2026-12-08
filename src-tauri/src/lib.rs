@@ -407,13 +407,11 @@ async fn cancel_all(state: State<'_, AppState>) -> CommandResult<()> {
 #[tauri::command]
 async fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CommandResult<Settings> {
     let before = state.engine.settings().get();
-    if let Some(folder) = &settings.ffmpeg_folder {
-        let known =
-            before.ffmpeg_folder.as_ref() == Some(folder) || state.picked.lock().expect("picked lock").contains(folder);
-        if !known {
-            return Err("That FFmpeg folder wasn't chosen in the folder dialog. Choose it again.".into());
-        }
-    }
+    ffmpeg_folder_chosen(
+        settings.ffmpeg_folder.as_deref(),
+        before.ffmpeg_folder.as_deref(),
+        &state.picked.lock().expect("picked lock"),
+    )?;
     let saved = state.engine.settings().set(settings).map_err(text)?;
     if saved.ffmpeg_folder != before.ffmpeg_folder {
         state.engine.forget_tools().await;
@@ -431,6 +429,17 @@ async fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Set
     follow_tray(&app, &saved);
     follow_sign_in(&app, &saved);
     Ok(saved)
+}
+
+/// Refuses a new FFmpeg folder that wasn't chosen through `pick_folder`,
+/// since the FFmpeg found in it runs. The one already saved stays allowed.
+fn ffmpeg_folder_chosen(folder: Option<&Path>, before: Option<&Path>, picked: &HashSet<PathBuf>) -> CommandResult<()> {
+    match folder {
+        Some(folder) if before != Some(folder) && !picked.contains(folder) => {
+            Err("That FFmpeg folder wasn't chosen in the folder dialog. Choose it again.".into())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Keeps the bench as the window has it now, for the next launch or the
@@ -582,16 +591,26 @@ fn reveal(app: AppHandle, path: PathBuf) -> CommandResult<()> {
 /// window names could be the program itself.
 #[tauri::command]
 fn open_file(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> CommandResult<()> {
-    let notice =
-        state.ffmpeg_notice.as_deref() == Some(path.as_path()) || path == state.fetched_ffmpeg.join("FFMPEG.txt");
-    if notice {
+    may_open(&path, state.ffmpeg_notice.as_deref(), &state.fetched_ffmpeg, &state.results)?;
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(text)
+}
+
+/// What `open_file` accepts: a result, or FFmpeg's licence notice (the
+/// bundled one, or the one beside a downloaded FFmpeg), nothing else.
+fn may_open(
+    path: &Path,
+    ffmpeg_notice: Option<&Path>,
+    fetched_ffmpeg: &Path,
+    results: &Mutex<HashSet<PathBuf>>,
+) -> CommandResult<()> {
+    if ffmpeg_notice == Some(path) || path == fetched_ffmpeg.join("FFMPEG.txt") {
         if !path.is_file() {
             return Err("That file is no longer there.".into());
         }
+        Ok(())
     } else {
-        produced(&state, &path)?;
+        produced(results, path)
     }
-    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(text)
 }
 
 /// Refuses a source that isn't an absolute path. FFmpeg reads `http://…` or
@@ -606,8 +625,8 @@ fn local(path: &Path) -> CommandResult<()> {
 }
 
 /// Refuses paths this app did not write.
-fn produced(state: &AppState, path: &Path) -> CommandResult<()> {
-    if !state.results.lock().expect("results lock").contains(path) {
+fn produced(results: &Mutex<HashSet<PathBuf>>, path: &Path) -> CommandResult<()> {
+    if !results.lock().expect("results lock").contains(path) {
         return Err("Only videos Sub20 made can be used here.".into());
     }
     if !path.is_file() {
@@ -619,7 +638,7 @@ fn produced(state: &AppState, path: &Path) -> CommandResult<()> {
 /// Lets the window play a finished video, for the Result view of the stage.
 #[tauri::command]
 fn result_url(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> CommandResult<Option<String>> {
-    produced(&state, &path)?;
+    produced(&state.results, &path)?;
     app.asset_protocol_scope().allow_file(&path).map_err(text)?;
     Ok(state.media.as_ref().map(|server| server.url_for(&path)))
 }
@@ -628,7 +647,7 @@ fn result_url(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> Comm
 /// Returns the new path.
 #[tauri::command]
 fn rename_result(app: AppHandle, state: State<'_, AppState>, path: PathBuf, name: String) -> CommandResult<PathBuf> {
-    produced(&state, &path)?;
+    produced(&state.results, &path)?;
     let renamed = state.engine.rename_result(&path, &name).map_err(text)?;
     let mut results = state.results.lock().expect("results lock");
     results.remove(&path);
@@ -640,7 +659,7 @@ fn rename_result(app: AppHandle, state: State<'_, AppState>, path: PathBuf, name
 /// A finished video's keyframe times, where a cut of it can start.
 #[tauri::command]
 async fn keyframes(state: State<'_, AppState>, path: PathBuf) -> CommandResult<Vec<f64>> {
-    produced(&state, &path)?;
+    produced(&state.results, &path)?;
     state.engine.keyframes(&path).await.map_err(text)
 }
 
@@ -654,7 +673,7 @@ async fn cut_result(
     start: f64,
     end: f64,
 ) -> CommandResult<Cut> {
-    produced(&state, &path)?;
+    produced(&state.results, &path)?;
     let cut = state.engine.cut_result(&path, start, end).await.map_err(text)?;
     let mut results = state.results.lock().expect("results lock");
     if !path.exists() {
@@ -670,7 +689,7 @@ async fn cut_result(
 #[tauri::command]
 fn copy_file(state: State<'_, AppState>, path: PathBuf) -> CommandResult<()> {
     use clipboard_rs::{Clipboard, ClipboardContext};
-    produced(&state, &path)?;
+    produced(&state.results, &path)?;
     let file = path.to_string_lossy().into_owned();
     let clipboard = ClipboardContext::new().map_err(|e| format!("The clipboard could not be opened: {e}"))?;
     clipboard.set_files(vec![file]).map_err(|e| format!("The clipboard refused the file: {e}"))
@@ -1557,6 +1576,73 @@ mod tests {
             natural("valorant 2026.11.12 - 21.03.44.02.mp4", "valorant 2026.11.12 - 9.10.00.01.mp4"),
             std::cmp::Ordering::Greater
         );
+    }
+
+    const NOT_OURS: &str = "Only videos Sub20 made can be used here.";
+    const GONE: &str = "That file is no longer there.";
+
+    #[test]
+    fn only_results_sub20_made_are_played_copied_or_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = dir.path().join("clip-20mb.mp4");
+        let removed = dir.path().join("old-20mb.mp4");
+        let other = dir.path().join("clip.mp4");
+        std::fs::write(&result, b"x").unwrap();
+        std::fs::write(&other, b"x").unwrap();
+        let results = Mutex::new(HashSet::from([result.clone(), removed.clone()]));
+
+        assert_eq!(produced(&results, &result), Ok(()));
+        assert_eq!(produced(&results, &other), Err(NOT_OURS.into()), "a file on disk, but not a result");
+        assert_eq!(produced(&results, &removed), Err(GONE.into()));
+        assert_eq!(produced(&results, &dir.path().join("x.mp4")), Err(NOT_OURS.into()), "asked first: not ours");
+    }
+
+    #[test]
+    fn open_file_takes_a_result_or_ffmpeg_s_licence_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let fetched = dir.path().join("ffmpeg");
+        std::fs::create_dir(&fetched).unwrap();
+        let fetched_notice = fetched.join("FFMPEG.txt");
+        let bundled_notice = dir.path().join("LICENSE.txt");
+        let program = fetched.join(format!("sub20-ffmpeg{}", std::env::consts::EXE_SUFFIX));
+        let result = dir.path().join("clip-20mb.mp4");
+        for file in [&fetched_notice, &bundled_notice, &program, &result] {
+            std::fs::write(file, b"x").unwrap();
+        }
+        let results = Mutex::new(HashSet::from([result.clone()]));
+        let open = |path: &Path, notice: Option<&Path>| may_open(path, notice, &fetched, &results);
+
+        assert_eq!(open(&result, None), Ok(()));
+        assert_eq!(open(&fetched_notice, None), Ok(()), "the downloaded FFmpeg's notice");
+        assert_eq!(open(&bundled_notice, Some(&bundled_notice)), Ok(()), "the bundled notice");
+        // The program beside the notice would run if opened.
+        assert_eq!(open(&program, Some(&bundled_notice)), Err(NOT_OURS.into()));
+        assert_eq!(open(&bundled_notice, None), Err(NOT_OURS.into()), "no bundled notice in this build");
+        std::fs::remove_file(&fetched_notice).unwrap();
+        assert_eq!(open(&fetched_notice, None), Err(GONE.into()));
+    }
+
+    #[test]
+    fn an_ffmpeg_folder_is_saved_only_once_picked_in_the_dialog() {
+        let dir = tempfile::tempdir().unwrap();
+        let (saved, picked, typed) = (dir.path().join("saved"), dir.path().join("picked"), dir.path().join("typed"));
+        let chosen = HashSet::from([picked.clone()]);
+        let refused = Err("That FFmpeg folder wasn't chosen in the folder dialog. Choose it again.".to_string());
+
+        assert_eq!(ffmpeg_folder_chosen(None, Some(&saved), &chosen), Ok(()), "no folder: the usual search");
+        assert_eq!(ffmpeg_folder_chosen(Some(&saved), Some(&saved), &chosen), Ok(()), "unchanged");
+        assert_eq!(ffmpeg_folder_chosen(Some(&picked), None, &chosen), Ok(()));
+        assert_eq!(ffmpeg_folder_chosen(Some(&typed), Some(&saved), &chosen), refused);
+        assert_eq!(ffmpeg_folder_chosen(Some(&typed), None, &HashSet::new()), refused);
+    }
+
+    #[test]
+    fn only_absolute_sources_reach_ffmpeg() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(local(&dir.path().join("clip.mp4")), Ok(()));
+        for source in ["clip.mp4", "http://example.com/a.mp4", "concat:a.mp4|b.mp4", "-i"] {
+            assert_eq!(local(Path::new(source)), Err("That isn't a file Sub20 can read.".into()), "{source}");
+        }
     }
 
     #[test]

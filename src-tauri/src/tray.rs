@@ -6,7 +6,7 @@
 //! next start; once an update is found, Update to x.y.z installs it (never
 //! by itself); Quit asks first while videos are compressing, as closing does.
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{IsMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
@@ -70,18 +70,29 @@ fn tooltip(paused: bool) -> &'static str {
     }
 }
 
-fn menu(app: &AppHandle, shown: &Shown) -> tauri::Result<Menu<Wry>> {
-    let open = MenuItem::with_id(app, "open", "Open Sub20", true, None::<&str>)?;
+/// The menu's items in order: id, label, enabled.
+fn items(shown: &Shown) -> Vec<(&'static str, String, bool)> {
+    let mut items = vec![("open", "Open Sub20".to_string(), true)];
+    if let Some(version) = &shown.update {
+        items.push(if shown.installing {
+            ("update", format!("Downloading Sub20 {version}…"), false)
+        } else {
+            ("update", format!("Update to {version}"), true)
+        });
+    }
     let pause = if shown.paused { "Resume watching" } else { "Pause watching" };
-    let pause = MenuItem::with_id(app, "pause", pause, true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let Some(version) = &shown.update else { return Menu::with_items(app, &[&open, &pause, &quit]) };
-    let update = if shown.installing {
-        MenuItem::with_id(app, "update", format!("Downloading Sub20 {version}…"), false, None::<&str>)?
-    } else {
-        MenuItem::with_id(app, "update", format!("Update to {version}"), true, None::<&str>)?
-    };
-    Menu::with_items(app, &[&open, &update, &pause, &quit])
+    items.push(("pause", pause.to_string(), true));
+    items.push(("quit", "Quit".to_string(), true));
+    items
+}
+
+fn menu(app: &AppHandle, shown: &Shown) -> tauri::Result<Menu<Wry>> {
+    let items = items(shown)
+        .into_iter()
+        .map(|(id, label, enabled)| MenuItem::with_id(app, id, label, enabled, None::<&str>))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let items: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item as &dyn IsMenuItem<Wry>).collect();
+    Menu::with_items(app, &items)
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
@@ -116,4 +127,38 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     }
     builder.build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(paused: bool, update: Option<&str>, installing: bool) -> Vec<(&'static str, String, bool)> {
+        items(&Shown { paused, update: update.map(str::to_string), installing })
+    }
+
+    #[test]
+    fn the_menu_follows_the_watch_and_the_update() {
+        let item = |id, label: &str, enabled| (id, label.to_string(), enabled);
+        let plain =
+            [item("open", "Open Sub20", true), item("pause", "Pause watching", true), item("quit", "Quit", true)];
+        assert_eq!(labels(false, None, false), plain);
+        // An install with no update found adds nothing.
+        assert_eq!(labels(false, None, true), plain);
+        assert_eq!(labels(true, None, false)[1], item("pause", "Resume watching", true));
+        assert_eq!(
+            labels(false, Some("1.0.0"), false),
+            [
+                item("open", "Open Sub20", true),
+                item("update", "Update to 1.0.0", true),
+                item("pause", "Pause watching", true),
+                item("quit", "Quit", true),
+            ]
+        );
+        // While it downloads, the item says so and can't be clicked again.
+        assert_eq!(labels(true, Some("1.0.0"), true)[1], item("update", "Downloading Sub20 1.0.0…", false));
+        assert_eq!(labels(true, Some("1.0.0"), true)[2], item("pause", "Resume watching", true));
+        assert_eq!(tooltip(true), "Sub20, watch paused");
+        assert_eq!(tooltip(false), "Sub20");
+    }
 }
