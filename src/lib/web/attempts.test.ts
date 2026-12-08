@@ -92,19 +92,24 @@ describe("tryToFit", () => {
     assert.equal(result.under, false, "never reported under");
     assert.equal(result.attempts.length, rule.sizeRetries + 1);
     assert.deepEqual(fake.encoded, [1000, 800, 600]);
-    assert.equal(rule.asked.length, 2, "not asked after the last try");
+    // Each retry lowers from the last attempt's bitrate; not asked after the last try.
+    assert.deepEqual(rule.asked, [[1000, 2000, TARGET, DURATION], [800, 1500, TARGET, DURATION]]);
     assert.deepEqual(retries.map(([attempt, , kbps]) => [attempt, kbps]), [[1, 800], [2, 600]]);
     assert.deepEqual(fake.dropped, [0, 1], "the last is the caller's to drop");
     assert.equal(result.made, fake.files[2]);
   });
 
   it("stops when a retry shrinks the file by less than 5%", async () => {
-    const { tried, fake, rule } = run([2000, 1950]);
+    const { tried, fake, rule } = run([2000, 1901]);
     const result = await tried;
     assert.equal(result.under, false);
     assert.deepEqual(fake.encoded, [1000, 800]);
     assert.equal(rule.asked.length, 1);
     assert.deepEqual(result.notes, ["The encoder won't go below 2 kbps here."]);
+    // Exactly 5% smaller is not at the floor: it tries again.
+    const shrank = run([2000, 1900, 900]);
+    assert.equal((await shrank.tried).under, true);
+    assert.equal(shrank.fake.encoded.length, 3);
   });
 
   it("encodes once with no limit", async () => {

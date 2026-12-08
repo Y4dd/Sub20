@@ -35,12 +35,14 @@ A `node --test` for `scripts/collect-release.mjs`: fake bundle files in a temp f
 
 **Built:** three tests run each script as a child process in a temp folder. `collect-release.test.mts` writes fake NSIS, deb, rpm and AppImage bundles with signatures for both builds, runs `collect` four times and `manifest` once, and checks the renamed files, the eight `latest.json` keys, `SHA256SUMS.txt`, and that the notes' table links each download once. The keys are checked against a fixed list (the script) and against the `assert_eq!(update_key(…))` table read from `lib.rs` (the app), so a key changed on either side alone fails; tried on both, and on a `ROWS` entry removed. `set-version.mjs` got one seam, `--files-only`, which skips the lock-file refresh, so its test runs it on copies and checks one line changes per file. `fetch-ffmpeg.test.mts` runs a copy of the script beside pins of its own against a server on 127.0.0.1 (Node's `fetch` reads no `file:` URL), with the temp folder pointed into the test's, and checks the refusal leaves nothing in the cache or `src-tauri/binaries`; disabling the comparison fails it.
 
-### P0-T3: Lite's retry loop behind a seam
+### P0-T3: Lite's retry loop behind a seam [done 2026-12-08]
 **Depends on:** P0-T1. **Model:** Opus.
 
 Pull `src/lib/web/fit.ts`'s attempt loop out behind an injected `encode` (returns a size), with no behaviour change, and test it under `node --test`: an over-limit result is never kept or reported under, retries follow `lower_bitrate` up to `SIZE_RETRIES`, cancel stops it, the GPU refusal steps down. No `package.json` change: T1's glob runs the test. The planner calls stay the wasm ones (or a stub with the same contract, said in the test).
 
 **Acceptance.** Automated: the tests pass; `npm run build:web` still builds; lite-lab unchanged. Manual: none.
+
+**Built:** One behaviour change, found by the tests: a retry that was canceled or failed left the previous over-limit attempt's file in the private file system until Lite next opened (it was dropped only after the next encode finished); `tryToFit` now drops it on every exit (a commit of its own). Otherwise the move is exact: `src/lib/web/attempts.ts` holds `tryToFit` (the loop) and `onTheGpu`, with the encoder, the planner's `lowerBitrate`/`sizeRetries` and `gpuTakes` injected, and its only runtime import is `./gpu.ts`, so Node runs it; `fit.ts` passes the real ones and re-exports `Attempt` for the lab. The loop also checks the signal before each attempt, which the real encode already did first thing. The planner is a scripted stub (it records what it was asked and answers from a list), not a port of `lower_bitrate`, so the rule keeps one home in `plan.rs`; `sizeRetries: 2` mirrors `SIZE_RETRIES`. `tsconfig.json` allows `.ts` imports (Node needs them) and leaves `src/**/*.test.ts` out of svelte-check, since there is no `@types/node` and `package.json` stays as it is; the tests are type-stripped, not type-checked. Untested here: `backend.ts` dropping an over-limit `Fitted`, and `fit`'s CPU path when `onTheGpu` returns `null`.
 
 ### P0-T4: A browser driver over the mock
 **Depends on:** P0-T1. **Model:** Opus.
