@@ -58,7 +58,7 @@ A whole-repo audit, 2026-12-08, on `main` after Phase 0 (`42e2cfd`). Nothing was
    - **Size:** S.
    - **If we skip it:** first-run users on a flaky connection are stuck on the one screen that gets them going.
 
-6. **A timed-out helper run may leave the real FFmpeg running behind a launcher** (`crates/core/src/ffmpeg.rs:226-238`, `ffmpeg.rs:248-253`). Read; unverified, and it matters only where `ffmpeg.exe` is a launcher (Chocolatey's shims).
+6. **A timed-out helper run may leave the real FFmpeg running behind a launcher** (`crates/core/src/ffmpeg.rs:226-238`, `ffmpeg.rs:248-253`). Read; unverified, and it matters only where `ffmpeg.exe` is a launcher (Chocolatey's shims). **Fixed** in 9b1310f (2026-12-09): a Windows CI test against Chocolatey's FFmpeg confirmed it, and the timeout now goes through `kill_tree`.
    - **What this is:** probes, thumbnails, keyframe lists and the encoder test go through `ffmpeg::run` with a time limit. On timeout it calls `end_tree` (`taskkill /T /F /PID`) to stop what a launcher started.
    - **Problem:** `tokio::time::timeout` drops the wait future before the `Err` branch runs, and `kill_on_drop` then kills the launcher first. By the time `taskkill /T` runs, its PID may be gone, and the real FFmpeg under it may survive. `run_ffmpeg`'s cancel does it the other way round (`kill_tree`: tree first, then the launcher). CLAUDE.md says timed-out helper runs stop both; this ordering suggests otherwise.
    - **Fix:** pin the wait future and call `end_tree(pid)` before dropping it. The windows-latest CI job, whose FFmpeg is a Chocolatey shim, would settle it with a test that times out a long `ffprobe` and then looks for a surviving `ffprobe.exe`.
