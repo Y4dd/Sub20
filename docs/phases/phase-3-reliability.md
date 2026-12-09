@@ -197,7 +197,7 @@ Plan 3's 3.4 and 3.5, and the Linux line of "By hand", cut to what only hardware
 - **Manual:** the script, about 15 minutes.
 - **Blocks:** T6 itself only. A failure in step 6 becomes a task that sets the variable at start.
 
-### P3-T7: The beta's reports, and the testers' sheet after Phase 2
+### P3-T7: The beta's reports, and the testers' sheet after Phase 2 [built 2026-12-09, open for reports]
 **Depends on:** none. **Model:** Opus.
 
 Plan 3's 3.6.
@@ -222,6 +222,18 @@ Plan 3's 3.6.
 **Acceptance.**
 - **Automated:** each fix's test.
 - **Manual:** none. A fix that only hardware can show joins T6's sitting, or the next phase's if T6's has passed.
+
+**Built:**
+- **Reports:** none so far. There were no GitHub issues, open or closed, on 2026-12-09. The task stays open for them until the phase ends.
+- **`docs/testing.md`, read against the window after Phase 2.** Every label it quotes is still the window's, checked in the source, so the existing steps stand. Added:
+  - **Part 2, step 1:** each row's box, the "3 of 3 to compress" line, and a long name cut in the middle (P2-T3).
+  - **Part 2, step 3:** the size named **Free** (P2-T5), and Ctrl+Enter on the button (P2-T7).
+  - **Part 2, step 10:** an unticked clip left out, with **Compress 2 of 3 videos**.
+  - **Part 2, step 12, new:** a size too small for a clip says why, how long a clip it holds and the fix, and the list counts it as too long (P2-T3).
+  - **Part 3, step 5, new:** light mode keeps the focus outline and the yellow progress visible (P2-T6, P2-T11).
+  - **Part 7:** the list as one Tab stop and Compress a few Tabs on (P2-T7); the window behind a sheet out of reach (P3-T5); a plan read once a handle rests, and a compress heard as its changes of state, not its percent (P2-T10).
+  - **Part 8:** the FFmpeg download, cut off halfway, stops about 30 seconds later, says nothing arrived, and offers **Try again** (P2-T4).
+- **Left as it was:** the AMD folder (part 4) was already in the sheet, from P2-T5. The broken-FFmpeg screen isn't something a tester can bring about, so it isn't a step.
 
 ### P3-T8: Sign the Windows installer [built 2026-12-09, waiting on SignPath]
 **Depends on:** none. **Model:** Opus.

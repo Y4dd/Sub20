@@ -45,11 +45,15 @@ what the sheet says.
 
 1. Drop two or three clips on the window, or press **Choose videos**.
    *Expected:* they appear in the list on the left with a filmstrip, and
-   the first one plays in the preview.
+   the first one plays in the preview. Each row has a ticked box, and the
+   line above the list says how many are to compress ("3 of 3 to
+   compress"). A long name (rename a copy to one if none of yours is) is
+   shortened in the middle, so its end, often a date, still shows.
 2. Drag the yellow handles under the preview to keep a few seconds.
    *Expected:* the line under the timeline says what will come out (size,
    resolution and how it should look) and changes as you drag.
-3. Leave the size at 20 MB and press **Compress** (Ctrl+Enter).
+3. Leave the size at 20 MB (the size picker names it **Free**, Discord's
+   free limit) and press **Compress** (Ctrl+Enter, shown on the button).
    *Expected:* the kept part of the bracket fills from the left, with a
    percentage and the time left, and "Compressing on the NVIDIA GPU" (or
    your card's maker; "CPU" when no card can do it).
@@ -74,14 +78,21 @@ what the sheet says.
    **Or choose a folder of videos** on the first screen.
    *Expected:* the list fills in by name as the videos are read, with
    Sub20's own results left out.
-10. Press **Compress** on several clips at once, then **Cancel** one of them
-   while it runs.
-   *Expected:* the canceled one stops and says **Canceled**; the others
-   finish.
+10. Untick one clip's box in the list, then press **Compress**, and
+   **Cancel** one of the others while it runs.
+   *Expected:* the button says **Compress 2 of 3 videos** and the unticked
+   clip is left as it is; the canceled one stops and says **Canceled**; the
+   rest finish.
 11. In Settings, under **Where results go**, choose **Replace the original**,
    then compress a copy of a clip (not one you want to keep).
    *Expected:* the original goes to the recycle bin or trash, and the result
    takes its name.
+12. With the other clips still in the list, select one longer than two
+   minutes, open the size, type **1** in **Another size** and press Enter.
+   *Expected:* the line under the timeline says 1 MB is too small for it,
+   how long a clip it holds at most, and to trim it shorter or raise the
+   size; the line above the list counts it as too long, and Compress
+   leaves it out. Put the size back to 20 MB.
 
 ## 3. The window
 
@@ -97,6 +108,10 @@ what the sheet says.
 3. Press `?`.
    *Expected:* the keyboard shortcuts open; Escape closes them.
 4. **Linux:** the preview plays the original and the result.
+5. Switch your system to light mode (Windows: Settings, Personalization,
+   Colors, Choose your mode) and press Tab a few times, then compress a clip.
+   *Expected:* Sub20 turns light, the outline around the focused control
+   is always visible, and the yellow progress still shows clearly.
 
 ## 4. The folder watch (Windows)
 
@@ -167,11 +182,18 @@ When the next version is out (the owner will say):
 With NVDA on Windows, or Orca on Linux:
 
 1. Move through the window with Tab. *Expected:* every button and field is
-   reached and has a name that says what it does.
+   reached and has a name that says what it does. The list of videos is one
+   stop: the arrow keys move between videos inside it, and a few more Tabs
+   reach **Compress**.
 2. Open Settings, Options and History. *Expected:* focus stays inside the
-   open sheet; Escape closes it and focus goes back where it was.
+   open sheet, and the screen reader can't wander to the window behind it;
+   Escape closes it and focus goes back where it was.
 3. Change the size and the options' choices with the arrow keys.
-   *Expected:* each change is announced.
+   *Expected:* each change is announced, and a new plan is read once you
+   stop moving a trim handle, not at every step.
+4. Compress a clip. *Expected:* you hear when it starts (on which graphics
+   card or the CPU), if it is compressed again, and when it is done with
+   its size; not the percentage, which is in the progress bar.
 
 ## 8. Hardware and special cases
 
@@ -191,7 +213,10 @@ Only if you have them:
   your voice is in the result.
 - **Sub20 without FFmpeg, on a computer with no FFmpeg.** *Expected:* the
   first screen says **FFmpeg is needed first** and offers **Download
-  FFmpeg**; after it downloads, a clip compresses as in part 2.
+  FFmpeg**; after it downloads, a clip compresses as in part 2. If you can,
+  pull the network cable or switch off Wi-Fi halfway through the download.
+  *Expected:* about 30 seconds later it says the download stopped because
+  nothing arrived, and **Try again** works once you're back online.
 - **If Sub20 ever closes by itself:** open it again, press **Copy
   diagnostics** (it includes the crash log), and report it.
 - **Nitro:** if you have it, the largest file Discord takes at 50 MB,
