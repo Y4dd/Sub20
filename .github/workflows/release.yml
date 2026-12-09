@@ -6,6 +6,10 @@ name: Release
 #
 # Run it by hand (Actions → Release → Run workflow) to build everything
 # without a release: the installers are kept on the run for a week.
+#
+# A tag builds only from a commit CI passed on, or prose CI skips after one
+# (scripts/ci-passed.mjs, which waits for a run still going); a run by hand
+# only warns.
 
 on:
   push:
@@ -14,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # ci-passed.mjs reads the tagged commit's CI runs
 
 concurrency:
   group: release-${{ github.ref }}
@@ -29,6 +34,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # ci-passed.mjs walks back to the last commit CI ran on
       - id: version
         name: Version
         run: |
@@ -38,6 +45,11 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version. Run npm run set-version first."
             exit 1
           fi
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WARN: ${{ github.ref_type != 'tag' && '--warn' || '' }}
+        run: node scripts/ci-passed.mjs "$GITHUB_SHA" $WARN
       - name: Create the draft
         if: github.ref_type == 'tag'
         env:

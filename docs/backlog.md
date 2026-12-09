@@ -9,11 +9,11 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **Lite: VP9, and cutting a result** (CLAUDE.md, "Not in Lite yet").
 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
-- **`release.yml` doesn't wait for CI** or run the tests before building a release.
 - **`History::cut` has one test;** `Cleanup::patiently` is reached only through the cancel e2e test.
 - **`KeysSheet`, the README's key table and `vim()` stay in step** by hand only: a test that compares them.
 - **No tests in `tray.rs`, `thumbs.rs`, `job.rs`, `error.rs`;** one in `encoders.rs`.
 - **`?update` and `?noffmpeg=broken`** mock flags aren't in CLAUDE.md.
+- **`ci.yml` ignores `licenses/**`, but the build reads `licenses/FFmpeg-GPL-3.0.txt`** (`fetch.rs:24`, `tauri.bundled.conf.json`), so a change there alone runs no CI; the release compile would still catch a missing file (review of the release gate, 2026-12-08).
 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
 - **A timed-out helper may leave the real FFmpeg behind a launcher** (`code.md` 6): on Chocolatey shims only, unverified. S, M with its test.
