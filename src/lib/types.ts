@@ -433,6 +433,8 @@ export interface Backend {
   copyFile(path: string): Promise<void>;
   /** Renames a finished video, keeping its extension; returns the new path. */
   renameResult(path: string, name: string): Promise<string>;
+  /** The window no longer shows this result: Lite lets its file go (memory and disk); the desktop keeps the user's file. */
+  forget(path: string): Promise<void>;
   /** A finished video's keyframe times: where a cut can start. Empty for sound only. */
   keyframes(path: string): Promise<number[]>;
   /** Cuts a finished video to `start..end` (seconds into it) without compressing it again.

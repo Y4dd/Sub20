@@ -100,6 +100,41 @@ describe("a clip from bench to Discord", () => {
   });
 });
 
+describe("results the window lets go", () => {
+  // Lite holds each result in memory or on disk until `forget`; the mock records the calls instead.
+  test("Compress again, Remove and Clear finished forget a result, and only once it isn't shown", { timeout: 60_000 }, async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.evaluate(async () => {
+      const url = "/src/lib/mock.ts"; // the module the window already loaded, so the spy is on its backend
+      const { mockBackend } = await import(url);
+      const forgot: string[] = ((window as any).forgot = []);
+      mockBackend.forget = async (path: string) => void forgot.push(path);
+    });
+    const forgot = (): Promise<string[]> => page.evaluate(() => (window as any).forgot);
+
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.getByRole("button", { name: "Clear finished" }).waitFor({ timeout: 40_000 });
+    const names = await page.getByRole("button", { name: /^Remove / }).evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!.slice(7)));
+    assert.equal(names.length, 3);
+    await page.getByText(names[1], { exact: true }).first().click(); // another clip shown: nothing is let go
+    await page.getByText(names[0], { exact: true }).first().click();
+    assert.deepEqual(await forgot(), []);
+
+    await page.getByRole("button", { name: "Compress again" }).click();
+    assert.equal((await forgot()).length, 1);
+    await page.getByRole("button", { name: `Remove ${names[0]}` }).click(); // ready again: no result to forget
+    await page.getByRole("button", { name: `Remove ${names[1]}` }).click();
+    assert.equal((await forgot()).length, 2);
+    await page.getByRole("button", { name: "Clear finished" }).click();
+    const all = await forgot();
+    assert.equal(all.length, 3);
+    assert.equal(new Set(all).size, 3, "each result once");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
 describe("the sheets", () => {
   for (const [opener, title, name] of [
     ["Settings", "Settings", "settings"],

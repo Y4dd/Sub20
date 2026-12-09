@@ -83,6 +83,7 @@ export const tauriBackend: Backend = {
   resultUrl: async (path) => (await invoke<string | null>("result_url", { path })) ?? convertFileSrc(path),
   copyFile: (path) => invoke("copy_file", { path }),
   renameResult: (path, name) => invoke("rename_result", { path, name }),
+  forget: async () => {}, // A desktop result is the user's file.
   keyframes: (path) => invoke("keyframes", { path }),
   cutResult: (path, start, end) => invoke("cut_result", { path, start, end }),
   checkUpdate: () => invoke("check_update"),

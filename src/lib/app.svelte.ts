@@ -133,6 +133,11 @@ export function snapStart(keyframes: number[], time: number): number {
   return keyframes.reduce((best, k) => (k <= time + 0.001 && k > best ? k : best), 0);
 }
 
+/** Tells the backend a clip's result is no longer shown, so Lite can let its file go. */
+function forget(clip: Clip) {
+  if (clip.result) void backend.forget(clip.result.output).catch(() => {});
+}
+
 export type Sheet = "options" | "settings" | "history" | "keys" | null;
 
 /** A clip the folder watch is compressing or has compressed, this session. */
@@ -708,6 +713,7 @@ class App {
 
   remove(clip: Clip) {
     if (clip.busy && clip.jobId) void backend.cancel(clip.jobId);
+    forget(clip);
     const index = this.clips.indexOf(clip);
     this.clips = this.clips.filter((other) => other !== clip);
     if (this.selectedKey === clip.key) {
@@ -727,6 +733,7 @@ class App {
   }
 
   clearFinished() {
+    for (const clip of this.clips) if (clip.status === "done") forget(clip);
     this.clips = this.clips.filter((clip) => clip.status !== "done");
     if (!this.clips.some((clip) => clip.key === this.selectedKey)) this.selectedKey = this.clips[0]?.key ?? null;
   }
@@ -817,6 +824,7 @@ class App {
 
   /** Puts a finished or failed clip back in line. */
   reset(clip: Clip) {
+    forget(clip);
     clip.status = "ready";
     clip.result = null;
     clip.error = null;
@@ -1030,6 +1038,8 @@ class App {
       case "done":
         clip.finish(event.result);
         this.#byJob.delete(event.id);
+        // Removed while it finished: nothing shows the result.
+        if (!this.clips.includes(clip)) forget(clip);
         break;
       case "failed":
         clip.status = "failed";

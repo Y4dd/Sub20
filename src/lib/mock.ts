@@ -504,6 +504,7 @@ export const mockBackend: Backend = {
     made.set(path, { sizeBytes, duration });
     return { output: path, sizeBytes, duration, start: from, note: null };
   },
+  forget: async () => {},
   renameResult: async (path, name) => {
     const extension = path.slice(path.lastIndexOf("."));
     let clean = name.trim().replace(/[<>:"/\\|?*]/g, "");

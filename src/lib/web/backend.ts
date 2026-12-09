@@ -15,6 +15,7 @@ import { CODEC_LABEL } from "../format";
 import { codecFor, codecsHere, gpuMostShortSide, outputFps } from "./gpu";
 import { loadPlanner } from "./planner";
 import { clearResults } from "./store";
+import { Results } from "./results";
 
 const LITE: Capabilities = {
   watch: false, replace: false, files: false, encoders: false, ffmpeg: false, copyFile: false, dragOut: false,
@@ -57,7 +58,8 @@ const cpuName = (codec: Codec) => `${codec}_browsercpu`;
 const STORE = "sub20-lite-settings";
 
 const files = new Map<string, File>();
-const results = new Map<string, Blob>();
+const results = new Results();
+/** Object URLs of the added videos; results keep their own. */
 const urls = new Map<string, string>();
 const listeners = new Set<(event: JobEvent) => void>();
 const opened = new Set<(paths: string[]) => void>();
@@ -76,12 +78,13 @@ function register(file: File): string {
 
 /** The video or result behind a made-up path. */
 function blobAt(path: string): Blob {
-  const blob = files.get(path) ?? results.get(path);
+  const blob = files.get(path) ?? results.blob(path);
   if (!blob) throw new Error("That video isn't open any more. Add it again.");
   return blob;
 }
 
 function urlOf(path: string): string {
+  if (results.has(path)) return results.url(path);
   let url = urls.get(path);
   if (!url) {
     url = URL.createObjectURL(blobAt(path));
@@ -187,7 +190,7 @@ async function run(job: Job) {
     await refuseOver(fitted, plan.targetBytes);
     const name = `${request.outputName?.trim() || `${stem(file.name)}-${request.options.targetMb}mb`}.mp4`;
     const output = `result-${id}/${name}`;
-    results.set(output, fitted.blob);
+    results.keep(output, fitted.blob, fitted.drop);
     const last = fitted.attempts[fitted.attempts.length - 1];
     const result: JobResult = {
       output, sizeBytes: fitted.blob.size, originalBytes: file.size, duration: fitted.plan.duration,
@@ -395,17 +398,11 @@ export const webBackend: Backend = {
   resultUrl: async (path) => (results.has(path) ? urlOf(path) : null),
   copyFile: desktopOnly,
   renameResult: async (path, name) => {
-    const blob = blobAt(path);
     const renamed = `${path.slice(0, path.lastIndexOf("/") + 1)}${name.replace(/\.mp4$/i, "")}.mp4`;
-    results.delete(path);
-    results.set(renamed, blob);
-    const url = urls.get(path);
-    if (url) {
-      urls.delete(path);
-      urls.set(renamed, url);
-    }
+    results.rename(path, renamed);
     return renamed;
   },
+  forget: (path) => results.forget(path),
   keyframes: async () => [],
   cutResult: desktopOnly,
   checkUpdate: async () => null,
