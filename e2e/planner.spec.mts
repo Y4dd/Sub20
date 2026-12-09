@@ -14,8 +14,10 @@ const wasm = existsSync(new URL("../src/lib/web/plan.wasm", import.meta.url));
 test("the mock plans as the Rust planner does", { skip: !wasm && "plan.wasm isn't built (node scripts/build-plan-wasm.mjs)" }, async () => {
   const { page, errors } = await open();
   const result = await page.evaluate(async () => {
-    const { planFor, DEFAULT_OPTIONS } = await import("/src/lib/mock.ts");
-    const { loadPlanner } = await import("/src/lib/web/planner.ts");
+    // Vite serves these by URL; the casts give them their types.
+    const [mockUrl, plannerUrl] = ["/src/lib/mock.ts", "/src/lib/web/planner.ts"];
+    const { planFor, DEFAULT_OPTIONS } = (await import(mockUrl)) as typeof import("../src/lib/mock.ts");
+    const { loadPlanner } = (await import(plannerUrl)) as typeof import("../src/lib/web/planner.ts");
     const rust = await loadPlanner();
 
     const source = (width: number, height: number, duration: number, fps: number, mb: number, codec: string, audioKbps = 160) => ({

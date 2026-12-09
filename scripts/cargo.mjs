@@ -43,6 +43,7 @@ const readPid = (folder) => {
  * Takes `<dir>/sub20-cargo.lock` (a folder, made atomically) for this process, waiting while a live
  * process holds it and taking it over from a dead or stale one. `onWait` is told the holder once,
  * when waiting starts. Returns the seconds waited, or -1 on timeout.
+ * @param {(holder: string) => void} [onWait]
  */
 export function lock(dir, timeoutMs = Infinity, onWait = () => {}) {
   const path = join(dir, "sub20-cargo.lock");

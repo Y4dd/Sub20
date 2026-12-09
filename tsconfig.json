@@ -13,7 +13,7 @@
     "resolveJsonModule": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"],
-  // shortcut: tests under src are type-stripped by Node, not type-checked (no @types/node); include them once @types/node is a dev dependency.
+  "include": ["src/**/*.ts", "src/**/*.svelte"],
+  // The tests run in Node and are checked with tsconfig.node.json.
   "exclude": ["src/**/*.test.ts"]
 }

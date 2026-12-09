@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-// @ts-expect-error: a plain script.
 import { check, MARKERS } from "./check-bundles.mjs";
 
 const text = (name: "lite" | "mock" | "tauri") => `"${MARKERS[name].text}"`;

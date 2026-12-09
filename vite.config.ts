@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-// @ts-expect-error: a plain script, typed by its use here.
 import { lite } from "./scripts/vite-lite.mjs";
 
 // Root-relative, which Vite resolves from the project folder.

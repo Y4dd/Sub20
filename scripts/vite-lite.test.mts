@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { build, type Rolldown } from 'vite'
-// @ts-expect-error: a plain script.
 import { lite } from './vite-lite.mjs'
 
 const mediabunny = join(process.cwd(), 'node_modules', 'mediabunny', 'dist', 'modules', 'src', 'index.js')
@@ -27,8 +26,8 @@ describe('Lite build', () => {
       build: { write: false, minify: true, rolldownOptions: { input: entry } },
     })) as Rolldown.RolldownOutput
     const chunks = result.output.filter((file) => file.type === 'chunk')
-    const notice = readFileSync(mediabunny, 'utf8').match(/^\/\*![\s\S]*?\*\//)?.[0]
-    assert.ok(notice?.includes('Mozilla Public'), "Mediabunny's own header changed; read it again")
+    const notice = readFileSync(mediabunny, 'utf8').match(/^\/\*![\s\S]*?\*\//)?.[0] ?? ''
+    assert.ok(notice.includes('Mozilla Public'), "Mediabunny's own header changed; read it again")
     assert.ok(chunks.length > 0)
     for (const chunk of chunks) {
       assert.ok(chunk.code.startsWith(notice), `${chunk.fileName} lacks the notice`)

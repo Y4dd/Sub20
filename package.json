@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "npm run check:ui && npm run check:rust",
-    "check:ui": "svelte-check --tsconfig ./tsconfig.json && node --test \"scripts/**/*.test.mts\" \"src/**/*.test.ts\"",
+    "check:ui": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json && node --test \"scripts/**/*.test.mts\" \"src/**/*.test.ts\"",
     "check:rust": "node scripts/cargo.mjs fmt --all --check && node scripts/cargo.mjs clippy --workspace --all-targets --locked -- -D warnings && node scripts/cargo.mjs test --workspace --lib --bins --locked",
     "e2e": "node --test --test-concurrency=1 \"e2e/**/*.spec.mts\"",
     "tauri": "tauri",
@@ -30,6 +30,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@tauri-apps/cli": "^2.12.0",
+    "@types/node": "^24.19.4",
     "accessibility-checker-engine": "^4.0.35",
     "playwright-core": "^1.65.2",
     "svelte": "^5.57.0",
