@@ -583,6 +583,9 @@ fn put_away(
         Originals::Move => {
             let dir = output.parent().unwrap_or(Path::new(".")).join("processed");
             std::fs::create_dir_all(&dir)?;
+            // Two originals of one name finishing at once must not both pick
+            // the free name: `rename` replaces, and the first would be lost.
+            let naming = crate::output::naming();
             let name = source.file_name().unwrap_or_default();
             let mut destination = dir.join(name);
             let mut n = 2;
@@ -592,11 +595,19 @@ fn put_away(
                 destination = dir.join(format!("{stem}-{n}{ext}"));
                 n += 1;
             }
-            // Rename fails across drives; copy and delete then.
-            std::fs::rename(source, &destination).or_else(|_| {
-                std::fs::copy(source, &destination)?;
-                std::fs::remove_file(source)
-            })
+            if std::fs::rename(source, &destination).is_ok() {
+                return Ok(());
+            }
+            // Rename fails across drives: hold the name with an empty file,
+            // then copy without the lock (a copy can take a while) and delete.
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&destination)?;
+            drop(naming);
+            if let Err(error) = std::fs::copy(source, &destination) {
+                // The source was never touched, so the copy is never the only one.
+                let _ = std::fs::remove_file(&destination);
+                return Err(error);
+            }
+            std::fs::remove_file(source)
         }
     }
 }
@@ -859,6 +870,58 @@ mod tests {
         assert!(!source.exists());
         assert_eq!(std::fs::read(dir.path().join("processed/clip.mp4")).unwrap(), b"earlier");
         assert_eq!(std::fs::read(dir.path().join("processed/clip-2.mp4")).unwrap(), b"original");
+    }
+
+    #[test]
+    fn originals_moved_at_once_never_take_one_name() {
+        // A recursive watch with one results folder: same-named clips from
+        // different subfolders finishing in the same instant.
+        const AT_ONCE: usize = 8;
+        for round in 0..50 {
+            let dir = tempfile::tempdir().unwrap();
+            let output = dir.path().join("clip-10mb.mp4");
+            // Written before the threads start, so a failed write fails the test instead of leaving the others at the barrier.
+            let sources: Vec<PathBuf> = (0..AT_ONCE)
+                .map(|n| {
+                    let folder = dir.path().join(format!("game-{n}"));
+                    std::fs::create_dir_all(&folder).unwrap();
+                    let source = folder.join("clip.mp4");
+                    std::fs::write(&source, n.to_string()).unwrap();
+                    source
+                })
+                .collect();
+            let start = std::sync::Barrier::new(AT_ONCE);
+            std::thread::scope(|scope| {
+                for source in &sources {
+                    let (output, start) = (&output, &start);
+                    scope.spawn(move || {
+                        start.wait();
+                        put_away(source, output, Originals::Move, |_: &Path| panic!("moving uses no bin")).unwrap();
+                    });
+                }
+            });
+            let mut kept: Vec<String> = std::fs::read_dir(dir.path().join("processed"))
+                .unwrap()
+                .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+                .collect();
+            kept.sort();
+            assert_eq!(
+                kept,
+                (0..AT_ONCE).map(|n| n.to_string()).collect::<Vec<_>>(),
+                "round {round}: an original was lost"
+            );
+        }
+    }
+
+    #[test]
+    fn an_original_gone_before_it_is_moved_leaves_nothing_in_processed() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("clip.mp4");
+        let moved = put_away(&source, &dir.path().join("clip-10mb.mp4"), Originals::Move, |_: &Path| {
+            panic!("moving uses no bin")
+        });
+        assert!(moved.is_err(), "nothing to move");
+        assert_eq!(std::fs::read_dir(dir.path().join("processed")).unwrap().count(), 0, "no empty file holds its name");
     }
 
     #[test]

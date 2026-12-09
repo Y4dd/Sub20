@@ -18,7 +18,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
-- **Two watched originals moved at once can take one name in `processed/`** (review of P3-T1, 2026-12-09): `watch::put_away` picks a free name with `exists()`, then renames (or copies across drives) over whatever is there, unlocked. It needs a recursive watch, one results folder, Move, and two same-named sources finishing in the same instant; the loser's original is gone, not binned. Take `output::NAMING` around the name and the same-drive rename (not the copy). S.
 - **CPU encoders miss on the first try too** (`performance.md` 4): measured (record.md, "First tries per encoder"): the CPU encoders miss rarely, mostly on one clip; NVENC's HEVC and AV1 miss most first tries; SVT-AV1 never misses but can land far under. Left: choose a first-try margin per encoder from those figures. S.
 - **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.
 - **Small window things** (`ui.md` 10, 13, 14, 15, 17): two percentages while compressing; no help entry on the main screen; "Try again." under a Try again button; the clip list's unnamed `<aside>` and the ungrouped profile radios; the size picker covering a handle, and an off-scale radius. S each.
@@ -30,6 +29,5 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **A spoiler toggle** (`features.md` 11), if the Discord sitting confirms the `SPOILER_` prefix. S. The finding's other small things (GIF, the Windows 11 verb, Send to) are in plan 6 above.
 
 **From the Phase 2 audit** (P2-T9, 2026-12-09; [`docs/critique/audit-phase-2.md`](critique/audit-phase-2.md)). Its P2 findings (1–3) and its radii (4) are proposed as two fix tasks; if one isn't taken, its findings come back here. These are its other P3s:
-- **The drop ring over a full list is yellow in light** (review of P2-T6; audit 2): `App.svelte`'s `main.over:not(.empty)` outline is `--trim`, 1.35:1 on the light bench; make it `--trim-mark`. Proposed in the theming fix task; delete this line with it. S.
 - **The empty bracket animates its width on drag-over** (audit 5): `DropStage.svelte`'s `transition: width` lays out each frame, only while files are held over an empty window. Scale it if it shows in a trace. S.
 - **A middle-cut name can show a gap before its tail** (audit 6): up to a character's width of the head's box, left by `text-overflow`. Only script can close it (measure, then cut); leaving it is reasonable. S.

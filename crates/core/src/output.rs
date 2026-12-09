@@ -46,11 +46,12 @@ pub fn free_name(dir: &Path, stem: &str, extension: &str) -> PathBuf {
 
 /// Held from choosing a free name until a file has taken it, so two jobs
 /// finishing at once can't both pick one name and the second replace the first
-/// (`rename` replaces whatever is there).
+/// (`rename` replaces whatever is there). The watch's `processed/` folder
+/// takes it too.
 // shortcut: guards this process only; another program writing the same name in that instant still loses to the rename; use a no-replace rename (renameat2, MoveFileEx without REPLACE_EXISTING) if that is ever seen.
 static NAMING: Mutex<()> = Mutex::new(());
 
-fn naming() -> MutexGuard<'static, ()> {
+pub(crate) fn naming() -> MutexGuard<'static, ()> {
     NAMING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
