@@ -801,6 +801,74 @@ async fn folder_watch_compresses_new_files_and_moves_originals() {
     assert!(!watcher.status().running);
 }
 
+/// A watched clip whose job is canceled (Cancel all, a quit, an update) is
+/// not recorded as failed: this session leaves it alone, and the next start
+/// compresses it (code.md 3; before, it was never compressed).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_canceled_watched_clip_is_compressed_at_the_next_start() {
+    let Some(b) = bench().await else { return };
+    let inbox = b.root.join("inbox");
+    let outbox = b.root.join("outbox");
+    std::fs::create_dir_all(&inbox).unwrap();
+    b.engine
+        .settings()
+        .update(|s| {
+            s.profiles[0].options.target_mb = 0.4;
+            s.watch.enabled = true;
+            s.watch.folder = Some(inbox.clone());
+            s.watch.output_mode = sub20_core::settings::OutputMode::Folder;
+            s.watch.output_folder = Some(outbox.clone());
+            s.watch.originals = Originals::Keep;
+            s.watch.existing = Existing::NewOnly;
+            s.watch.stable_seconds = 1;
+            s.watch.poll_seconds = 1;
+            s.watch.compress = true;
+        })
+        .unwrap();
+    let start = || {
+        let watcher = Watcher::new(b.engine.clone(), &b.root.join("data"), Arc::new(|_| {}));
+        watcher.reload();
+        watcher
+    };
+    let until = |what: &str, done: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(180);
+        while !done() {
+            assert!(Instant::now() < deadline, "{what} didn't happen in 180 s");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let first = start();
+    until("the first scan", &|| first.status().last_scan != 0);
+
+    let staging = b.root.join("new.mp4");
+    make_source(&b.tools, &staging, 10, "1280x720").await;
+    std::fs::rename(&staging, inbox.join("new.mp4")).unwrap();
+    let queued = || {
+        b.events.all().into_iter().find_map(|e| match e {
+            JobEvent::Queued { id, origin: Origin::Watch, .. } => Some(id),
+            _ => None,
+        })
+    };
+    until("the watch's job", &|| queued().is_some());
+    assert!(b.engine.cancel(&queued().unwrap()));
+    until("the cancel", &|| first.status().in_progress == 0 && b.engine.active() == 0);
+    std::thread::sleep(Duration::from_secs(3)); // A few scans: this session leaves it alone.
+    let status = first.status();
+    assert_eq!((status.done, status.failed, b.engine.active()), (0, 0, 0), "{status:?}");
+
+    // Quit, then start again.
+    b.engine.settings().update(|s| s.watch.enabled = false).unwrap();
+    first.reload();
+    drop(first);
+    b.engine.settings().update(|s| s.watch.enabled = true).unwrap();
+    let second = start();
+    until("the clip compressed at the next start", &|| second.status().done + second.status().failed > 0);
+    assert_eq!(second.status().done, 1, "{:?}", second.status());
+    assert!(outbox.join("new-0.4mb.mp4").exists());
+    b.engine.settings().update(|s| s.watch.enabled = false).unwrap();
+    second.reload();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_typed_name_is_used_and_a_result_can_be_renamed() {
     let Some(b) = bench().await else { return };

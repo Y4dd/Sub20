@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
-use crate::engine::{looks_generated, Engine};
+use crate::engine::{looks_generated, Engine, CANCELED};
 use crate::history;
 use crate::job::{JobSpec, Origin};
 use crate::settings::{write_atomic, Existing, Originals, OutputMode, WatchSettings};
@@ -170,6 +170,11 @@ struct Shared {
     memory: Mutex<Memory>,
     status: Mutex<WatchStatus>,
     in_flight: Mutex<HashSet<String>>,
+    /// Clips whose job was canceled this session (Cancel all, a quit, an
+    /// update), in the state they were in. Never saved, so the next start
+    /// compresses them; left alone until then, so a Cancel all sticks.
+    // shortcut: kept until Sub20 restarts, a resume doesn't clear it; clear it there if resumes should retry.
+    canceled: Mutex<HashMap<String, Fingerprint>>,
     /// The pile held at launch (keys), while the question is open.
     held: Mutex<Option<HashSet<String>>>,
     hand: Hand,
@@ -201,6 +206,7 @@ impl Watcher {
                 memory: Mutex::new(memory),
                 status: Mutex::new(WatchStatus::default()),
                 in_flight: Mutex::new(HashSet::new()),
+                canceled: Mutex::new(HashMap::new()),
                 held: Mutex::new(None),
                 hand,
             }),
@@ -439,6 +445,9 @@ fn scan(
         if shared.in_flight.lock().expect("flight lock").contains(&k) {
             continue;
         }
+        if shared.canceled.lock().expect("canceled lock").get(&k) == Some(&print) {
+            continue;
+        }
         match settling.get(&k) {
             Some((previous, since)) if *previous == print => {
                 if now.duration_since(*since) >= Duration::from_secs(u64::from(config.stable_seconds)) {
@@ -518,6 +527,14 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
     let originals = config.originals;
     tokio::spawn(async move {
         let result = outcome.await.unwrap_or_else(|_| Err("the job was dropped".into()));
+        if matches!(&result, Err(reason) if reason == CANCELED) {
+            // Not a failure: recorded as one, the clip would never be compressed.
+            shared.canceled.lock().expect("canceled lock").insert(k.clone(), print);
+            shared.in_flight.lock().expect("flight lock").remove(&k);
+            let mut status = shared.status.lock().expect("status lock");
+            status.in_progress = shared.in_flight.lock().expect("flight lock").len() as u32;
+            return;
+        }
         shared.in_flight.lock().expect("flight lock").remove(&k);
         let outcome = match &result {
             Ok(result) => {

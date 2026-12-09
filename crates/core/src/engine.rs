@@ -323,7 +323,7 @@ impl Engine {
                 }
                 Err(Error::Canceled) => {
                     engine.inner.sink.emit(JobEvent::Canceled { id: job_id });
-                    Err("canceled".to_string())
+                    Err(CANCELED.to_string())
                 }
                 Err(error) => {
                     let out_dir = match &spec.output_dir {
@@ -750,6 +750,9 @@ impl Drop for Cleanup {
         }
     }
 }
+
+/// What a waiter hears for a canceled job (`Engine::submit_and_wait`).
+pub const CANCELED: &str = "canceled";
 
 /// How long quitting or updating waits for jobs to stop: the kill, then
 /// `Cleanup`'s two removals at about five seconds each at worst.
