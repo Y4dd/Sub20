@@ -182,17 +182,60 @@ struct Fetched {
 
 static FETCHING: AtomicBool = AtomicBool::new(false);
 
+/// The one FFmpeg download running; dropping it lets the next one start,
+/// however the download ended (an error, or a stall that timed out).
+struct Fetch;
+
+impl Fetch {
+    fn start() -> Option<Fetch> {
+        (!FETCHING.swap(true, Ordering::SeqCst)).then_some(Fetch)
+    }
+}
+
+impl Drop for Fetch {
+    fn drop(&mut self) {
+        FETCHING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// How long the download may go without a byte before it gives up, so a
+/// connection that went quiet (Wi-Fi dropped, a laptop slept) ends in an error
+/// and "Try again" instead of a download stuck until Sub20 restarts.
+const DOWNLOAD_QUIET: Duration = Duration::from_secs(30);
+
+fn download_client(quiet: Duration) -> reqwest::Result<reqwest::Client> {
+    // The updater's TLS runs on ring; this uses the same.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+        .user_agent(concat!("Sub20/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(quiet)
+        .build()
+}
+
+/// What to say when the download stopped partway.
+fn download_stopped(e: &reqwest::Error, quiet: Duration) -> String {
+    if e.is_timeout() {
+        format!(
+            "The FFmpeg download stopped: nothing arrived for {} seconds. Check the connection and try again.",
+            quiet.as_secs()
+        )
+    } else {
+        format!("The FFmpeg download stopped: {e}. Try again.")
+    }
+}
+
 /// Downloads the FFmpeg pinned for this system from Sub20's release page,
 /// checks its SHA-256, and installs it where the engine looks.
 #[tauri::command]
 async fn download_ffmpeg(state: State<'_, AppState>, on_progress: Channel<Fetching>) -> CommandResult<Fetched> {
-    if FETCHING.swap(true, Ordering::SeqCst) {
+    let Some(running) = Fetch::start() else {
         return Err("FFmpeg is already downloading.".into());
-    }
+    };
     let _ = std::fs::remove_dir_all(&state.fetch_dir);
     let fetched = fetch_ffmpeg(&state, &on_progress).await;
     let _ = std::fs::remove_dir_all(&state.fetch_dir);
-    FETCHING.store(false, Ordering::SeqCst);
+    drop(running);
     let notice = fetched?;
     state.engine.forget_tools().await;
     Ok(Fetched { ffmpeg: ffmpeg_state(&state.engine).await, notice })
@@ -203,13 +246,7 @@ async fn fetch_ffmpeg(state: &AppState, on_progress: &Channel<Fetching>) -> Comm
 
     let offer = fetch::offer().ok_or("Sub20 has no FFmpeg download for this system. Install FFmpeg yourself.")?;
     std::fs::create_dir_all(&state.fetch_dir).map_err(text)?;
-    // The updater's TLS runs on ring; this uses the same.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let client = reqwest::Client::builder()
-        .user_agent(concat!("Sub20/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(20))
-        .build()
-        .map_err(text)?;
+    let client = download_client(DOWNLOAD_QUIET).map_err(text)?;
 
     let count = offer.files.len() as f64;
     let mut received = 0;
@@ -233,9 +270,7 @@ async fn fetch_ffmpeg(state: &AppState, on_progress: &Channel<Fetching>) -> Comm
         let mut this_file = 0;
         let mut told = std::time::Instant::now();
         on_progress.send(Fetching { stage: "downloading", fraction: Some(index as f64 / count), received }).ok();
-        while let Some(chunk) =
-            response.chunk().await.map_err(|e| format!("The FFmpeg download stopped: {e}. Try again."))?
-        {
+        while let Some(chunk) = response.chunk().await.map_err(|e| download_stopped(&e, DOWNLOAD_QUIET))? {
             out.write_all(&chunk).await.map_err(|e| format!("Couldn't save the FFmpeg download: {e}"))?;
             this_file += chunk.len() as u64;
             received += chunk.len() as u64;
@@ -1480,6 +1515,52 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_that_ended_lets_the_next_one_start() {
+        let first = Fetch::start().expect("nothing downloading yet");
+        assert!(Fetch::start().is_none(), "one download at a time");
+        drop(first);
+        let again = Fetch::start().expect("a retry may run once the first has ended");
+        // A download that panics still lets go.
+        let _ = std::panic::catch_unwind(move || {
+            let _held = again;
+            panic!("the download fell over");
+        });
+        assert!(Fetch::start().is_some());
+    }
+
+    /// A server that sends the start of a file, then nothing, as a connection
+    /// that went quiet does.
+    #[tokio::test]
+    async fn a_stalled_download_gives_up_instead_of_waiting_forever() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0u8; 1024];
+            let _ = socket.read(&mut request).await;
+            socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nthe start").await.unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        });
+        let quiet = Duration::from_millis(300);
+        let client = download_client(quiet).unwrap();
+        let began = std::time::Instant::now();
+        let mut response = client.get(format!("http://{address}/ffmpeg.zip")).send().await.unwrap();
+        let ended = loop {
+            match response.chunk().await {
+                Ok(Some(_)) => continue,
+                Ok(None) => panic!("the file can't have ended: the server sent 9 bytes of 1000000"),
+                Err(e) => break e,
+            }
+        };
+        assert!(began.elapsed() < Duration::from_secs(10), "it waited {:?}", began.elapsed());
+        assert!(ended.is_timeout(), "{ended}");
+        let said = download_stopped(&ended, DOWNLOAD_QUIET);
+        assert!(said.contains("nothing arrived for 30 seconds") && said.ends_with("try again."), "{said}");
+        server.abort();
+    }
 
     #[test]
     fn the_download_with_ffmpeg_inside_is_told_by_its_sidecar() {

@@ -62,12 +62,21 @@ Pick items 14 and 8 (`ui.md` 7 and 4): the selected row grows while trimming and
 
 **Built:** in `ClipRail.svelte`, a row's second line no longer wraps: a trim reads "0:51 of 1:12" (`clock` without tenths, against "51.1 s of 1 min 12 s"), a clip refused for the size "Too long", other refusals "Can't compress" (the refusal in full as the line's title, and on the stage). Names are cut in the middle by `nameParts` in `format.ts`: the head ends in an ellipsis, the tail (`NAME_TAIL`, the last 7 characters: the extension and what recorders put just before it) always shows whole. 7, not more, because the selected row, narrowed by its two buttons, has about 68px for the name at 900 wide: there the head keeps little more than its ellipsis ("h…ke3.mov"), since the stage names the clip in full; a right-to-left clip of a longer tail was tried and cut letters in half. The count says the refused clips: "1 of 1 to compress, 2 too long" ("can't be compressed" when a refusal isn't the size's). The name is also in the row whole, visually hidden, for screen readers (the two parts are hidden from them). Specs in `e2e/flows.spec.mts` ("the clip list"): every row's box unchanged at each step of a handle drag at 1180×780 and 900×620, the name cut with its end whole and clear of the buttons, and the count. Taste check: `docs/manual-tests/P2-T3.md`.
 
-### P2-T4: First-run FFmpeg: a stalled download recovers, the broken screen reads true
+### P2-T4: First-run FFmpeg: a stalled download recovers, the broken screen reads true [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Pick items 13 and 10 (`code.md` 5, `ui.md` 5): the FFmpeg download has no read timeout and refuses a retry until restart; the broken-FFmpeg screen says "FFmpeg is needed first", then "It found FFmpeg", and ends on a hex exit code. Add the timeout and let a retry run; make the screen say one thing with the cause and the fix (`advice::explain`'s style). Tests for the timeout (local server) and specs for `?noffmpeg=broken`.
 
 **Acceptance.** Automated: the tests and specs. Manual: none.
+
+**Built:**
+- **The stalled download.** It is the shell's `download_client`, with a read timeout of 30 s (`DOWNLOAD_QUIET`): a connection that goes quiet ends in "nothing arrived for 30 seconds. Check the connection and try again", which the screen's Try again answers.
+- **The retry.** The timeout is what lets a stalled download end, so Try again runs; the "already downloading" flag is now a guard (`Fetch`) that lets go however the download ends.
+- **Tested:** a local server that sends the start of a file and then nothing, at a 300 ms quiet time, and the guard on its own.
+- **The broken-FFmpeg screen.** It says one thing: "FFmpeg won't start", where it was found, "but it won't run" (true of a crash, a hang and a refusal to launch alike), and the fix, which follows the lookup order.
+  - **The fix it names:** a folder chosen in Settings comes first, so it says to choose one with a working FFmpeg. The FFmpeg that came with Sub20 comes next, so it says reinstalling Sub20 brings it back. Otherwise it says "Download FFmpeg below, or reinstall the one you have", using the button's own name. A download lands after both of the first two, so it is not offered as their fix.
+  - **The exit code:** it is left off the screen. Copy diagnostics already reports it, and the screen says where to find that.
+- **Specs:** `flows.spec.mts` checks the heading, the fix, that "needed first" and the hex code are gone, and that Copy diagnostics is there. `window.spec.mts` opens `?noffmpeg=broken` by its heading.
 
 ### P2-T5: 1.0's reach: AMD's clip folder and Discord's tiers [built 2026-12-08, manual check pending]
 **Depends on:** none. **Model:** Sonnet.

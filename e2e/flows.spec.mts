@@ -34,9 +34,20 @@ describe("first run", () => {
     await page.close();
   });
 
-  test("an FFmpeg that won't start is named, with the problem", async () => {
+  test("an FFmpeg that won't start says so once, with the fix and no exit code", async () => {
     const { page, errors } = await open("?noffmpeg=broken");
-    await page.getByText(/0xC0000142/).waitFor();
+    await page.getByRole("heading", { name: "FFmpeg won't start" }).waitFor();
+    const notice = page.locator(".notice");
+    const words = await notice.innerText();
+    assert.match(words, /found FFmpeg in C:\\Users\\you\\scoop\\shims/);
+    assert.match(words, /but it won't run. Download FFmpeg below, or reinstall the one you have./);
+    // One story: not "needed first" over "it found FFmpeg", and no hex code to search for.
+    assert.doesNotMatch(words, /needed first|0x[0-9A-F]|exit code/i);
+    await page.getByRole("button", { name: "Download FFmpeg" }).waitFor();
+    // The code is kept for a bug report, where the screen says it is.
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Copy diagnostics" }).waitFor();
+    await page.keyboard.press("Escape");
     await shot(page, "noffmpeg-broken");
     assert.deepEqual(errors, []);
     await page.close();

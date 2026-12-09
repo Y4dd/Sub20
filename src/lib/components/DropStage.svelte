@@ -46,13 +46,24 @@
     </div>
   {:else if !app.ffmpeg.found}
     <div class="notice">
-      <h1>FFmpeg is needed first</h1>
       {#if app.ffmpeg.problem}
+        <!-- One thing: it's there but won't start, and the fix. Its exit code is for Copy diagnostics. -->
+        <h1>FFmpeg won't start</h1>
+        <!-- The fix follows the lookup order: a chosen folder comes first, then the FFmpeg that
+             came with Sub20, so a download (which comes after both) fixes neither. -->
         <p>
-          Sub20 uses FFmpeg to read and write video. It found FFmpeg in
-          <span class="where">{app.ffmpeg.folder}</span>, but {app.ffmpeg.problem}.
+          Sub20 found FFmpeg in <span class="where">{app.ffmpeg.folder}</span>, but it won't run.
+          {#if app.settings?.ffmpegFolder}
+            That's the folder chosen in Settings: choose one with a working FFmpeg.
+          {:else if app.bundled}
+            It came with Sub20, so reinstalling Sub20 brings it back.
+          {:else if offer}
+            Download FFmpeg below, or reinstall the one you have.
+          {/if}
         </p>
+        <p class="small">Copy diagnostics, at the foot of Settings, has its error for a bug report.</p>
       {:else}
+        <h1>FFmpeg is needed first</h1>
         <p>Sub20 uses FFmpeg to read and write video, and could not find it on this computer.</p>
       {/if}
       {#if offer}

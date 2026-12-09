@@ -77,7 +77,7 @@ const FLAGS: [string, (page: import("playwright-core").Page) => Promise<unknown>
   // The results notice puts the finished clip on the bench.
   ["?watch=notice", (page) => page.getByText(/down from/).waitFor({ timeout: 40_000 })],
   ["?noffmpeg", (page) => page.getByRole("button", { name: "Download FFmpeg" }).waitFor()],
-  ["?noffmpeg=broken", (page) => page.getByText(/0xC0000142/).waitFor()],
+  ["?noffmpeg=broken", (page) => page.getByRole("heading", { name: "FFmpeg won't start" }).waitFor()],
   [
     "?noffmpeg=fail",
     async (page) => {
