@@ -8,8 +8,8 @@ server you're in, and a post for one small subreddit.
 - Pick the subreddit, and read its rules on self-promotion that week. Many
   allow a project post only from people who also take part, or only on a
   given day. Write the rule here: _(not picked yet)_.
-- If the sub20.amjad.sh address is live by then, swap it in for the
-  GitHub links below.
+- The site's address stays `https://y4dd.github.io/Sub20/` for 1.0 (owner, 2026-12-09), so the
+  GitHub links below stay.
 - Testers' reports go into plan 3's task 3.6. A tester's bug report also
   becomes a GitHub issue, so they can follow it.
 

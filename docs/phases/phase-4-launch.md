@@ -109,7 +109,7 @@ Plan 5's 5.3: a page on the site, through `Doc.astro`, written as a person expla
 - **Automated:** `copy-lint`, `check.mjs` and `consistency.mjs` on a `BASE=/` build. Lighthouse stays 95 or more on a phone.
 - **Manual:** none.
 
-### P4-T3: Drafts for every post, and the calendar
+### P4-T3: Drafts for every post, and the calendar [built 2026-12-09, the owner's reading pending]
 **Depends on:** none. **Model:** Sonnet.
 
 Plan 5's 5.7 and 5.8. The drafts go in `docs/launch/`, one file each, written as a person and not as an advert. They are committed, unless the owner says to keep the folder untracked (Open questions). Then the files go to the shared notes folder for the Main Agent to place.
@@ -142,6 +142,15 @@ Plan 5's 5.7 and 5.8. The drafts go in `docs/launch/`, one file each, written as
 **Acceptance.**
 - **Automated:** none; the drafts are prose. The Built line lists each draft's figures and their sources.
 - **Manual:** none.
+
+**Built:** 17 files in `docs/launch/` beside `beta-post.md`: the calendar (`README.md`) and one draft each for Show HN, eight Reddit posts (r/rust, r/sveltejs, r/tauri, r/opensource, r/software, r/coolgithubprojects, r/discordapp, and a template for a game community), AlternativeTo, Product Hunt, pull requests to awesome-svelte, awesome-rust and awesome-ffmpeg, a note that awesome-tauri takes no applications, and the PC video script. Each file's comment lists its figures and sources; all come from `record.md` or `CLAUDE.md` (P1-T2's table and window numbers, the first-try counts of 26 and the 7% aim, the 691 kbps floor, 24.7 s against 18.2 s, the generated hour at 481 MB, 37 minutes, the 20,971,000/20,972,000-byte upload, the nine NVIDIA clips at 88 to 99.7%) and the owner's Discord check (P2-T5, P2-T12). Decisions:
+- **Rules.** Hacker News's Show HN page and the awesome lists' contributing files were read on 2026-12-09 and are quoted with their links. Reddit (blocked in the browser pane, a login wall for plain requests), AlternativeTo and Product Hunt (403) refused automated access, so those drafts carry a marked `[[RULES]]` block saying so, to be filled the week of posting: rules read now would be stale by then anyway, and nothing was worked around.
+- **Owner's answers (2026-12-09).** No draft says anything about signing, apart from Show HN's "If asked" list; the address is `y4dd.github.io/Sub20`; the phone videos are dropped; the posts say only NVIDIA's encoder was tried and the CPU takes over when one fails; no release cadence. The video reuses T5's animation, not a screen recording with a real Discord.
+- **Show HN** submits the repository, not T2's page: Show HN's own page says blog posts are off topic, so T2's page (`[[WRITE-UP]]`) goes in the first comment. Don't post until it exists.
+- **No post** mentions Lite or the planner's WebAssembly build. Linux wording carries `[[ARCH]]` until P3-T6's Arch pass. The two generated clips (the hour, `game.mp4`) are called generated.
+- **awesome-tauri** takes no applications (its contributing file, 2026-12-09), so no pull request; awesome-rust needs 50 stars or 2000 downloads (`[[METRIC]]`); awesome-ffmpeg's categories have no home for an app, so its file says ask in an issue first.
+- **Calendar:** day 0 a Monday, 17 days, weekends empty, one community a day, an empty line under each for what happened.
+- **Unverified, flagged in the files:** the claim in the compare page that HandBrake has no setting for a file size (check its current version before posting; it is a claim about someone else's tool).
 
 ### P4-T4: The routine afterwards, and what to watch
 **Depends on:** none. **Model:** Sonnet.
