@@ -230,29 +230,58 @@ describe("the clip list", () => {
   test("a long name is cut in the middle, so its end still shows", async () => {
     const { page, errors } = await open("?clips", { width: 900, height: 620 });
     await page.getByLabel("Start time").waitFor();
-    const rows = await page.locator("aside li").evaluateAll((items) =>
-      items.map((li) => {
-        const head = li.querySelector(".head")!;
-        const tail = li.querySelector(".tail")!;
-        const buttons = li.querySelector(".actions")!.getBoundingClientRect();
-        return {
-          text: li.querySelector(".name .whole")!.textContent,
-          selected: li.classList.contains("selected"),
-          headCut: head.scrollWidth > head.clientWidth,
-          headWidth: head.getBoundingClientRect().width,
-          tailWhole: tail.scrollWidth <= tail.clientWidth,
-          // The selected row shows its buttons; its name ends before them.
-          clear: !li.classList.contains("selected") || tail.getBoundingClientRect().right <= buttons.left,
-        };
-      }),
-    );
-    assert.equal(rows[0].text, "harbour-drone-take3.mov", "the whole name is in the row, for screen readers and search");
-    assert.ok(rows[0].selected && rows[0].headCut, "at 900 wide the selected row's name is too long to show whole");
-    for (const row of rows) {
-      assert.ok(row.tailWhole, `the end of ${row.text}, with its extension, shows whole`);
-      assert.ok(row.clear, `${row.text} runs under the buttons`);
-      if (!row.selected) assert.ok(row.headWidth >= 40, `the start of ${row.text} shows`);
-    }
+    const rows = () =>
+      page.locator("aside li").evaluateAll((items) =>
+        items.map((li) => {
+          const head = li.querySelector(".head")!;
+          const tail = li.querySelector(".tail")!;
+          const buttons = li.querySelector(".actions")!.getBoundingClientRect();
+          return {
+            text: li.querySelector(".name .whole")!.textContent,
+            shown: head.textContent! + tail.textContent!,
+            selected: li.classList.contains("selected"),
+            // In fractions of a pixel, the head's characters against its box: over by any of it,
+            // text-overflow cuts one more and leaves the gap.
+            headFits: (() => {
+              const range = document.createRange();
+              range.selectNodeContents(head);
+              return range.getBoundingClientRect().width <= head.getBoundingClientRect().width + 0.01;
+            })(),
+            headWidth: head.getBoundingClientRect().width,
+            // What is left of the head's box after its last character shows as space before the tail.
+            gap: tail.getBoundingClientRect().left - head.getBoundingClientRect().right,
+            tailWhole: tail.scrollWidth <= tail.clientWidth,
+            // The selected row shows its buttons; its name ends before them.
+            clear: !li.classList.contains("selected") || tail.getBoundingClientRect().right <= buttons.left,
+          };
+        }),
+      );
+    const check = async (where: string) => {
+      const seen = await rows();
+      for (const row of seen) {
+        assert.ok(row.tailWhole, `${where}: the end of ${row.text}, with its extension, shows whole`);
+        assert.ok(row.clear, `${where}: ${row.text} runs under the buttons`);
+        assert.ok(row.headFits, `${where}: ${row.text}'s head is cut to fit (${row.shown})`);
+        assert.ok(Math.abs(row.gap) < 0.5, `${where}: no gap before ${row.text}'s tail (${row.gap}px, ${row.shown})`);
+        if (!row.selected) assert.ok(row.headWidth >= 40, `${where}: the start of ${row.text} shows`);
+      }
+      return seen;
+    };
+    const first = await check("900 wide");
+    assert.equal(first[0].text, "harbour-drone-take3.mov", "the whole name is in the row, for screen readers and search");
+    assert.ok(first[0].selected && first[0].shown.includes("…") && first[0].shown.endsWith("ke3.mov"), `at 900 wide the selected row's name is cut in the middle (${first[0].shown})`);
+    // The audit's case: 1180 wide. Then the selection moves, and the buttons with it.
+    await page.setViewportSize({ width: 1180, height: 780 });
+    await page.waitForTimeout(100);
+    await check("1180 wide");
+    await page.locator("aside li").nth(1).click();
+    await page.waitForTimeout(100);
+    await check("the second clip selected");
+    // Finished rows, where the audit saw "harb…  ke3.mov".
+    await page.locator("aside li").nth(0).click();
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.getByRole("button", { name: "Clear finished" }).waitFor({ timeout: 60000 });
+    await check("finished");
     assert.deepEqual(errors, []);
     await page.close();
   });
