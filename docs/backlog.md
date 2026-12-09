@@ -20,7 +20,12 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
 - **CPU encoders miss on the first try too** (`performance.md` 4): measured (record.md, "First tries per encoder"): the CPU encoders miss rarely, mostly on one clip; NVENC's HEVC and AV1 miss most first tries; SVT-AV1 never misses but can land far under. Left: choose a first-try margin per encoder from those figures. S.
 - **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.
-- **Small window things** (`ui.md` 10, 13, 14, 15, 17): two percentages while compressing; no help entry on the main screen; "Try again." under a Try again button; the clip list's unnamed `<aside>` and the ungrouped profile radios; the size picker covering a handle, and an off-scale radius. S each.
+- **Small window things** (`ui.md` 13, 17). Fixed on 2026-12-09, with specs: `ui.md` 10 (the dock shows the count and bar, no second percentage), 14 (the download error ends at its cause) and 15 (the `<aside>` is named, and the profiles form a radio group). Left, because each needs a design choice:
+  - no help entry on the main screen: where the link goes (the empty state or the title bar) is a taste call;
+  - the size picker covering the left handle: it needs a new placement;
+  - the empty bracket's 11px radius: which role in `DESIGN.md` it takes (the Phase 2 audit's radii fix may settle it).
+
+  S each.
 - **Cut as the primary action while the result's handles are moved** (`ui.md` 11). Settled: text links for actions. S.
 - **Undo for Remove, Clear finished and deleting a profile** (`ui.md` 16). M.
 - **Editing beyond one trim** (`features.md` 3–5): already in plan 6's 6.4 and 6.5 above. The finding adds evidence from Medal and Discord's clip editor.

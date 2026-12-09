@@ -99,7 +99,7 @@ pub fn check(file: &Path, expected: &str) -> Result<()> {
     }
     let _ = std::fs::remove_file(file);
     Err(Error::Invalid(
-        "The FFmpeg download didn't match its pinned fingerprint, so it was thrown away. Try again; if it happens again, install FFmpeg yourself.".into(),
+        "The FFmpeg download didn't match its pinned fingerprint, so it was thrown away. If it happens again, install FFmpeg yourself.".into(),
     ))
 }
 

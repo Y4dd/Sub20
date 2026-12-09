@@ -379,7 +379,7 @@ export const mockBackend: Backend = {
       await new Promise((resolve) => setTimeout(resolve, 80));
       onProgress({ stage: "downloading", fraction: step / 40, received: (size * step) / 40 });
       if (step === 20 && new URLSearchParams(location.search).get("noffmpeg") === "fail") {
-        throw "The FFmpeg download stopped: connection reset (demo). Try again.";
+        throw "The FFmpeg download stopped: connection reset (demo).";
       }
     }
     onProgress({ stage: "checking", fraction: null, received: size });

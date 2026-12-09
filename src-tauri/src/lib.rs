@@ -216,12 +216,10 @@ fn download_client(quiet: Duration) -> reqwest::Result<reqwest::Client> {
 /// What to say when the download stopped partway.
 fn download_stopped(e: &reqwest::Error, quiet: Duration) -> String {
     if e.is_timeout() {
-        format!(
-            "The FFmpeg download stopped: nothing arrived for {} seconds. Check the connection and try again.",
-            quiet.as_secs()
-        )
+        format!("The FFmpeg download stopped: nothing arrived for {} seconds. Check the connection.", quiet.as_secs())
     } else {
-        format!("The FFmpeg download stopped: {e}. Try again.")
+        // It ends at the cause: the button under it says Try again.
+        format!("The FFmpeg download stopped: {e}.")
     }
 }
 
@@ -252,9 +250,11 @@ async fn fetch_ffmpeg(state: &AppState, on_progress: &Channel<Fetching>) -> Comm
     let mut received = 0;
     let mut archives = Vec::new();
     for (index, file) in offer.files.iter().enumerate() {
-        let mut response = client.get(&file.url).send().await.map_err(|e| {
-            format!("Couldn't reach GitHub to download FFmpeg: {e}. Check the connection and try again.")
-        })?;
+        let mut response = client
+            .get(&file.url)
+            .send()
+            .await
+            .map_err(|e| format!("Couldn't reach GitHub to download FFmpeg: {e}. Check the connection."))?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Err(
                 "FFmpeg is no longer where this version of Sub20 expects it. Update Sub20, or install FFmpeg yourself."
@@ -1592,7 +1592,7 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(10), "it waited {:?}", began.elapsed());
         assert!(ended.is_timeout(), "{ended}");
         let said = download_stopped(&ended, DOWNLOAD_QUIET);
-        assert!(said.contains("nothing arrived for 30 seconds") && said.ends_with("try again."), "{said}");
+        assert!(said.contains("nothing arrived for 30 seconds") && said.ends_with("Check the connection."), "{said}");
         server.abort();
     }
 

@@ -99,8 +99,11 @@ describe("first run", () => {
     await download.waitFor();
     await shot(page, "noffmpeg");
     await download.click();
-    await page.getByRole("alert").filter({ hasText: "connection reset" }).waitFor();
+    const said = page.getByRole("alert").filter({ hasText: "connection reset" });
+    await said.waitFor();
     await page.getByRole("button", { name: "Try again" }).waitFor();
+    // The message ends at the cause: the button under it already says Try again.
+    assert.doesNotMatch(await said.innerText(), /try again/i);
     await shot(page, "noffmpeg-failed");
     assert.deepEqual(errors, []);
     await page.close();
@@ -146,6 +149,8 @@ describe("a clip from bench to Discord", () => {
     await page.getByRole("button", { name: /^Compress/ }).click();
     await page.locator(".status").getByText(/^Compressing on the/).waitFor();
     await page.getByRole("button", { name: "Cancel all" }).waitFor();
+    // One percentage on screen, the clip's: the dock gives the count and its bar.
+    assert.doesNotMatch(await page.getByRole("progressbar", { name: "All videos" }).innerText(), /%/);
     await shot(page, "compressing");
 
     await page.locator(".status").getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
@@ -332,6 +337,18 @@ describe("the sheets", () => {
 });
 
 describe("a screen reader's path", () => {
+  test("the clip list is a named landmark, and the default profile a named radio group", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.getByRole("complementary", { name: "Videos" }).getByRole("button", { name: /clutch-1v4-ranked/ }).first().waitFor();
+    await page.getByRole("button", { name: "Settings" }).click();
+    const group = page.getByRole("radiogroup", { name: "Default profile" });
+    await group.waitFor();
+    assert.ok((await group.getByRole("radio").count()) > 0, "the profiles' radios are in it");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   // Plan 3's screen-reader line, as far as a spec reaches: each sheet is a modal that holds focus,
   // with the window behind it inert, and every choice works from the keyboard alone.
   const inside = (page: Page) => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"));
@@ -422,7 +439,8 @@ describe("a screen reader's path", () => {
       const sheet = page.getByRole("dialog", { name: title });
       await sheet.waitFor();
       if (title === "Options") await sheet.getByText("More", { exact: true }).click();
-      const names = await sheet.getByRole("radiogroup").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label") ?? ""));
+      // Segmented's groups (role=radio buttons); the profiles' native radios move with the arrow keys by themselves.
+      const names = await sheet.getByRole("radiogroup").evaluateAll((all) => all.filter((g) => g.querySelector("[role=radio]")).map((g) => g.getAttribute("aria-label") ?? ""));
       for (const name of names) {
         const group = sheet.getByRole("radiogroup", { name, exact: true });
         const checked = () => group.locator("[role=radio][aria-checked=true]").innerText();

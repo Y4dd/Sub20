@@ -97,24 +97,26 @@
   <section>
     <h3>Profiles</h3>
     <p class="muted lede">Saved sets of options. The default one is loaded when the app opens. Save new ones from Options.</p>
-    <ul class="list">
-      {#each s.profiles as profile (profile.name)}
-        <li>
-          <label class="radio">
-            <input type="radio" name="default-profile" checked={profile.name === s.defaultProfile}
-              onchange={() => app.saveSettings((n) => (n.defaultProfile = profile.name))} />
-            <span>
-              <strong>{profile.name}</strong>
-              <small class="muted">{describe(profile)}</small>
-            </span>
-          </label>
-          <button type="button" class="icon" aria-label="Delete {profile.name}" title="Delete" disabled={s.profiles.length === 1}
-            onclick={() => app.saveSettings((n) => (n.profiles = n.profiles.filter((p) => p.name !== profile.name)))}>
-            <Icon name="trash" size={16} />
-          </button>
-        </li>
-      {/each}
-    </ul>
+    <div role="radiogroup" aria-label="Default profile">
+      <ul class="list">
+        {#each s.profiles as profile (profile.name)}
+          <li>
+            <label class="radio">
+              <input type="radio" name="default-profile" checked={profile.name === s.defaultProfile}
+                onchange={() => app.saveSettings((n) => (n.defaultProfile = profile.name))} />
+              <span>
+                <strong>{profile.name}</strong>
+                <small class="muted">{describe(profile)}</small>
+              </span>
+            </label>
+            <button type="button" class="icon" aria-label="Delete {profile.name}" title="Delete" disabled={s.profiles.length === 1}
+              onclick={() => app.saveSettings((n) => (n.profiles = n.profiles.filter((p) => p.name !== profile.name)))}>
+              <Icon name="trash" size={16} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </div>
   </section>
 
   {#if backend.can.files}

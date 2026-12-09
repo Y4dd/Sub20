@@ -75,7 +75,7 @@
   </span>
 {/snippet}
 
-<aside class:choosing={app.choosing} bind:this={rail}>
+<aside aria-label="Videos" class:choosing={app.choosing} bind:this={rail}>
   {#if app.choosing}
     <label class="all" title={all ? "Leave every video out" : "Compress every video"}>
       <input

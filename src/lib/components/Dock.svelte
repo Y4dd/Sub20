@@ -147,8 +147,8 @@
   <div class="actions">
     {#if busy > 0}
       <div class="batch" role="progressbar" aria-label="All videos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(overall)}>
+        <!-- The count only: a percentage here disagreed with the clip's own (it is the batch's), so the bar carries it. -->
         <span class="words">
-          <b>{Math.floor(overall)}%</b>
           <span class="muted">{finished} of {finished + busy} done</span>
         </span>
         <span class="bar"><span style:transform="scaleX({overall / 100})"></span></span>
@@ -388,13 +388,6 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-  }
-
-  .batch b {
-    font-family: var(--display);
-    font-size: var(--step-2);
-    font-weight: 700;
-    font-stretch: 85%;
   }
 
   .bar {
