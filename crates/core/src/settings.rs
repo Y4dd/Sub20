@@ -174,11 +174,12 @@ pub const DEFAULT_TARGET_MB: f64 = 20.0;
 
 /// Discord's upload limits, in MB: free, Nitro Basic, a server boost, Nitro.
 /// The size picker offers these until the user changes the list.
-pub const DISCORD_SIZES: [f64; 4] = [20.0, 50.0, 500.0, 1024.0];
+pub const DISCORD_SIZES: [f64; 4] = [20.0, 50.0, 100.0, 1024.0];
 
-/// The list a fresh install had before Discord's tiers changed. A list still
-/// equal to it was never edited, so it moves to the current one.
-const OLD_DEFAULT_SIZES: [f64; 4] = [20.0, 50.0, 100.0, 500.0];
+/// The lists a fresh install had before the current one: the first Discord
+/// tiers, then a server boost taken to be 500 MB (it is 100). A list still
+/// equal to one of them was never edited, so it moves to the current one.
+const OLD_DEFAULT_SIZES: [[f64; 4]; 2] = [[20.0, 50.0, 100.0, 500.0], [20.0, 50.0, 500.0, 1024.0]];
 
 /// Largest size the app accepts, in MB (50 GB).
 pub const MAX_TARGET_MB: f64 = 51_200.0;
@@ -209,7 +210,7 @@ impl Settings {
         self.sizes.retain(|s| s.is_finite() && *s > 0.0 && *s <= MAX_TARGET_MB);
         self.sizes.sort_by(|a, b| a.total_cmp(b));
         self.sizes.dedup();
-        if self.sizes.is_empty() || self.sizes == OLD_DEFAULT_SIZES {
+        if self.sizes.is_empty() || OLD_DEFAULT_SIZES.iter().any(|old| self.sizes == *old) {
             self.sizes = DISCORD_SIZES.to_vec();
         }
 
@@ -391,14 +392,23 @@ mod tests {
 
     #[test]
     fn an_untouched_size_list_follows_discords_tiers() {
-        let mut settings = Settings { sizes: OLD_DEFAULT_SIZES.to_vec(), ..Settings::default() };
-        settings.tidy();
-        assert_eq!(settings.sizes, DISCORD_SIZES.to_vec());
+        // Discord's server boosts give at most 100 MB (owner, 2026-12-09), not the 500 an earlier list had.
+        assert_eq!(DISCORD_SIZES, [20.0, 50.0, 100.0, 1024.0]);
+        assert_eq!(Settings::default().sizes, DISCORD_SIZES.to_vec());
+
+        for old in OLD_DEFAULT_SIZES {
+            let mut settings = Settings { sizes: old.to_vec(), ..Settings::default() };
+            settings.tidy();
+            assert_eq!(settings.sizes, DISCORD_SIZES.to_vec());
+        }
 
         // A list the user edited is theirs.
         let mut settings = Settings { sizes: vec![20.0, 50.0, 100.0], ..Settings::default() };
         settings.tidy();
         assert_eq!(settings.sizes, vec![20.0, 50.0, 100.0]);
+        let mut settings = Settings { sizes: vec![20.0, 50.0, 500.0], ..Settings::default() };
+        settings.tidy();
+        assert_eq!(settings.sizes, vec![20.0, 50.0, 500.0]);
     }
 
     #[test]

@@ -220,7 +220,7 @@ Only if you have them:
 - **If Sub20 ever closes by itself:** open it again, press **Copy
   diagnostics** (it includes the crash log), and report it.
 - **Nitro:** if you have it, the largest file Discord takes at 50 MB,
-  500 MB and 1 GB tells us how its limits are counted. Try a result a
+  100 MB and 1 GB tells us how its limits are counted. Try a result a
   little under each.
 
 ## 9. Sub20 Lite, in a browser

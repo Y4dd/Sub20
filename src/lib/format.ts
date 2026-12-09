@@ -71,10 +71,10 @@ export function plain(value: number, digits = 2): string {
  * The Discord upload limit a size matches, for the size picker. Discord sets
  * these; check them when it changes its plans.
  */
-const DISCORD_TIERS: Record<number, string> = {
+export const DISCORD_TIERS: Record<number, string> = {
   20: "Free",
   50: "Nitro Basic",
-  500: "Server boost",
+  100: "Server boost",
   1024: "Nitro",
 };
 

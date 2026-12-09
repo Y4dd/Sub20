@@ -21,7 +21,7 @@ let settings: Settings = {
     { name: "Smallest (AV1)", options: { ...DEFAULT_OPTIONS, codec: "av1", effort: "p5", container: "mkv", audio: "opus" } },
   ],
   defaultProfile: "Everyday",
-  sizes: [20, 50, 500, 1024],
+  sizes: [20, 50, 100, 1024],
   disabledEncoders: ["libaom-av1"],
   outputMode: "sameFolder",
   outputFolder: null,

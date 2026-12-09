@@ -429,6 +429,18 @@ describe("a screen reader's path", () => {
     await page.close();
   });
 
+  test("the size picker offers Discord's four limits, a server boost being 100 MB", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.locator('button[aria-haspopup="dialog"]').click();
+    const picker = page.getByRole("dialog", { name: "Size limit" });
+    await picker.waitFor();
+    const presets = await picker.locator("button[aria-label]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    assert.deepEqual(presets, ["20 MB, Free", "50 MB, Nitro Basic", "100 MB, Server boost", "1 GB, Nitro"]);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test("every one-of-a-few choice moves with the arrow keys", async () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();

@@ -3,7 +3,7 @@
 # Sub20: video compressor for Discord clips
 
 Trim a video and compress it under Discord's file size limit: 20 MB on a
-free account, or 50 MB, 500 MB and 1 GB. Free and open source, for Windows
+free account, or 50 MB, 100 MB and 1 GB. Free and open source, for Windows
 and Linux.
 
 **[Download Sub20](https://github.com/Y4dd/Sub20/releases/latest)** ·
@@ -46,7 +46,7 @@ account, no upload and no ads.
   check it first, and its own handles cut it shorter without compressing it
   again.
 - **Sizes named after Discord's limits**: 20 MB (free, the default), 50 MB
-  (Nitro Basic), 500 MB (a server boost) and 1 GB (Nitro), or any size you
+  (Nitro Basic), 100 MB (a server boost) and 1 GB (Nitro), or any size you
   type.
 - **Automatic resolution.** When the limit is too tight for the source
   resolution, the picture is scaled to the size that will look best, and the

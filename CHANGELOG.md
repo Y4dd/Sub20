@@ -6,6 +6,12 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The size preset named Server boost is 100 MB, the most a boosted server
+  takes, in place of 500 MB, which no server takes. A list you edited
+  yourself is kept.
+
 ## [0.9.6] - 2026-11-22
 
 ### Added

@@ -34,7 +34,7 @@ const OPTIONS: EncodeOptions = {
 const SETTINGS: Settings = {
   profiles: [{ name: "Everyday", options: OPTIONS }],
   defaultProfile: "Everyday",
-  sizes: [10, 20, 50, 500],
+  sizes: [10, 20, 50, 100],
   disabledEncoders: [],
   outputMode: "sameFolder",
   outputFolder: null,

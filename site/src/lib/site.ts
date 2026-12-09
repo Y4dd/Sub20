@@ -15,6 +15,6 @@ export function u(path = ""): string {
 export const DISCORD_LIMITS = [
   { mb: "20 MB", who: "a free account" },
   { mb: "50 MB", who: "Nitro Basic" },
-  { mb: "500 MB", who: "a boosted server" },
+  { mb: "100 MB", who: "a boosted server" },
   { mb: "1 GB", who: "Nitro" },
 ];
