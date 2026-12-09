@@ -25,7 +25,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 | Phase | Goal | Status |
 |---|---|---|
 | 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | built (T8's check waiting; no design round: Phase 1 is the critique) |
-| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 built, taste waiting; T2–T5 done; T6 building) |
+| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | built (T1 and T6 taste waiting: T6 is the pick, `docs/critique/pick.md`) |
 | 2 | The critique's fixes (the owner's picks, at most 8) | not started |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
 | 4 | 1.0 and the launch (plan 5) | not started |
@@ -54,6 +54,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **The UI critique is `docs/critique/ui.md`** (P1-T3): 17 findings and the ranking of P1-T1's "as built" differences (its "adopt" items wait for P1-T6, as CLAUDE.md edits if picked). `e2e/flows.spec.mts` runs the main flows (screenshots under `E2E_SHOTS=1`). `e2e/a11y.spec.mts` runs IBM's Apache-2.0 accessibility engine with the known violations listed, in place of axe-core until the owner decides on MPL-2.0.
 - 2026-12-08: **The feature-completeness critique is `docs/critique/features.md`** (P1-T4): 11 findings, two for 1.0 (check Discord's size tiers against Discord in the owner's Discord sitting; offer AMD Adrenalin's clip folder), the rest to follow. Discord's own help pages refused automated reads, so its tiers beyond the 20 MiB free limit are unverified.
 - 2026-12-08: **P1-T2 measured performance** (`docs/critique/performance.md`, numbers in `record.md`). Findings 1–3 touch settled Engine decisions (the GPU floor moving the job to the CPU, the first-attempt aim, retrying only downward) and finding 5 a Shell decision (`THUMBS_AT_ONCE = 2`); each needs the owner before Phase 2 takes it.
+- 2026-12-08: **Phase 2 waits at the cap** (Main Agent): building runs one phase past the oldest must-pass check (P0-T8), so Phase 2 starts once P0-T8 passes and the pick is in; workers take check-free backlog work meanwhile. Phase 1 skips its design round: it was the critique.
 
 ---
 
