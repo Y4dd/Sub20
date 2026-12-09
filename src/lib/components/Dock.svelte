@@ -31,7 +31,8 @@
     if (picker && !picker.contains(event.relatedTarget as Node | null) && event.relatedTarget) picking = false;
   }
 
-  const shortcut = navigator.platform.toLowerCase().includes("mac") ? "⌘ Return" : "Ctrl+Enter";
+  const mac = navigator.platform.toLowerCase().includes("mac");
+  const shortcut = mac ? "⌘ Return" : "Ctrl+Enter";
   const sizes = $derived(app.settings?.sizes ?? []);
   const pending = $derived(app.pending.length);
   const leftOut = $derived(app.leftOut.length);
@@ -152,12 +153,13 @@
       </div>
       <button type="button" class="quiet" onclick={() => app.cancelAll()}>Cancel all</button>
     {:else if pending > 0}
-      <button type="button" class="primary" onclick={() => app.compress()} title="Compress ({shortcut})">
+      <button type="button" class="primary" onclick={() => app.compress()} aria-keyshortcuts={mac ? "Meta+Enter" : "Control+Enter"}>
         {#if leftOut > 0}
           Compress {pending} of {plural(pending + leftOut, "video")}
         {:else}
           Compress {pending === 1 && app.clips.length === 1 ? "" : plural(pending, "video")}
         {/if}
+        <kbd aria-hidden="true">{shortcut}</kbd>
       </button>
     {:else if finished > 0}
       <button type="button" class="quiet" onclick={() => app.clearFinished()}>Clear finished</button>
@@ -425,6 +427,24 @@
     box-shadow: inset 0 0 0 1px var(--trim-edge);
     color: var(--trim-ink);
     transition: transform 120ms var(--ease), filter 120ms;
+  }
+
+  /* The shortcut, as Copy shows Ctrl+C: in the button's own ink. */
+  .primary kbd {
+    margin-left: 10px;
+    padding: 1px 6px;
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    border-radius: 5px;
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 550;
+  }
+
+  /* No keyboard to press it with. */
+  @media (max-width: 720px), (pointer: coarse) {
+    .primary kbd {
+      display: none;
+    }
   }
 
   .primary:hover {

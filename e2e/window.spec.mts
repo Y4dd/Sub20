@@ -12,7 +12,7 @@ describe("the window with the demo clips (?clips)", () => {
   test("loads with no error", async () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();
-    assert.equal(await page.locator("button.primary").innerText(), "Compress 3 videos");
+    await page.getByRole("button", { name: "Compress 3 videos", exact: true }).waitFor(); // the name, without the shortcut beside it
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -39,10 +39,10 @@ describe("the window with the demo clips (?clips)", () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();
     await page.keyboard.press("s");
-    assert.equal(await page.locator("button.primary").innerText(), "Compress 2 of 3 videos");
+    await page.getByRole("button", { name: "Compress 2 of 3 videos", exact: true }).waitFor(); // the name, without the shortcut beside it
     await page.getByRole("button", { name: "Include", exact: true }).waitFor();
     await page.keyboard.press("s");
-    assert.equal(await page.locator("button.primary").innerText(), "Compress 3 videos");
+    await page.getByRole("button", { name: "Compress 3 videos", exact: true }).waitFor(); // the name, without the shortcut beside it
     assert.deepEqual(errors, []);
     await page.close();
   });

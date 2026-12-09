@@ -250,17 +250,65 @@ describe("keyboard only", () => {
   test("Tab reaches Compress, and Enter compresses", { timeout: 60_000 }, async () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.closest("aside") ?? null), null, "nothing in the list takes focus on load");
+    const stops: string[] = [];
     let tabs = 0;
-    for (; tabs < 60; tabs++) {
+    while (tabs < 60) {
+      tabs++;
       await page.keyboard.press("Tab");
-      if (await page.evaluate(() => document.activeElement?.matches("button.primary"))) break;
+      const at = await page.evaluate(() => {
+        const el = document.activeElement!;
+        return { primary: el.matches("button.primary"), row: el.closest("aside ul li")?.querySelector(".whole")?.textContent ?? null, selected: !!el.closest("li.selected") };
+      });
+      if (at.primary) break;
+      if (at.row !== null) stops.push(`${at.row}${at.selected ? " (selected)" : ""}`);
     }
-    assert.ok(tabs < 60, "Compress is reachable by Tab");
+    assert.deepEqual(stops, ["harbour-drone-take3.mov (selected)"], "the clip list is one Tab stop, the selected row");
     // Every stop on the way shows where focus is.
     await shot(page, "keyboard-compress");
-    console.log(`# Tab presses from load to Compress: ${tabs + 1}`);
+    console.log(`# Tab presses from load to Compress: ${tabs}`);
+    // 27 with three clips before the list became one stop (docs/critique/ui.md 6).
+    assert.ok(tabs <= 16, `Compress is ${tabs} Tab presses from load`);
+    const compress = page.locator("button.primary");
+    assert.match((await compress.locator("kbd").innerText()).trim(), /^(Ctrl\+Enter|⌘ Return)$/, "the shortcut shows on the button");
+    assert.match((await compress.getAttribute("aria-keyshortcuts")) ?? "", /Enter/);
+    await compress.focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Cancel all" }).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("the clip list is one stop: arrows move in it, Delete and F2 keep focus", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    const focused = () =>
+      page.evaluate(() => {
+        const el = document.activeElement!;
+        return { row: el.closest("aside ul li")?.querySelector(".whole")?.textContent ?? el.tagName, onSelected: !!el.closest("li.selected") };
+      });
+    const first = page.locator("aside li.selected button.pick");
+    await first.focus();
+    await page.keyboard.press("ArrowDown");
+    assert.deepEqual(await focused(), { row: "clutch-1v4-ranked.mp4", onSelected: true }, "focus moves with the selection");
+    await page.keyboard.press("k");
+    assert.deepEqual(await focused(), { row: "harbour-drone-take3.mov", onSelected: true });
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Add videos", "Tab leaves the list in one press");
+    await page.keyboard.press("Shift+Tab");
+    assert.deepEqual(await focused(), { row: "harbour-drone-take3.mov", onSelected: true }, "Shift+Tab comes back to the selected row");
+    await page.keyboard.press("F2");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Name of the result", "F2 leaves focus in the name");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await focused(), { row: "harbour-drone-take3.mov", onSelected: true }, "closing the name returns to the row");
+    await page.keyboard.press("F2");
+    await page.keyboard.type("harbour-final");
+    await page.keyboard.press("Enter");
+    await page.locator("aside li", { hasText: "harbour-final.mp4" }).waitFor();
+    assert.deepEqual(await focused(), { row: "harbour-final.mp4", onSelected: true }, "Enter returns to the row too");
+    await page.keyboard.press("Delete");
+    await page.locator("aside li", { hasText: "harbour-final" }).waitFor({ state: "detached" });
+    assert.deepEqual((await focused()).onSelected, true, "after Delete focus is on the newly selected row");
     assert.deepEqual(errors, []);
     await page.close();
   });

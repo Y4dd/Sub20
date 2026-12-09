@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { app } from "./lib/app.svelte";
   import { baseName, plural } from "./lib/format";
   import ClipRail from "./lib/components/ClipRail.svelte";
@@ -14,6 +14,7 @@
   import TitleBar from "./lib/components/TitleBar.svelte";
 
   let stage = $state<ReturnType<typeof Stage> | null>(null);
+  let rail = $state<ReturnType<typeof ClipRail> | null>(null);
 
   void app.init();
 
@@ -56,7 +57,13 @@
     // On a trim handle the arrows move the handle; the handle deals with them.
     if (onSlider && event.key.startsWith("Arrow")) return;
     if (event.key === " " && target.tagName === "BUTTON" && !onSlider) return;
-    if (vim(event.key, clip)) event.preventDefault();
+    // Read before the key acts: Delete removes the focused row.
+    const inList = target.closest("aside ul") !== null;
+    if (vim(event.key, clip)) {
+      event.preventDefault();
+      // Focus follows the selection, but only for keys pressed in the list.
+      if (inList) void tick().then(() => rail?.follow());
+    }
   }
 
   // Vim motions, with counts ("5l") and two-key commands ("gg", "dd").
@@ -175,7 +182,7 @@
     {#if app.clips.length === 0}
       <DropStage />
     {:else}
-      <ClipRail />
+      <ClipRail bind:this={rail} />
       {#if app.selected}
         <Stage bind:this={stage} clip={app.selected} />
       {/if}

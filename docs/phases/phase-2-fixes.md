@@ -94,12 +94,20 @@ Pick items 5 and 11 (`ui.md` 1–3 and 8): in light, keyboard focus disappears o
 
 **Acceptance.** Automated: the specs. Manual: taste, 3 min, both on the mock in light.
 
-### P2-T7: Compress within reach of the keyboard
+### P2-T7: Compress within reach of the keyboard [done 2026-12-09]
 **Depends on:** P2-T3 (the clip list and `App.svelte`). **Model:** Opus.
 
 Pick item 15 (`ui.md` 6): Compress is 27 Tab presses away, and Ctrl+Enter shows only in a tooltip and the keys sheet. Make the clip list one Tab stop (arrow keys inside, as `Segmented` does) and show Ctrl+Enter on the button. Keep `vim()`, the keys sheet and the README in step (the consistency test checks).
 
 **Acceptance.** Automated: a spec counting Tab presses to Compress. Manual: none.
+
+**Built:** Compress is 16 Tab presses from load with three clips, against 27. The clip list is one Tab stop, a roving tabindex as in `Segmented`: only the selected row (else the first) is in the Tab order. Each row's checkbox, rename and remove are out of it, still clickable, and have their keys (S, F2, Delete), which the row announces through `aria-keyshortcuts`. Up, Down, j, k, gg, G and Delete already moved the selection through `vim()`. `App.svelte` now notes whether the key was pressed in the list before `vim()` acts, and then moves focus to the newly selected row (`ClipRail`'s `follow`), so the watch, a notice or loading the page never pulls focus into the list. Closing the rename field with Enter or Escape returns to the row. The field now takes focus through an attachment instead of `autofocus`: Svelte's autofocus acts only when nothing has focus, so F2 on a row or a click on the pencil had always left the field unfocused. Compress shows `Ctrl+Enter` (⌘ Return on a Mac) in a `kbd` beside its label, hidden from screen readers in favour of `aria-keyshortcuts`, and hidden at 720px and under and on coarse pointers, where there is no keyboard. The button's title went. No keys were added, so `vim()`, the keys sheet and the README are unchanged. Specs in `e2e/flows.spec.mts` ("keyboard only"):
+- one stop in the list, and at most 16 Tab presses to Compress;
+- the shortcut is on the button;
+- arrows and k move both focus and selection, Tab leaves the list and Shift+Tab returns to it;
+- F2 focuses the name field, and Escape or Enter returns to the row;
+- after Delete, focus is on the next row.
+`window.spec.mts` now finds Compress by its accessible name, which leaves out the shortcut.
 
 ### P2-T8: Preview memory with a game recording
 **Depends on:** none. **Model:** Opus.

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The list of videos on the bench.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { app, type Clip } from "../app.svelte";
   import { clock, megabytes, nameParts, span } from "../format";
   import Icon from "./Icon.svelte";
@@ -53,6 +53,16 @@
     const clip = app.renaming;
     if (clip) draft = untrack(() => app.outputStem(clip));
   });
+
+  // The list is one Tab stop, the selected row (as `Segmented` is); the
+  // arrow keys move the selection, and `App.svelte` calls this after a key
+  // pressed in the list, so focus moves with it. Leave out, rename and
+  // remove are S, F2 and Delete there, and still clickable.
+  let rail: HTMLElement;
+  export function follow() {
+    if (app.renaming) return;
+    rail?.querySelector<HTMLElement>("li.selected .pick")?.focus();
+  }
 </script>
 
 <!-- A checkbox drawn to match the app; the real input stays for keyboards and
@@ -65,7 +75,7 @@
   </span>
 {/snippet}
 
-<aside class:choosing={app.choosing}>
+<aside class:choosing={app.choosing} bind:this={rail}>
   {#if app.choosing}
     <label class="all" title={all ? "Leave every video out" : "Compress every video"}>
       <input
@@ -84,11 +94,13 @@
   <ul>
     {#each app.clips as clip (clip.key)}
       {@const selected = app.selected === clip}
+      {@const stop = clip === (app.selected ?? app.clips[0]) ? 0 : -1}
       <li class:selected class:left-out={clip.leftOut && clip.compressible} class={clip.status}>
         {#if app.choosing && clip.compressible}
           <label class="include" title={clip.leftOut ? "Include in Compress (S)" : "Leave out of Compress (S)"}>
             <input
               type="checkbox"
+              tabindex={-1}
               checked={!clip.leftOut}
               onchange={() => app.toggleLeftOut(clip)}
               aria-label="Compress {clip.name}"
@@ -99,6 +111,8 @@
         <button
           type="button"
           class="pick"
+          tabindex={stop}
+          aria-keyshortcuts={stop === 0 ? "ArrowUp ArrowDown F2 Delete S" : undefined}
           onclick={() => app.select(clip)}
           ondblclick={() => !clip.busy && (app.renaming = clip)}
           aria-current={selected ? "true" : undefined}
@@ -133,18 +147,32 @@
         </button>
         {#if app.renaming === clip}
           <!-- Sits over the name; the extension stays as it is. -->
-          <form class="rename" onsubmit={(event) => { event.preventDefault(); void app.rename(clip, draft); }}>
-            <!-- svelte-ignore a11y_autofocus -->
+          <form
+            class="rename"
+            onsubmit={async (event) => {
+              event.preventDefault();
+              await app.rename(clip, draft);
+              // Back to the row it was opened from, not to the page.
+              await tick();
+              follow();
+            }}
+          >
+            <!-- Focused even from the row or the pencil: `autofocus` only acts when nothing has focus. -->
             <input
               aria-label="Name of the result"
               bind:value={draft}
-              autofocus
-              onfocus={(event) => event.currentTarget.select()}
+              {@attach (node: HTMLInputElement) =>
+                // After bind:value has filled it, or the selection is lost.
+                queueMicrotask(() => {
+                  node.focus();
+                  node.select();
+                })}
               onblur={() => app.renaming === clip && void app.rename(clip, draft)}
               onkeydown={(event) => {
                 if (event.key === "Escape") {
                   event.stopPropagation();
                   app.renaming = null;
+                  void tick().then(follow);
                 }
               }}
             />
@@ -153,11 +181,11 @@
         {:else}
           <div class="actions">
             {#if !clip.busy}
-              <button type="button" onclick={() => (app.renaming = clip)} aria-label="Rename the result of {clip.name}" title="Rename (F2)">
+              <button type="button" tabindex={-1} onclick={() => (app.renaming = clip)} aria-label="Rename the result of {clip.name}" title="Rename (F2)">
                 <Icon name="pencil" size={14} />
               </button>
             {/if}
-            <button type="button" onclick={() => app.remove(clip)} aria-label="Remove {clip.name}" title="Remove (Delete)">
+            <button type="button" tabindex={-1} onclick={() => app.remove(clip)} aria-label="Remove {clip.name}" title="Remove (Delete)">
               <Icon name="close" size={14} />
             </button>
           </div>
