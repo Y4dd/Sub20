@@ -14,28 +14,11 @@ pub enum Codec {
 impl Codec {
     pub const ALL: [Codec; 3] = [Codec::H264, Codec::Hevc, Codec::Av1];
 
-    pub fn id(self) -> &'static str {
-        match self {
-            Codec::H264 => "h264",
-            Codec::Hevc => "hevc",
-            Codec::Av1 => "av1",
-        }
-    }
-
     pub fn label(self) -> &'static str {
         match self {
             Codec::H264 => "H.264",
             Codec::Hevc => "HEVC",
             Codec::Av1 => "AV1",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Codec> {
-        match id {
-            "h264" => Some(Codec::H264),
-            "hevc" | "h265" => Some(Codec::Hevc),
-            "av1" => Some(Codec::Av1),
-            _ => None,
         }
     }
 
