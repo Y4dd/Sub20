@@ -55,11 +55,11 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **The feature-completeness critique is `docs/critique/features.md`** (P1-T4): 11 findings, two for 1.0 (check Discord's size tiers against Discord in the owner's Discord sitting; offer AMD Adrenalin's clip folder), the rest to follow. Discord's own help pages refused automated reads, so its tiers beyond the 20 MiB free limit are unverified.
 - 2026-12-08: **P1-T2 measured performance** (`docs/critique/performance.md`, numbers in `record.md`). Findings 1–3 touch settled Engine decisions (the GPU floor moving the job to the CPU, the first-attempt aim, retrying only downward) and finding 5 a Shell decision (`THUMBS_AT_ONCE = 2`); each needs the owner before Phase 2 takes it.
 - 2026-12-08: **Phase 2 waits at the cap** (Main Agent): building runs one phase past the oldest must-pass check (P0-T8), so Phase 2 starts once P0-T8 passes and the pick is in; workers take check-free backlog work meanwhile. Phase 1 skips its design round: it was the critique.
+- 2026-12-09: **The three never-lose-a-file breaches are fixed now, ahead of Phase 2** (owner): pick items 1–3 (`code.md` 1–3) run as one side job past the cap. Item 3's optional half (Cancel all stopping only manual jobs) is left out until the owner chooses it.
 
 ---
 
 ## Open questions
 - **axe-core** (MPL-2.0) as a test-only tool, on Mediabunny's terms? IBM's Apache-2.0 engine stands in.
-- **The three never-lose-a-file findings** in `docs/critique/code.md`: fix now, before P1-T6?
 - **SignPath** (3.8): granted yet?
 - **Visits on the site** (5.5): a counter or none.
