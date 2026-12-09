@@ -1,13 +1,14 @@
-// The accessibility pass: IBM's Equal Access engine (accessibility-checker-engine, Apache-2.0)
-// injected into the window on the mock, WCAG 2.2 A and AA, in each state and both schemes.
-// Known violations are listed with the UI critique finding that covers them, so only new ones fail.
+// The accessibility pass: axe-core (MPL-2.0, a test-only dev dependency, never shipped or edited)
+// injected into the window on the mock, WCAG 2.x A and AA plus axe's best practices, in each state and both schemes.
+// Known violations are listed with their reason, so only new ones fail.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import type { Page } from "playwright-core";
 import { open, start, stop } from "./harness.mts";
 
-const engine = createRequire(import.meta.url).resolve("accessibility-checker-engine/ace.js");
+const engine = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 before(start, { timeout: 120_000 });
 after(stop);
@@ -45,18 +46,20 @@ const STATES: [string, string, (page: Page) => Promise<unknown>][] = [
     await page.getByLabel("Start time").waitFor();
     await page.locator("button.options").click();
     await page.getByRole("dialog", { name: "Options" }).waitFor();
-    // Open "More": the engine flags the labelled selects inside a closed <details> (a false positive).
+    // Open "More", so the selects inside it are checked too.
     await page.getByText("More", { exact: true }).click();
     await page.waitForTimeout(300);
   }],
 ];
 
-/** Violations the UI critique already covers (docs/critique/ui.md, finding numbers), by rule and where. */
-const KNOWN: { rule: string; where: RegExp; snippet?: RegExp; finding: string }[] = [
-  { rule: "aria_complementary_labelled", where: /\/main\[1\]\/aside\[1\]$/, finding: "15: the clip list's <aside> has no name" },
-  { rule: "input_checkboxes_grouped", where: /\/li\[\d+\]\/label\[1\]\/input\[1\]$/, snippet: /name="default-profile"/, finding: "15: default-profile radios not grouped" },
-  // A false positive (docs/critique/ui.md, "Checked and clean"): checkboxes named by their own aria-label inside an empty <label>.
-  { rule: "label_content_exists", where: /\/main\[1\]\/aside\[1\]\/ul\[1\]\/li\[\d+\]\/label\[1\]$/, finding: "false positive: the input has aria-label" },
+/** Violations known and accepted, by rule and where (axe's CSS selector), each with its reason. */
+const KNOWN: { rule: string; where: RegExp; snippet?: RegExp; reason: string }[] = [
+  {
+    rule: "label-content-name-mismatch",
+    where: /./,
+    snippet: /aria-label="\d+ [MG]B, [^"]+"/,
+    reason: "the size picker's presets show 20MB (the unit in its own span, no space) and are named \"20 MB, Free\"; every visible word is in the name, axe's literal match misses the space (WCAG 2.5.3 Label in Name)",
+  },
 ];
 
 for (const [name, query, reach] of STATES) {
@@ -67,12 +70,12 @@ for (const [name, query, reach] of STATES) {
       // Let entrances finish (the empty bracket fades in over 700 ms), or contrast reads mid-fade.
       await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
       await page.addScriptTag({ path: engine });
-      const found: { rule: string; where: string; message: string; snippet: string }[] = await page.evaluate(async () => {
-        const report = await new (window as any).ace.Checker().check(document, ["WCAG_2_2"]);
-        return report.results
-          .filter((r: any) => r.value[0] === "VIOLATION" && r.value[1] === "FAIL")
-          .map((r: any) => ({ rule: r.ruleId, where: r.path.dom, message: r.message, snippet: r.snippet }));
-      });
+      const found: { rule: string; where: string; message: string; snippet: string }[] = await page.evaluate(async (tags) => {
+        const report = await (window as any).axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
+        return report.violations.flatMap((v: any) =>
+          v.nodes.map((n: any) => ({ rule: v.id, where: n.target.join(" "), message: v.help, snippet: n.html })),
+        );
+      }, TAGS);
       const fresh = found.filter((v) => !KNOWN.some((k) => k.rule === v.rule && k.where.test(v.where) && (!k.snippet || k.snippet.test(v.snippet))));
       for (const v of found) t.diagnostic(`${v.rule} ${v.where} :: ${v.message} :: ${v.snippet}`);
       assert.deepEqual(fresh.map((v) => `${v.rule} ${v.where}: ${v.message}`), []);
