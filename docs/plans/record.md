@@ -349,6 +349,45 @@ Same machine, FFmpeg and clips as the table above, with nothing else encoding.
 - **Not run:** a smaller picture that still misses and goes on to the CPU, which then encodes the planned picture. The unit tests cover that decision. A job that misses at every step now runs up to nine encodes, against six before.
 - **The before runs:** they used `main`'s engine with this task's `compress` example, which plans for the codec of the encoder it is given, so both sides planned HEVC and AV1 as those codecs.
 
+### An hour-long recording (P3-T3, Windows 11, 9 December 2026)
+
+**Setup:**
+- **The clip:** an hour of 1080p60, 3.52 GiB on disk (3.78 GB), with two sound tracks ("game" and "mic"). It was generated with the machine's own FFmpeg: `testsrc2` with temporal noise, `h264_nvenc` at 8 Mbps.
+- **The copy:** a release test copy under `io.github.y4dd.sub20.test`.
+- **The run:** `node scripts/perf/window.mjs --only long --clip hour-1080p60-2tracks.mp4 --mb 500`, twice, on a quiet machine.
+- **The size:** 500 MB, because 20 MB refuses an hour.
+- **The plan:** "1 h, 720p, H.264, 1 Mbps, Should look good".
+- **What was measured:** private memory, summed per group of processes every 2 s.
+
+| | Run 1 | Run 2 |
+| --- | --- | --- |
+| Opened to listed | 1.3 s; WebView2 500 MB, FFmpeg 311 MB (probe and filmstrip) | 1.3 s; WebView2 488 MB, FFmpeg 418 MB |
+| Filmstrip in after that | 0.8 s; WebView2 peak 530 MB | 0.9 s; WebView2 peak 509 MB |
+| Idle 20 s | WebView2 531 MB at peak, 486 MB at the end | 509, then 469 MB |
+| Compress, whole | 162 s; FFmpeg peak 620 MB, WebView2 peak 530 MB | 159 s; FFmpeg 626 MB, WebView2 510 MB |
+| 20 s after | WebView2 502 MB | 494 MB |
+| Result | 481 MB for 500 (96%) | 481 MB |
+
+Sub20's own process stayed at 7 to 8 MB throughout. Nothing grew: WebView2 ended where it began, give or take 30 MB.
+
+**Time left against the real time,** run 1 (run 2 read the marks within 3 s of run 1 and said the same, apart from the 6% row). The real remainder is the compress's whole time less the time the reading was taken.
+
+| At | Read after | Window said | Really left |
+| --- | --- | --- | --- |
+| 6% | 11 s | about 2 min (run 2: 3 min) | 151 s |
+| 10% | 17 s | about 2 min | 145 s |
+| 26% | 43 s | about 2 min | 119 s |
+| 51% | 83 s | about 75 s | 79 s |
+| 75% | 120 s | about 40 s | 42 s |
+| 90% | 144 s | about 15 s | 18 s |
+
+Within a third at every mark, and within a few seconds from halfway on.
+
+**Not measured:**
+- the owner's own recording;
+- a real game's busier picture, which encodes slower but is read the same way;
+- an MKV from OBS. Matroska's filmstrip and seeks differ, and that is P3-T2's.
+
 ## Releases and CI
 
 - **CI** runs fmt, clippy with warnings as errors, the tests with FFmpeg

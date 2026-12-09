@@ -6,7 +6,7 @@
 //   CARGO_TARGET_DIR="$LOCALAPPDATA/sub20-target" npx tauri build --no-bundle --config '{"identifier":"io.github.y4dd.sub20.test"}'
 //   copy sub20.exe from %LOCALAPPDATA%\sub20-target\release to %LOCALAPPDATA%\sub20-perf\app (the --exe default)
 //   node scripts/perf/clips.mjs
-//   node scripts/perf/window.mjs [--exe PATH] [--clips DIR] [--clip NAME] [--only launch,idle,drop30,drop200,filmstrip,seek,compress,preview]
+//   node scripts/perf/window.mjs [--exe PATH] [--clips DIR] [--clip NAME] [--mb 500] [--only launch,idle,drop30,drop200,filmstrip,seek,compress,preview,long]
 //
 // Each run resets the test copy's data (bench, history, watch memory, thumbnails) and writes its
 // settings with update checks off, since a test copy older than the latest release would install it
@@ -224,6 +224,67 @@ if (["filmstrip", "seek", "compress", "preview"].some((step) => ONLY.includes(st
     results.compressing = await sample(run.app.pid, 20);
   }
   await close(run);
+}
+
+// A long recording (P3-T3): memory every 2 s while it loads, while its filmstrip fills, idle, through a
+// whole compress at --mb (an hour doesn't fit 20 MB) and after it, with the window's time left read at
+// each milestone against the time the compress really took.
+if (ONLY.includes("long")) {
+  const run = await launch([join(CLIPS, arg("clip", "game.mp4"))]);
+  const { page } = run;
+  const stages = {};
+  /** Snapshots every 2 s until `done()`: each group's private MB, peak and last, and the status line. */
+  async function watch(name, done, onStatus, limit = 120) {
+    const began = performance.now();
+    const peak = {};
+    let last = {};
+    for (;;) {
+      last = {};
+      for (const p of tree(run.app.pid)) last[group(p.name)] = (last[group(p.name)] ?? 0) + p.priv / 1048576;
+      for (const [g, mb] of Object.entries(last)) peak[g] = Math.max(peak[g] ?? 0, Math.round(mb));
+      const status = await page.locator(".status").innerText().catch(() => "");
+      onStatus?.(status, (performance.now() - began) / 1000);
+      if (await done(status)) break;
+      // A failed, canceled or refused compress never says "down from": give up rather than poll forever.
+      if (performance.now() - began > limit * 1000) throw new Error(`${name} took over ${limit} s; the status said: ${status}`);
+      await sleep(2000);
+    }
+    stages[name] = { seconds: seconds(performance.now() - began), peakMB: peak, lastMB: Object.fromEntries(Object.entries(last).map(([g, mb]) => [g, Math.round(mb)])) };
+  }
+  const strip = () =>
+    page.evaluate(() => {
+      const s = document.querySelector(".strip");
+      return !!s && !s.classList.contains("loading") && [...s.querySelectorAll("img")].every((img) => img.complete);
+    });
+  try {
+    await watch("loading", async () => (await page.locator(RAIL).count()) > 0);
+    await watch("filmstrip", strip);
+    const idleFrom = performance.now();
+    await watch("idle", async () => performance.now() - idleFrom > 20_000);
+
+    // The size, typed as a user would.
+    await page.locator('button[aria-haspopup="dialog"]').click();
+    await page.getByLabel("Another size in MB").fill(arg("mb", "500"));
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1000);
+    const plan = await page.locator(".status").innerText();
+    const estimates = [];
+    let next = 0;
+    const MARKS = [5, 10, 25, 50, 75, 90];
+    await page.getByRole("button", { name: /^Compress/ }).last().click();
+    await watch("compressing", async (status) => /down from/.test(status), (status, at) => {
+      const percent = Number(/(\d+)%/.exec(status)?.[1] ?? -1);
+      while (next < MARKS.length && percent >= MARKS[next]) {
+        estimates.push({ mark: MARKS[next], atSeconds: Math.round(at), percent, says: /(a few seconds|about [\d.]+ (?:s|min|h)) left/.exec(status)?.[0] ?? null });
+        next++;
+      }
+    }, 3600);
+    const afterFrom = performance.now();
+    await watch("after", async () => performance.now() - afterFrom > 20_000);
+    results.long = { clip: arg("clip", "game.mp4"), plan, stages, estimates, result: await page.locator(".status").innerText() };
+  } finally {
+    await close(run);
+  }
 }
 
 console.log(JSON.stringify(results, null, 2));

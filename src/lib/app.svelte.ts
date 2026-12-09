@@ -744,7 +744,13 @@ class App {
     if (clip.busy || clip.result?.replacedOriginal) return;
     const least = Math.min(MIN_KEEP, clip.duration);
     start = Math.min(Math.max(0, start), clip.duration - least);
-    end = Math.max(Math.min(clip.duration, end), start + least);
+    end = Math.min(clip.duration, end);
+    // Too short: the handle that moved stops short of the other, which stays put
+    // (pushing it on let each further key press walk both handles along).
+    if (end - start < least) {
+      if (end === clip.end) start = Math.max(0, end - least);
+      else end = start + least;
+    }
     if (start === clip.start && end === clip.end) return;
     clip.start = start;
     clip.end = end;
@@ -788,8 +794,14 @@ class App {
     const result = clip.result;
     if (!result || clip.cutting || !clip.keyframes) return;
     const least = Math.min(MIN_KEEP, result.duration);
-    end = Math.max(Math.min(result.duration, end), least);
-    clip.cutStart = snapStart(clip.keyframes, Math.min(Math.max(0, start), end - least));
+    start = Math.max(0, start);
+    end = Math.min(result.duration, end);
+    // As in setTrim: the handle that moved stops short of the other, which stays put.
+    if (end - start < least) {
+      if (end === clip.cutEnd) start = Math.max(0, end - least);
+      else end = Math.min(result.duration, start + least);
+    }
+    clip.cutStart = snapStart(clip.keyframes, Math.min(start, end - least));
     clip.cutEnd = end;
   }
 

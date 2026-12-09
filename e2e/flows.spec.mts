@@ -163,6 +163,19 @@ describe("a clip from bench to Discord", () => {
     await page.getByRole("button", { name: "Cut", exact: true }).click();
     await keeps.waitFor({ state: "detached" });
     await page.locator(".status").getByText(/down from 612 MB/).waitFor();
+    // The result's end pushed into its start stops half a second past it; more presses don't walk both back.
+    const cutStart = page.getByRole("slider", { name: "Start of the part to keep" });
+    const cutEnd = page.getByRole("slider", { name: "End of the part to keep" });
+    await cutStart.focus();
+    await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("Shift+ArrowRight");
+    const from = Number(await cutStart.getAttribute("aria-valuenow"));
+    assert.equal(from, 2, "the start a second on, twice");
+    await cutEnd.focus();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("PageDown");
+    assert.equal(Number(await cutStart.getAttribute("aria-valuenow")), from, "the cut's start didn't move");
+    assert.equal(Number(await cutEnd.getAttribute("aria-valuenow")), from + 0.5, "the cut's end stops half a second past it");
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -492,6 +505,45 @@ describe("what a screen reader hears", () => {
 });
 
 describe("keyboard only", () => {
+  test("Page Up and Page Down move a handle a twentieth of a long recording, and stop at the ends and the other handle", async () => {
+    // A folder on the mock holds all four demo clips, the 30-minute recording (1,840 s) among them: a page is a twentieth, 92 s.
+    const { page, errors } = await open("");
+    await page.getByRole("button", { name: "Or choose a folder of videos" }).click();
+    await page.locator("aside li button", { hasText: "standup-recording-nov" }).click();
+    const start = page.getByRole("slider", { name: "Start of the part to keep" });
+    const end = page.getByRole("slider", { name: "End of the part to keep" });
+    await page.waitForFunction(() => document.querySelector('[aria-label="End of the part to keep"]')?.getAttribute("aria-valuenow") === "1840");
+    const at = async (handle: typeof start) => Number(await handle.getAttribute("aria-valuenow"));
+    const press = async (handle: typeof start, key: string, times = 1) => {
+      await handle.focus();
+      for (let i = 0; i < times; i++) await page.keyboard.press(key);
+    };
+
+    await press(end, "PageDown");
+    assert.equal(await at(end), 1748, "a page back from the end");
+    await press(end, "PageUp", 2);
+    assert.equal(await at(end), 1840, "stops at the end of the video");
+
+    await press(start, "PageUp");
+    assert.equal(await at(start), 92, "a page on from the start");
+    await press(start, "PageDown", 2);
+    assert.equal(await at(start), 0, "stops at the start of the video");
+
+    // Twenty-five pages would cross the whole video: the start stops at the end handle.
+    await press(end, "PageDown", 10);
+    const held = await at(end);
+    await press(start, "PageUp", 25);
+    // Half a second short of it (MIN_KEEP), however many more presses: the end isn't pushed along.
+    assert.equal(await at(start), held - 0.5, "the start stops half a second short of the end");
+    assert.equal(await at(end), held, "the end didn't move");
+    const stopped = await at(start);
+    await press(end, "PageDown", 25);
+    assert.equal(await at(end), stopped + 0.5, "the end stops half a second past the start");
+    assert.equal(await at(start), stopped, "the start didn't move");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test("Tab reaches Compress, and Enter compresses", { timeout: 60_000 }, async () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();

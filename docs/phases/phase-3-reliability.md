@@ -101,7 +101,7 @@ Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
   - Its formatting has unit tests, and it was run on generated clips of each kind.
 - **Manual step 3** (an MP4 cut on a phone) uses a generated clip with the time drawn on it, so it needs none of the owner's clips and can go in the next Discord sitting on its own.
 
-### P3-T3: A long recording: memory, the estimate, Page Up and Page Down
+### P3-T3: A long recording: memory, the estimate, Page Up and Page Down [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Plan 3's 3.3, measured by an agent instead of in the owner's sitting.
@@ -118,6 +118,24 @@ Plan 3's 3.3, measured by an agent instead of in the owner's sitting.
 - **Automated:** the Page Up and Page Down spec.
 - **Measured:** memory at each stage and the estimate against the real time, in `record.md`.
 - **Manual:** none.
+
+**Built:**
+- **The spec** (`flows.spec.mts`, "keyboard only") chooses a folder on the mock, which adds all four demo clips, the 30-minute recording among them, so no mock change was needed. It checks:
+  - a page is a twentieth (92 s);
+  - Page Up and Page Down stop at the video's ends.
+- **The spec found a fault, now fixed.** A handle pushed into the other walked both along: `setTrim` kept half a second (`MIN_KEEP`) by moving the end, so each further press moved the start and the end on by 0.5 s.
+  - `setTrim` now keeps the handle that didn't move where it is, and the moving one stops half a second short of it.
+  - The same path served the arrow keys, `[` and `]`, the time fields and dragging.
+  - **The cut view had the same walk, now fixed.** `setCut` follows the same rule, and "the result and Cut" checks it with the start off zero. Its check failed on the old code.
+  - The spec pins both stops, and it failed on the old code (start 927.5 s against an end at 920).
+- **Measured** (`record.md`, "An hour-long recording"), on a generated hour of 1080p60 with two sound tracks, compressed to 500 MB in a release test copy, twice:
+  - nothing grew;
+  - WebView2 at about 470 to 530 MB throughout, and Sub20 at 8 MB;
+  - FFmpeg at about 620 MB at peak while encoding;
+  - the time left within a third at every mark, and within a few seconds from halfway on.
+
+  No fix was needed.
+- **`scripts/perf/window.mjs`** gains `--only long` and `--mb`. Each wait has a deadline, so a failed or refused compress throws instead of polling forever, and the test copy is closed on every exit, so the run can be repeated on a real recording.
 
 ### P3-T4: Plan 3's "By hand", shell half, as tests [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
