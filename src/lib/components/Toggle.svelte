@@ -79,7 +79,7 @@
   }
 
   input:focus-visible + .track {
-    outline: 2px solid var(--trim);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 </style>

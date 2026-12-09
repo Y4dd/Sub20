@@ -408,6 +408,7 @@
     display: block;
     height: 100%;
     background: var(--trim);
+    box-shadow: inset 0 0 0 1px var(--trim-edge);
     transform-origin: left;
     transition: transform 300ms linear;
   }

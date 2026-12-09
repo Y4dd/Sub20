@@ -509,6 +509,11 @@
     white-space: nowrap;
   }
 
+  .well :focus-visible {
+    outline-color: var(--ring-well);
+    box-shadow: var(--keyline-well);
+  }
+
   .well {
     position: relative;
     flex: 1;
@@ -634,7 +639,6 @@
   .edge input:focus {
     border-color: var(--line-strong);
     background: var(--surface);
-    outline: none;
   }
 
   .status {

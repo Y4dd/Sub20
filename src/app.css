@@ -17,6 +17,9 @@
      companion for marks and edges (the light yellow is only 1.35:1). */
   --trim-mark: var(--trim);
   --trim-edge: transparent;
+  /* The focus ring: yellow on dark, Ink on light. Over the video well, which
+     is near-black in both, a ring is light with a dark keyline (--ring-well). */
+  --focus: var(--trim);
   --ok: #6fd6a8;
   --bad: #ff8576;
   --shade: rgb(0 0 0 / 0.45);
@@ -50,6 +53,7 @@
     --trim-ink: #1c1600;
     --trim-mark: #9a7000;
     --trim-edge: #9a7000;
+    --focus: var(--text);
     --ok: #08774a;
     --bad: #c43727;
     --shade: rgb(20 22 27 / 0.28);
@@ -109,15 +113,16 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--trim);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-@media (prefers-color-scheme: light) {
-  :focus-visible {
-    outline-color: var(--text);
-  }
+/* For a control over the video well: a light ring, and a dark keyline on each
+   side of it, so it shows over a bright frame and on the light ground alike. */
+:root {
+  --ring-well: #fff;
+  --keyline-well: 0 0 0 6px var(--well);
 }
 
 h1,

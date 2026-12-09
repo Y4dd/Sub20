@@ -12,6 +12,78 @@ const shots = !!process.env.E2E_SHOTS;
 const shot = (page: Page, name: string) => (shots ? snap(page, name) : Promise.resolve([]));
 const status = (page: Page) => page.locator(".status").innerText();
 
+/** Tabs `presses` times, judging each newly focused control's ring with `contrast.ring`. */
+async function rings(page: Page, presses: number): Promise<{ seen: number; switches: number; missing: string[] }> {
+  const seen = new Set<string>();
+  const missing: string[] = [];
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press("Tab");
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const what = `${el.getAttribute("role") ?? el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.parentElement?.textContent?.trim().slice(0, 30)}`;
+      return { what, ratio: (window as any).contrast.ring(el) as number };
+    });
+    if (ring && !seen.has(ring.what)) {
+      seen.add(ring.what);
+      if (ring.ratio < 3) missing.push(`${ring.what} (${ring.ratio.toFixed(2)}:1)`);
+    }
+  }
+  return { seen: seen.size, switches: [...seen].filter((what) => what.startsWith("switch ")).length, missing };
+}
+
+/** Contrast helpers, put into the page as `window.contrast`: WCAG's ratio, computed colours parsed
+ * (rgb() and the color(srgb …) that color-mix() computes to), box-shadows split, and the ground: the
+ * first opaque background at or above an element. */
+const CONTRAST = String.raw`window.contrast = (() => {
+  const rgb = (text) => {
+    const n = text.match(/[\d.]+/g).map(Number);
+    if (text.startsWith("color(")) return [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1];
+    return [n[0], n[1], n[2], n[3] ?? 1];
+  };
+  const lum = ([r, g, b]) => {
+    const l = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b);
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const ground = (el) => {
+    for (; el; el = el.parentElement) {
+      const c = rgb(getComputedStyle(el).backgroundColor);
+      if (c[3] === 1) return c;
+    }
+    return rgb(getComputedStyle(document.body).backgroundColor);
+  };
+  const shadows = (text) => text === "none" ? [] : text.split(/,(?![^(]*\))/).map((one) => {
+    const colour = one.match(/(rgba?|color)\([^)]*\)/)[0];
+    const lengths = one.replace(colour, "").match(/-?[\d.]+px/g).map(parseFloat);
+    const c = rgb(colour);
+    return { rgb: c, alpha: c[3], spread: lengths[3] ?? 0, inset: one.includes("inset") };
+  });
+  // The weakest contrast of the focused element's ring, judged at four points just outside it, on
+  // whatever is drawn there. A picture may be any colour, so over one only a keyline counts.
+  const ring = (el) => {
+    const drawn = el instanceof HTMLInputElement && el.type === "checkbox" && el.nextElementSibling ? el.nextElementSibling : el;
+    const s = getComputedStyle(drawn);
+    if (s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0) return 0;
+    const colour = rgb(s.outlineColor);
+    const keyline = Math.max(0, ...shadows(s.boxShadow).filter((k) => k.spread >= 4).map((k) => ratio(colour, k.rgb)));
+    const r = drawn.getBoundingClientRect();
+    const d = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth) / 2;
+    const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    const points = [[r.left - d, y], [r.right + d, y], [x, r.top - d], [x, r.bottom + d]];
+    const pictures = [...document.querySelectorAll("img, video, canvas")].filter((p) => p.checkVisibility());
+    return Math.min(...points.map(([px, py]) => {
+      const inside = (b) => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom;
+      // The topmost thing there; pictures ignore the pointer, so one counts when it lies under
+      // that thing (a sheet over the stage hides the stage's pictures).
+      const under = document.elementsFromPoint(px, py).find((e) => !el.contains(e) && !drawn.contains(e)) ?? document.body;
+      if (pictures.some((p) => inside(p.getBoundingClientRect()) && (under === p || under.contains(p)))) return keyline;
+      return Math.max(ratio(colour, ground(under)), keyline);
+    }));
+  };
+  return { rgb, ratio, ground, shadows, ring };
+})();`;
+
 describe("first run", () => {
   test("the empty window offers the drop bracket", async () => {
     const { page, errors } = await open("");
@@ -313,25 +385,69 @@ describe("keyboard only", () => {
     await page.close();
   });
 
-  // shortcut: a todo while the time fields drop their ring (docs/critique/ui.md); drop the todo once fixed.
-  // shortcut: reads the focused element's own outline, so a lost ring on the custom checkboxes and toggles
-  // (drawn on a sibling of the hidden input) would pass; check the drawn shape when those change.
-  test("every focusable control shows a visible focus ring", { todo: "the time fields drop the ring (docs/critique/ui.md)" }, async () => {
-    const { page } = await open("?clips");
+  // A ring shows when it stands out from what is drawn around it (3:1, WCAG's non-text contrast),
+  // or when a keyline of its own does (over the video, where a frame may be any colour).
+  for (const scheme of ["dark", "light"] as const) {
+    test(`every focusable control shows a visible focus ring, ${scheme}`, async () => {
+      const { page } = await open("?clips", undefined, scheme);
+      await page.getByLabel("Start time").waitFor();
+      await page.addScriptTag({ content: CONTRAST });
+      const window = await rings(page, 40);
+      assert.ok(window.seen >= 15, `only ${window.seen} controls reached`);
+      // Settings holds the switches.
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("dialog").waitFor();
+      const sheet = await rings(page, 60);
+      assert.ok(sheet.switches >= 1, `no switch reached in Settings`);
+      assert.deepEqual([...window.missing, ...sheet.missing], []);
+      await page.close();
+    });
+  }
+
+  test("the Original and Result switch shows its focus ring over the video, light", { timeout: 60_000 }, async () => {
+    const { page } = await open("?clips", undefined, "light");
     await page.getByLabel("Start time").waitFor();
-    const missing: string[] = [];
-    for (let i = 0; i < 40; i++) {
-      await page.keyboard.press("Tab");
-      const ring = await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement | null;
-        if (!el || el === document.body) return null;
-        const s = getComputedStyle(el);
-        const shows = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none";
-        return { shows, what: `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30)}` };
-      });
-      if (ring && !ring.shows) missing.push(ring.what);
-    }
-    assert.deepEqual([...new Set(missing)], []);
+    await page.getByRole("button", { name: "Compress 3 videos" }).click();
+    const result = page.getByRole("group", { name: "Preview" }).getByRole("button", { name: "Result" });
+    await result.waitFor({ timeout: 40_000 });
+    await page.addScriptTag({ content: CONTRAST });
+    // A key first, so the focus that follows counts as the keyboard's (:focus-visible).
+    await page.keyboard.press("Shift");
+    await result.focus();
+    const ratio = await result.evaluate((el) => (window as any).contrast.ring(el) as number);
+    assert.ok(ratio >= 3, `Result's ring is ${ratio.toFixed(2)}:1`);
+    await page.close();
+  });
+
+  test("the yellow progress shows on the light ground", { timeout: 60_000 }, async () => {
+    const { page, errors } = await open("?clips", undefined, "light");
+    await page.getByLabel("Start time").waitFor();
+    await page.addScriptTag({ content: CONTRAST });
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.locator("footer .bar span").waitFor();
+    await page.locator("li .meter").first().waitFor();
+    await page.locator(".busy .bracket").waitFor();
+    // Each fill's outer colour (its edge where it has one) against what it sits on.
+    const found = await page.evaluate(() => {
+      const c = (window as any).contrast;
+      const edge = (el: Element, colour: string) => {
+        const inset = c.shadows(getComputedStyle(el).boxShadow).find((k: { inset: boolean; alpha: number }) => k.inset && k.alpha === 1);
+        return inset ? inset.rgb : c.rgb(colour);
+      };
+      const of = (selector: string, colour: (s: CSSStyleDeclaration) => string) => {
+        const el = document.querySelector(selector);
+        if (!el) return [selector, -1] as const;
+        return [selector, c.ratio(edge(el, colour(getComputedStyle(el))), c.ground(el.parentElement))] as const;
+      };
+      return [
+        of("footer .bar span", (s) => s.backgroundColor),
+        of("li .meter", (s) => s.backgroundColor),
+        of(".busy .bracket", (s) => s.borderTopColor),
+      ];
+    });
+    for (const [what, ratio] of found) assert.ok(ratio >= 3, `${what} is ${ratio.toFixed(2)}:1 on its ground`);
+    await shot(page, "progress");
+    assert.deepEqual(errors, []);
     await page.close();
   });
 });

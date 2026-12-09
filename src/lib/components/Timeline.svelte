@@ -331,14 +331,26 @@
     filter: brightness(1.08);
   }
 
+  /* It sits over the filmstrip, so it takes the well's ring. */
   .handle:focus-visible {
-    outline: 2px solid var(--text);
+    outline: 2px solid var(--ring-well);
     outline-offset: 2px;
+    box-shadow:
+      inset 0 0 0 1px var(--trim-edge),
+      var(--keyline-well);
   }
 
   .busy .bracket,
   .done .bracket {
     border-color: color-mix(in srgb, var(--trim) 45%, transparent);
+  }
+
+  /* Faded yellow is lost on the light ground: there the bars turn amber. */
+  @media (prefers-color-scheme: light) {
+    .busy .bracket,
+    .done .bracket {
+      border-color: var(--trim-mark);
+    }
   }
 
   .busy .handle,
@@ -383,6 +395,7 @@
     padding: 4px 9px;
     border-radius: 6px;
     background: var(--trim);
+    box-shadow: inset 0 0 0 1px var(--trim-edge);
     color: var(--trim-ink);
     font-weight: 650;
     white-space: nowrap;

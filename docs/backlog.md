@@ -27,4 +27,5 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **Editing beyond one trim** (`features.md` 3–5): already in plan 6's 6.4 and 6.5 above. The finding adds evidence from Medal and Discord's clip editor.
 - **Paste to add** (`features.md` 6): Ctrl+V adds the files on the clipboard. M.
 - **Steam's recordings** (`features.md` 8). Settled: no Steam watch. Say "export first" in the guide if asked. S.
+- **The drop ring over a full list is yellow in light** (review of P2-T6): `App.svelte`'s `main.over:not(.empty)` outline is `--trim`, 1.35:1 on the light bench; make it `--trim-mark`. Left out of P2-T6 because another task held `App.svelte`. S.
 - **A spoiler toggle** (`features.md` 11), if the Discord sitting confirms the `SPOILER_` prefix. S. The finding's other small things (GIF, the Windows 11 verb, Send to) are in plan 6 above.

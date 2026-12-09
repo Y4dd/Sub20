@@ -87,12 +87,20 @@ Pick items 7 and 6 (`features.md` 2 and 1). Offer AMD Adrenalin's `Videos\Radeon
 
 **Built:** `clip_folders_in` lists AMD Adrenalin's `Radeon ReLive` after the other two, recursive (the critique's guess: whether Adrenalin keeps a folder per game is unconfirmed, and recursive is safe either way), and its test now makes that folder and checks the order, the path and the flag. Settings builds the label from the name, so it reads "Watch AMD Adrenalin clips" with no window change. Left alone on purpose: the site's and CLAUDE.md's "NVIDIA app's or Xbox Game Bar's folder" sentences and the mock's demo list (the site's screenshots show the mock's Settings), because the folder is AMD's own page's word and no AMD machine has confirmed it; `docs/testing.md` asks the AMD tester to confirm the folder and whether it holds one per game, and the copy follows that. The Discord step is `docs/manual-tests/P2-T5.md`: the four tiers against Discord's own pages, and an upload just under each paid tier the owner has; nothing in the app changes unless Discord differs.
 
-### P2-T6: The light scheme: focus and the yellow progress show
+### P2-T6: The light scheme: focus and the yellow progress show [built 2026-12-09, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Pick items 5 and 11 (`ui.md` 1–3 and 8): in light, keyboard focus disappears over the video, on the From and To fields and on every toggle; the yellow progress (dock bar, row fill, bracket) nearly vanishes. Fix within `DESIGN.md`'s tokens (`--trim-mark`, `--trim-edge`); turn `e2e`'s focus-ring `todo` into a spec, and add a contrast check for the progress.
 
 **Acceptance.** Automated: the specs. Manual: taste, 3 min, both on the mock in light.
+
+**Built:**
+- **One ring colour.** `--focus` (yellow in dark, Ink in light) is the global ring's colour and the toggle's and checkbox's, which drew their own yellow; the light override in `ClipRail` went with it.
+- **Over the video.** Controls in the stage's well and the timeline handles take a white ring with a dark keyline on each side (`--ring-well`, `--keyline-well`, a 6px shadow of `--well` under the 2px ring), in both schemes, since a frame may be any colour. Dark keeps yellow elsewhere.
+- **The time fields.** `outline: none` is gone, so the global ring shows.
+- **The progress.** These fills get the `--trim-edge` inset outline: the dock's batch bar, the download's bar, the timeline readout and the empty-state grips. A row's 3px meter is a thin mark, so it is `--trim-mark`. A busy or finished bracket keeps its 45% fade in dark and turns `--trim-mark` in light: faded yellow and faded amber both stayed under 3:1 on the bench, and the amber reads as a muted state beside the idle yellow. The encode's front line sits on the filmstrip, near-black in both schemes, so it is unchanged.
+- **Specs** (`flows.spec.mts`): the focus-ring `todo` is now a spec run in both schemes, over the window's first 40 Tab stops and 60 in Settings (with at least one switch). A ring passes at 3:1 against what is drawn just outside it, or with a keyline of its own; over a picture only a keyline counts. A light-only spec does the same for the Original/Result switch after a compress. A contrast spec checks the dock bar, a row's meter and the busy bracket at 3:1 in light. All four failed on the old styles.
+- **DESIGN.md**: its as-built notes on the ring and on the edge-less fills now say what is built.
 
 ### P2-T7: Compress within reach of the keyboard [done 2026-12-09]
 **Depends on:** P2-T3 (the clip list and `App.svelte`). **Model:** Opus.

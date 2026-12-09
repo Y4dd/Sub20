@@ -274,7 +274,8 @@
     bottom: 0;
     width: 100%;
     height: 3px;
-    background: var(--trim);
+    /* A thin mark: amber in light, where yellow is 1.35:1. */
+    background: var(--trim-mark);
     /* Scaled, not resized: progress costs no layout. */
     transform-origin: left;
     transition: transform 300ms linear;
@@ -421,14 +422,8 @@
   }
 
   input:focus-visible + .box {
-    outline: 2px solid var(--trim);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-
-  @media (prefers-color-scheme: light) {
-    input:focus-visible + .box {
-      outline-color: var(--text);
-    }
   }
 
   .actions {
