@@ -25,7 +25,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 | Phase | Goal | Status |
 |---|---|---|
 | 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | built (T8's check waiting; no design round: Phase 1 is the critique) |
-| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | built (T1's taste read waiting) |
+| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
 | 2 | The critique's fixes (the owner's picks, at most 8) | planned: 8 tasks and the audit, waiting for P0-T8 to pass |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
 | 4 | 1.0 and the launch (plan 5) | not started |
@@ -57,10 +57,10 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **Phase 2 waits at the cap** (Main Agent): building runs one phase past the oldest must-pass check (P0-T8), so Phase 2 starts once P0-T8 passes and the pick is in; workers take check-free backlog work meanwhile. Phase 1 skips its design round: it was the critique.
 - 2026-12-09: **The three never-lose-a-file breaches are fixed now, ahead of Phase 2** (owner): pick items 1–3 (`code.md` 1–3) run as one side job past the cap. Item 3's optional half (Cancel all stopping only manual jobs) is left out until the owner chooses it.
 - 2026-12-09: **Phase 2 is the owner's pick** (P1-T6): items 4, 12, 14, 9, 13, 10, 8, 7, 6, 5, 11, 15, 20 as eight tasks, plus the design audit. **Items 12 and 9 overturn Engine decisions** (owner): each encoder gets a first-try aim under the target from measured misses, and a hardware encoder at its floor tries a smaller picture on the GPU before the CPU; the strict limit is unchanged. Unpicked items went to the backlog.
+- 2026-12-09: **axe-core accepted as a test-only dev dependency** (owner; MPL-2.0, never shipped or edited); it replaces IBM's engine in `e2e/a11y.spec.mts`. **DESIGN.md passed its taste read** (owner): Phase 1 is done.
 
 ---
 
 ## Open questions
-- **axe-core** (MPL-2.0) as a test-only tool, on Mediabunny's terms? IBM's Apache-2.0 engine stands in.
 - **SignPath** (3.8): granted yet?
 - **Visits on the site** (5.5): a counter or none.

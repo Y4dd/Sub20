@@ -17,7 +17,7 @@ Fixing anything (Phase 2 does, from the owner's picks), new features beyond nami
 
 **Order:** wave 1: T1, T2, T4, T5. Wave 2: T3 (needs T1). Wave 3: T6 (needs T2–T5). Check budget: 20 of 30 minutes.
 
-### P1-T1: DESIGN.md from the shipped app [built 2026-12-08, manual check pending]
+### P1-T1: DESIGN.md from the shipped app [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Record the app's design system as it is, with the `impeccable` skill's documenter: tokens from `src/app.css`, type, radii by role, the trim bracket's uses, one-primary-button and copy rules, from the Interface decisions in `CLAUDE.md` (link, don't copy them). This is the reference the UI critique and every later UI task judge against.
@@ -40,6 +40,8 @@ Record the app's design system as it is, with the `impeccable` skill's documente
 - Light-scheme defects:
   - the toggle's focus ring stays yellow, `Toggle.svelte:82`;
   - yellow fills without `--trim-edge`: `DropStage.svelte:199`, `Timeline.svelte:385`, the progress fills.
+
+**Result (owner, 2026-12-09):** taste pass, "DESIGN.md looks good": it describes the window, and the names are kept.
 
 ### P1-T2: Performance [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.

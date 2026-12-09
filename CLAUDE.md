@@ -40,7 +40,7 @@ test_safety: never touch the owner's real Sub20 settings, history, bench or watc
 - **The limit is strict:** no code path saves a result over the target size; over-limit attempts retry, switch to the CPU or fail with `OverLimit` (Engine decisions).
 - **Never lose a file:** an original only ever goes to the system bin, after the result is safely saved; partial files are cleaned on every exit path.
 - **No telemetry:** the update check is the only request the app makes by itself. No analytics in the app.
-- **Licences:** MIT; dependencies MIT, Apache-2.0, BSD, ISC or similar permissive; anything else needs a logged decision. Accepted: Mediabunny (MPL-2.0, Lite) as long as its code is never edited and its licence notice is preserved (owner, 2026-12-08). FFmpeg ships as GPL 3 binaries built by `scripts/ffmpeg-build/` with their sources.
+- **Licences:** MIT; dependencies MIT, Apache-2.0, BSD, ISC or similar permissive; anything else needs a logged decision. Accepted: Mediabunny (MPL-2.0, Lite) as long as its code is never edited and its licence notice is preserved (owner, 2026-12-08); axe-core (MPL-2.0) as a test-only dev dependency for the e2e specs, never shipped or edited (owner, 2026-12-09). FFmpeg ships as GPL 3 binaries built by `scripts/ffmpeg-build/` with their sources.
 - **Credit:** the README's one inspiration line is the only mention of another project; write code and wording from scratch.
 - **Discord:** its name may describe what Sub20 is for; never its logo or colours; "Not affiliated with Discord" stays.
 - **Nothing invented in public copy:** every number on the site, in the README or in a post was measured; every quote was said.
