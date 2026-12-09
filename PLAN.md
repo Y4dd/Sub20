@@ -25,7 +25,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 | Phase | Goal | Status |
 |---|---|---|
 | 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | built (T8's check waiting; no design round: Phase 1 is the critique) |
-| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 built, taste waiting; T3, T5 done; T2, T4 building) |
+| 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | in progress (T1 built, taste waiting; T3–T5 done; T2 building) |
 | 2 | The critique's fixes (the owner's picks, at most 8) | not started |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
 | 4 | 1.0 and the launch (plan 5) | not started |
@@ -52,6 +52,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 - 2026-12-08: **DESIGN.md is the UI reference** (P1-T1): it records the shipped window and links CLAUDE.md's Interface decisions for the reasons; where code and CLAUDE.md differ it says "as built", and P1-T3 ranks those differences.
 - 2026-12-08: **Phase 0 skips its design round** (Main Agent): it changed no screen, and Phase 1 is the full critique.
 - 2026-12-08: **The UI critique is `docs/critique/ui.md`** (P1-T3): 17 findings and the ranking of P1-T1's "as built" differences (its "adopt" items wait for P1-T6, as CLAUDE.md edits if picked). `e2e/flows.spec.mts` runs the main flows (screenshots under `E2E_SHOTS=1`). `e2e/a11y.spec.mts` runs IBM's Apache-2.0 accessibility engine with the known violations listed, in place of axe-core until the owner decides on MPL-2.0.
+- 2026-12-08: **The feature-completeness critique is `docs/critique/features.md`** (P1-T4): 11 findings, two for 1.0 (check Discord's size tiers against Discord in the owner's Discord sitting; offer AMD Adrenalin's clip folder), the rest to follow. Discord's own help pages refused automated reads, so its tiers beyond the 20 MiB free limit are unverified.
 
 ---
 
