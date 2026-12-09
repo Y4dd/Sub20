@@ -134,7 +134,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const commits = history(sha)
     // A run by hand publishes nothing, so it reports what it sees without waiting.
     found = warn ? decide(commits, runsBySha(), patterns) : await settle(commits, patterns)
-    if (found.wait) found = { ok: false, why: `CI run ${found.wait} is still going.` }
+    if (found.wait) found = { ok: false, why: `CI run ${found.wait} is still going; a tag's release would wait for it.`, soon: true }
   } catch (error) {
     if (!warn) throw error
     found = { ok: false, why: `Couldn't read CI's runs: ${error.message}` }
@@ -143,7 +143,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const from = found.from ? `, on ${found.from.slice(0, 7)}; every commit after it changes only files CI skips` : ''
     console.log(`CI passed for ${sha.slice(0, 7)}${from}.`)
   } else if (warn) {
-    console.log(`::warning::${found.why} A tag's release would stop here.`)
+    console.log(`::warning::${found.why}${found.soon ? '' : " A tag's release would stop here."}`)
   } else {
     console.log(`::error::${found.why}`)
     process.exit(1)
