@@ -322,7 +322,7 @@ Same machine, FFmpeg and clips as the table above, with nothing else encoding.
 | `hevc_nvenc` | 20 of 26 | 3 of 26 | 92.8, 96.2, 98.7% | 66.5, 107.7% |
 | `av1_nvenc` | 19 of 26 | 4 of 26 | 93.4, 95.5, 98.4% | 89.8, 109.2% |
 
-- The medians now sit beside libx264's (96.0%).
+- The medians now sit beside libx264's (96.0%; 92.6% since its own aim, "A first aim for the CPU encoders" below).
 - **Still over:**
   - `hevc_nvenc`: Wukong at 10 and 20 MB, and `game.mp4` at 10 MB;
   - `av1_nvenc`: those three, plus The Finals 11.13 at 10 MB (100.8%).
@@ -348,6 +348,50 @@ Same machine, FFmpeg and clips as the table above, with nothing else encoding.
   P1-T2's 941 kbps retry, 0.2% smaller, was a plateau between 941 and 1041 kbps, not the encoder's floor.
 - **Not run:** a smaller picture that still misses and goes on to the CPU, which then encodes the planned picture. The unit tests cover that decision. A job that misses at every step now runs up to nine encodes, against six before.
 - **The before runs:** they used `main`'s engine with this task's `compress` example, which plans for the codec of the encoder it is given, so both sides planned HEVC and AV1 as those codecs.
+
+### A first aim for the CPU encoders (side job for `performance.md` 4, Windows 11, 9 December 2026)
+
+Same machine, FFmpeg and 26 clip-and-size cases as "First tries per encoder", through `perf --first-try`, which applies `plan::first_aim`. Before is that table (8 December); after aims `libx264` 4% and `libx265` 3% under the planned video bitrate. Sizes only, one encode each.
+
+| Encoder | Aim | Over, before | Over, after | Quartiles after (lower, median, upper) | Smallest, largest after |
+| --- | --- | --- | --- | --- | --- |
+| `libx264` | 4% under | 3 of 26 | 0 of 26 | 91.3, 92.6, 94.0% | 87.0, 99.7% |
+| `libx265` | 3% under | 5 of 26 | 3 of 26 | 93.3, 95.7, 96.9% | 87.2, 103.5% |
+
+- **Each case moved down by about the aim.** `libx264` came down 2.9 to 4.2 points, and `libx265` 2.3 to 3.1.
+- **`libx264`'s misses were all The Finals 11.13** (102.7 to 103.5%). It now lands at 98.5 to 99.7%. Its median moved from 96.0% to 92.6%, 2.9 to 3.8 points under the GPU encoders as they now run (`av1_nvenc` 95.5% and `hevc_nvenc` 96.2% aimed, `h264_nvenc` 96.4% unaimed). That is the price of no second CPU encode on that kind of recording.
+- **`libx265` still misses The Finals 11.13** at every size (103.1 to 103.5%). Bringing it under would take about 7%, and every other case would give that away. Its two misses at 100.1% (Wukong and Slay the Spire 2 at 10 MB) now land at 97.8 and 97.5%. About 1% would have cleared those two, but six more cases sat at 99.0 to 99.9%, within the 0.3 points engine runs differ from these, so 3% puts the cluster clear of the line.
+- **Two-pass Max keeps no margin:** every figure here is single-pass, so the engine skips the aim when libx264 or libx265 run two passes.
+- **SVT-AV1 keeps no margin.** It never missed, but it lands far under on some clips (60 to 69%); aiming over would risk misses.
+
+| Clip | MB | `libx264` before | after | `libx265` before | after |
+| --- | --- | --- | --- | --- | --- |
+| The Finals 11.13 | 10 | **103.5** | 99.7 | **106.2** | **103.1** |
+| The Finals 11.13 | 20 | **102.7** | 98.5 | **106.4** | **103.3** |
+| The Finals 11.13 | 50 | **102.7** | 98.6 | **106.6** | **103.5** |
+| Wukong | 10 | 97.8 | 94.9 | **100.1** | 97.8 |
+| Wukong | 20 | 95.9 | 92.6 | 98.9 | 96.3 |
+| Wukong | 50 | 95.7 | 92.2 | 98.1 | 95.3 |
+| The Finals 11.11 | 10 | 90.4 | 87.0 | 90.2 | 87.6 |
+| The Finals 11.11 | 20 | 91.6 | 88.0 | 89.9 | 87.2 |
+| The Finals 11.11 | 50 | 92.6 | 88.9 | 90.3 | 87.6 |
+| How to Fish | 10 | 95.1 | 92.1 | 95.8 | 93.5 |
+| How to Fish | 20 | 92.4 | 89.2 | 93.1 | 90.7 |
+| How to Fish | 50 | 91.8 | 88.3 | 90.9 | 88.4 |
+| Desktop recording | 10 | 95.3 | 91.7 | 96.2 | 93.4 |
+| Desktop recording | 20 | 96.0 | 92.3 | 96.0 | 93.2 |
+| Desktop recording | 50 | 96.8 | 93.0 | 95.9 | 93.1 |
+| Slay the Spire 2 | 10 | 96.0 | 92.6 | **100.1** | 97.5 |
+| Slay the Spire 2 | 20 | 94.3 | 90.8 | 99.7 | 96.9 |
+| Slay the Spire 2 | 50 | 94.8 | 91.2 | 99.6 | 96.7 |
+| Aim trainer | 10 | 98.2 | 94.6 | 99.9 | 97.1 |
+| Aim trainer | 20 | 97.4 | 93.8 | 99.0 | 96.2 |
+| `game.mp4` | 10 | 98.2 | 94.7 | 99.1 | 96.3 |
+| `game.mp4` | 20 | 97.4 | 93.6 | 98.5 | 95.7 |
+| `game.mp4` | 50 | 97.9 | 94.0 | 98.3 | 95.4 |
+| `calm.mp4` | 10 | 95.7 | 92.3 | 99.0 | 96.3 |
+| `calm.mp4` | 20 | 96.3 | 93.0 | 98.4 | 95.6 |
+| `calm.mp4` | 50 | 96.8 | 93.1 | 98.3 | 95.5 |
 
 ### An hour-long recording (P3-T3, Windows 11, 9 December 2026)
 

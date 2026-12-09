@@ -495,9 +495,10 @@ impl Engine {
             );
         }
         // A first try aims under the plan where the encoder is known to overshoot a size target.
-        let aim = |encoder: &str, video_kbps: u32| {
-            if planned.target_bytes.is_some() {
-                plan::first_aim(encoder, video_kbps)
+        // Two passes were never measured against the aim, so they keep the plan.
+        let aim = |encoder: Encoder, video_kbps: u32| {
+            if planned.target_bytes.is_some() && !command::uses_two_passes(encoder, &spec.options) {
+                plan::first_aim(encoder.name, video_kbps)
             } else {
                 video_kbps
             }
@@ -505,7 +506,7 @@ impl Engine {
         // Only automatic resolution steps down, never under its smallest: Original and a
         // fixed size promise the picture they name.
         let step_floor = spec.options.auto_resolution.then_some(spec.options.min_auto_height);
-        let mut video_kbps = aim(encoder.name, plan.video_kbps);
+        let mut video_kbps = aim(encoder, plan.video_kbps);
         let mut stepped_down = false;
         let mut hardware_decode = spec.options.hardware_decode;
         let mut attempts = 0u32;
@@ -574,7 +575,7 @@ impl Engine {
                             previous_size = None;
                         }
                         if size_retries == 0 {
-                            video_kbps = aim(cpu.name, plan.video_kbps);
+                            video_kbps = aim(cpu, plan.video_kbps);
                         }
                         encoder = cpu;
                         continue;
@@ -647,7 +648,7 @@ impl Engine {
                     encoder = cpu;
                     // The CPU hits low targets, so it encodes the planned picture.
                     plan = planned.clone();
-                    video_kbps = aim(encoder.name, plan.video_kbps);
+                    video_kbps = aim(encoder, plan.video_kbps);
                     size_retries = 0;
                     previous_size = None;
                 }

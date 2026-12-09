@@ -417,11 +417,17 @@ pub fn plan_within(info: &MediaInfo, trim: Option<Trim>, options: &EncodeOptions
 /// (20 and 19 of 26, upper quartiles 105.0 and 105.7% of the target;
 /// `record.md`, "First tries per encoder"), so most jobs encoded twice. 7%
 /// off the video, about nine tenths of the file, brings the upper quartile
-/// under. The plan, its verdict and the retries are unchanged.
-// shortcut: measured on NVENC only; Quick Sync, AMF, Media Foundation and VAAPI aim at the plan until a machine with them is measured.
+/// under. On the CPU, libx264 missed only one recording, by 2.7 to 3.5%,
+/// which 4% brings under; libx265 missed that recording by about 6%, which
+/// no small margin fixes, and two cases by 0.1%, with six more between
+/// 99.0 and 99.9%, which 3% puts clear of the line. SVT-AV1 missed none of
+/// 26. The plan, its verdict and the retries are unchanged.
+// shortcut: measured single-pass on NVENC and the CPU encoders of one machine; Quick Sync, AMF, Media Foundation and VAAPI, and two-pass Max (the engine skips the aim there), aim at the plan until they are measured.
 pub fn first_aim_margin(encoder: &str) -> f64 {
     match encoder {
         "hevc_nvenc" | "av1_nvenc" => 0.07,
+        "libx264" => 0.04,
+        "libx265" => 0.03,
         _ => 0.0,
     }
 }
@@ -490,7 +496,9 @@ mod tests {
     fn only_the_encoders_that_overshoot_aim_under() {
         assert_eq!(first_aim("hevc_nvenc", 1000), 930);
         assert_eq!(first_aim("av1_nvenc", 1000), 930);
-        for encoder in ["h264_nvenc", "libx264", "libx265", "libsvtav1", "hevc_qsv", "av1_amf"] {
+        assert_eq!(first_aim("libx264", 1000), 960);
+        assert_eq!(first_aim("libx265", 1000), 970);
+        for encoder in ["h264_nvenc", "libsvtav1", "hevc_qsv", "av1_amf"] {
             assert_eq!(first_aim(encoder, 1000), 1000, "{encoder}");
         }
         assert_eq!(first_aim("av1_nvenc", 1), 1);

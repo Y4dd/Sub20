@@ -18,7 +18,7 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
-- **CPU encoders miss on the first try too** (`performance.md` 4): measured (record.md, "First tries per encoder"): the CPU encoders miss rarely, mostly on one clip; NVENC's HEVC and AV1 miss most first tries; SVT-AV1 never misses but can land far under. Left: choose a first-try margin per encoder from those figures. S.
+- **SVT-AV1 can land far under on its first try** (`performance.md` 4; record.md, "A first aim for the CPU encoders"): it never misses, but lands at 60 to 69% on some clips (the 2560×1600 recordings, the aim trainer, `game.mp4` at 10 MB), giving quality away. A first aim over the plan would risk misses; it may need a per-clip estimate instead. M.
 - **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.
 - **Small window things** (`ui.md` 13, 17). Fixed on 2026-12-09, with specs: `ui.md` 10 (the dock shows the count and bar, no second percentage), 14 (the download error ends at its cause) and 15 (the `<aside>` is named, and the profiles form a radio group). Left, because each needs a design choice:
   - no help entry on the main screen: where the link goes (the empty state or the title bar) is a taste call;
