@@ -295,6 +295,44 @@ What each encoder's first attempt weighs, as a share of the target, before any r
 | `calm.mp4` | 20 | 1920x1080 | 97.9 | 96.3 | **102.7** | 98.4 | **102.3** | 97.3 |
 | `calm.mp4` | 50 | 1920x1080 | 99.8 | 96.8 | **100.5** | 98.3 | **100.2** | 97.9 |
 
+### A first aim per encoder, and a smaller picture before the CPU (P2-T2, Windows 11, 9 December 2026)
+
+Same machine, FFmpeg and clips as the table above, with nothing else encoding.
+
+**First tries after aiming 7% under the planned video bitrate** on `hevc_nvenc` and `av1_nvenc` (`plan::first_aim`), the same 26 cases through `perf --first-try`, which now applies the aim:
+
+| Encoder | Over, before | Over, after | Quartiles after (lower, median, upper) | Smallest, largest after |
+| --- | --- | --- | --- | --- |
+| `hevc_nvenc` | 20 of 26 | 3 of 26 | 92.8, 96.2, 98.7% | 66.5, 107.7% |
+| `av1_nvenc` | 19 of 26 | 4 of 26 | 93.4, 95.5, 98.4% | 89.8, 109.2% |
+
+- The medians now sit beside libx264's (96.0%).
+- **Still over:**
+  - `hevc_nvenc`: Wukong at 10 and 20 MB, and `game.mp4` at 10 MB;
+  - `av1_nvenc`: those three, plus The Finals 11.13 at 10 MB (100.8%).
+  - Each still takes a retry.
+
+**Whole jobs through the engine** (`compress --encoder NAME`, `game.mp4`), before the change (the engine from `main` at the time) and after. Three runs each, interleaved; the times varied by under a second.
+
+| Job | Before | After |
+| --- | --- | --- |
+| `hevc_nvenc`, 10 MB | 22.4 s, 3 tries, 97.3% | 15.7 s, 2 tries, 97.3% |
+| `av1_nvenc`, 10 MB | 21.8 s, 3 tries, 97.8% | 15.2 s, 2 tries, 95.6% |
+| `h264_nvenc`, 20 MB | 24.7 s, 3 tries, ends on libx264 at 1920×1080 | 18.2 s, 3 tries, ends on `h264_nvenc` at 1280×720 |
+
+- **The floor case.** At 20 MB, `h264_nvenc` came out 1.5% over at 1080p, and its retry at a lower bitrate didn't shrink the file. Before, the job went to libx264. Now it tries the next smaller picture on the same encoder, at the bitrate the floored retry had, and lands there (95.4%).
+- **Encoded by hand at one size down, before building it:**
+  - `game.mp4` on `h264_nvenc` at 720p: landed in 10.4 s.
+  - Wukong on `av1_nvenc`, forced to 2304×1440: floored as P1-T2 found, and went to libsvtav1, 60.7 s at 69.0% of the limit. One size down, at 1728×1080, it landed on the GPU in 16.7 s.
+- **Wukong, with the aim.** With the aim, Wukong's AV1 job at 20 MB (planned at 2304×1440) no longer floors:
+  - 968 kbps came out 8.6% over;
+  - the retry at 839 kbps landed at 95.7%;
+  - 27.0 s, all on the GPU.
+  
+  P1-T2's 941 kbps retry, 0.2% smaller, was a plateau between 941 and 1041 kbps, not the encoder's floor.
+- **Not run:** a smaller picture that still misses and goes on to the CPU, which then encodes the planned picture. The unit tests cover that decision. A job that misses at every step now runs up to nine encodes, against six before.
+- **The before runs:** they used `main`'s engine with this task's `compress` example, which plans for the codec of the encoder it is given, so both sides planned HEVC and AV1 as those codecs.
+
 ## Releases and CI
 
 - **CI** runs fmt, clippy with warnings as errors, the tests with FFmpeg

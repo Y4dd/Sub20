@@ -412,6 +412,43 @@ pub fn plan_within(info: &MediaInfo, trim: Option<Trim>, options: &EncodeOptions
     })
 }
 
+/// How far under the planned video bitrate an encoder's first try aims, as
+/// a share. NVENC's HEVC and AV1 land over the target on most first tries
+/// (20 and 19 of 26, upper quartiles 105.0 and 105.7% of the target;
+/// `record.md`, "First tries per encoder"), so most jobs encoded twice. 7%
+/// off the video, about nine tenths of the file, brings the upper quartile
+/// under. The plan, its verdict and the retries are unchanged.
+// shortcut: measured on NVENC only; Quick Sync, AMF, Media Foundation and VAAPI aim at the plan until a machine with them is measured.
+pub fn first_aim_margin(encoder: &str) -> f64 {
+    match encoder {
+        "hevc_nvenc" | "av1_nvenc" => 0.07,
+        _ => 0.0,
+    }
+}
+
+/// The video bitrate an encoder's first try aims at, for a size target.
+pub fn first_aim(encoder: &str, video_kbps: u32) -> u32 {
+    (f64::from(video_kbps) * (1.0 - first_aim_margin(encoder))).round().max(1.0) as u32
+}
+
+/// The smallest picture a hardware encoder steps down to when it can't get
+/// under the limit: below 720p the result looks small (the verdict is capped
+/// at soft), so there the CPU, which hits low targets, keeps the planned size.
+const SMALLEST_STEP: u32 = 720;
+
+/// The plan one ladder rung smaller, for a hardware encoder at its bitrate
+/// floor: the same bitrate spread over fewer pixels. `None` when the next
+/// rung would be under `SMALLEST_STEP` or `floor` (the smallest picture
+/// automatic resolution may choose), or the size is unknown. Only the
+/// picture changes; the verdict and notes stay the planned ones.
+// shortcut: measured on NVENC only (h264_nvenc landed at 720p where it floored at 1080p); other hardware encoders take the step unmeasured.
+pub fn smaller(plan: &Plan, floor: u32) -> Option<Plan> {
+    let short = plan.width.min(plan.height);
+    let side = LADDER.iter().copied().find(|r| *r < short && *r >= SMALLEST_STEP.max(floor))?;
+    let (width, height) = scale_to_short_side(plan.width, plan.height, side);
+    Some(Plan { width, height, scaled: true, ..plan.clone() })
+}
+
 /// A lower video bitrate after a result came out `size` bytes against a
 /// `target`: the more careful of "scale by the miss" and "subtract the miss".
 pub fn lower_bitrate(video_kbps: u32, size: u64, target: u64, duration: f64) -> u32 {
@@ -447,6 +484,42 @@ mod tests {
             fps: Some(30.0),
             ..MediaInfo::default()
         }
+    }
+
+    #[test]
+    fn only_the_encoders_that_overshoot_aim_under() {
+        assert_eq!(first_aim("hevc_nvenc", 1000), 930);
+        assert_eq!(first_aim("av1_nvenc", 1000), 930);
+        for encoder in ["h264_nvenc", "libx264", "libx265", "libsvtav1", "hevc_qsv", "av1_amf"] {
+            assert_eq!(first_aim(encoder, 1000), 1000, "{encoder}");
+        }
+        assert_eq!(first_aim("av1_nvenc", 1), 1);
+    }
+
+    #[test]
+    fn a_floored_plan_steps_one_rung_down_but_not_under_720p() {
+        let options = EncodeOptions { target_mb: 20.0, auto_resolution: false, ..Default::default() };
+        let big = plan(&source(2560, 1600, 140.0), None, &options).unwrap();
+        let step = smaller(&big, 240).unwrap();
+        assert_eq!((step.width, step.height), (2304, 1440));
+        assert!(step.scaled);
+        assert_eq!(
+            (step.video_kbps, step.audio_kbps, step.target_bytes),
+            (big.video_kbps, big.audio_kbps, big.target_bytes)
+        );
+        let next = smaller(&step, 240).unwrap();
+        assert_eq!((next.width, next.height), (1728, 1080));
+        let last = smaller(&next, 240).unwrap();
+        assert_eq!((last.width, last.height), (1152, 720));
+        assert!(smaller(&last, 240).is_none());
+        // Portrait steps by its short side too, and an unknown size can't step.
+        let tall = plan(&source(1080, 1920, 60.0), None, &options).unwrap();
+        assert_eq!(smaller(&tall, 240).map(|p| (p.width, p.height)), Some((720, 1280)));
+        let unknown = plan(&source(0, 0, 60.0), None, &options).unwrap();
+        assert!(smaller(&unknown, 240).is_none());
+        // Never under the smallest picture automatic resolution may choose.
+        assert!(smaller(&tall, 1080).is_none());
+        assert_eq!(smaller(&big, 1080).map(|p| p.height), Some(1440));
     }
 
     #[test]

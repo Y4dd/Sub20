@@ -26,12 +26,32 @@ Pick item 4 (`code.md` 4): on Linux, renaming a result can overwrite another fil
 
 **Built:** `output::rename` now asks whether the old and new names are one file by comparing their canonical paths (`same_file`), in place of a case-blind comparison on every system. Canonical paths carry the name as the file system stores it, so a case-only rename is still one file on Windows and two on Linux; chosen over code.md's `cfg!(windows)` because Windows folders can be case-sensitive too (`fsutil file setCaseSensitiveInfo`). Anything unsure counts as another file, so the rename is refused rather than overwriting: a symlink (renaming a link onto its target would replace the file with the link, the review's catch), a path `canonicalize` can't resolve, and, by reading `realpath` (not run), a case-only rename on a Linux mount that ignores case. `output::place` needed no change: it finds a free name with `exists()`, which asks the file system on every system. The test `a_name_differing_only_in_case_never_replaces_another_file` skips where the folder ignores case, except on Linux, where it fails rather than skip, and runs on Ubuntu CI; it was also run here with TMP in a case-sensitive NTFS folder, where it failed with the old comparison and passed with the new.
 
-### P2-T2: GPU encodes: a first aim per encoder, and a smaller picture before the CPU
+### P2-T2: GPU encodes: a first aim per encoder, and a smaller picture before the CPU [built 2026-12-09, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Pick items 12 and 9 (`performance.md` 2 and 1), both overturning a settled Engine decision (owner, 2026-12-09). (1) Aim each encoder's first try under the target by a margin set from `record.md`'s "First tries per encoder" (`hevc_nvenc` and `av1_nvenc` miss 20 and 19 of 26 today), so HEVC and AV1 on NVENC stop encoding twice; retries and the strict limit stay as they are. (2) When a hardware encoder is at its floor, try the next smaller picture on the GPU before moving to the CPU, keeping the CPU as the last resort; measure on P1-T2's clips that it lands and is faster. Mirror any planner change in `mock.ts` and keep `e2e/planner.spec.mts` passing. Update CLAUDE.md's Engine decisions text in the report for the Main Agent.
 
 **Acceptance.** Automated: unit tests for the margin table and the floor step; the e2e encodes; the planner spec. Measured: first-try misses and the floor case's time, before and after, in `record.md`. Manual: taste, 3 min, picture quality by eye on the floor case's smaller GPU result against the CPU one.
+
+**Built:**
+- **The aim.** It is `plan::first_aim`, a table by encoder name: 7% under the planned video bitrate for `hevc_nvenc` and `av1_nvenc`, nothing elsewhere.
+  - **Why 7%:** the video is about nine tenths of the file, so 7% off it brings both encoders' upper-quartile miss (105.0 and 105.7%) under the limit.
+  - **Not elsewhere:** `h264_nvenc`'s misses are 5 of 26 and spread over clips, too few for a margin. Other hardware encoders are unmeasured, which a `shortcut:` notes.
+  - **Where it lives:** it is in the engine's first try, never the plan, so the verdict, `mock.ts` and the planner spec are unchanged. It applies only to a size target: a typed bitrate is the user's. It applies again wherever the bitrate restarts from the plan (the CPU after a floor or a failure).
+- **The smaller picture.** It is `plan::smaller`: one rung down the ladder, at most once per job, when a hardware encoder would otherwise hand a size miss to the CPU (at its floor, or out of retries). `when_over` returns `StepDown` before `UseCpu`.
+  - **Lowest picture:** 720p, the rung where the verdict starts capping a shrunk picture, and never under automatic resolution's smallest.
+  - **Automatic resolution only:** Original and a fixed size are left alone, because Options promises they keep the picture they name.
+  - **Unmeasured elsewhere:** the step is measured on NVENC only; other hardware encoders take it unmeasured, which a `shortcut:` notes.
+  - **Worst case:** a job that misses everywhere now runs up to nine encodes (three at the planned picture, three one size down, three on the CPU), against six before.
+  - **Bitrate:** the smaller picture keeps the bitrate the floored try had. Restarting from the plan missed again at 720p and cost a fourth encode.
+  - **If the CPU still runs:** it encodes the planned picture, which it can reach. A failure fall-back after a step down returns to it too.
+  - **What is reported:** the result and its history entry report the picture actually encoded, and the job log says why it shrank. The stage's verdict stays the planned one.
+  - **Tested:** `a_hardware_encoder_at_its_floor_tries_a_smaller_picture_first` (e2e, GPU only) runs a 1080p60 noise clip at 20 MB a minute. On the RTX 5070 Ti it steps down to 720p and lands; each other ending is checked for what it must hold.
+- **Measured** (`record.md`, "A first aim per encoder"):
+  - First tries over: `hevc_nvenc` from 20 to 3 of 26, `av1_nvenc` from 19 to 4.
+  - HEVC and AV1 jobs on `game.mp4` at 10 MB: 22 s to 15.5 s.
+  - The H.264 floor case: 24.7 s on libx264 at 1080p, now 18.2 s on `h264_nvenc` at 720p.
+- **Tools:** the `compress` example gained `--short-side`, and plans for the codec of the encoder it is given. `perf` gained `--encoder` and applies the aim.
 
 ### P2-T3: The clip list: rows that hold still, full names, refused clips said
 **Depends on:** none. **Model:** Opus.

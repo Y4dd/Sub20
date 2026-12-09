@@ -4,10 +4,11 @@
 //! The difference is the engine's own cost (probing, planning, retries,
 //! reading progress, saving the result).
 //!
-//! node scripts/cargo.mjs run --release -p sub20-core --example perf -- [--mb 20] [--runs 3] [--first-try] FILE
+//! node scripts/cargo.mjs run --release -p sub20-core --example perf -- [--mb 20] [--runs 3] [--first-try] [--encoder NAME]... FILE
 //!
 //! `--first-try` skips the engine's jobs and prints the plain run's size,
-//! the size of the engine's first attempt, as a share of the target.
+//! the size of the engine's first attempt (aimed by `plan::first_aim`), as
+//! a share of the target. `--encoder` measures only the encoders named.
 //!
 //! Its settings, history and results stay in a scratch folder of its own;
 //! the app's are never read.
@@ -28,6 +29,7 @@ async fn main() {
     let mut options = EncodeOptions::default();
     let mut runs = 3;
     let mut first_try = false;
+    let mut only: Vec<String> = Vec::new();
     let mut file = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -35,11 +37,12 @@ async fn main() {
             "--mb" => options.target_mb = args.next().and_then(|v| v.parse().ok()).expect("--mb needs a number"),
             "--runs" => runs = args.next().and_then(|v| v.parse().ok()).expect("--runs needs a number"),
             "--first-try" => first_try = true,
+            "--encoder" => only.push(args.next().expect("--encoder needs a name")),
             _ => file = Some(PathBuf::from(arg)),
         }
     }
     let Some(file) = file else {
-        eprintln!("usage: perf [--mb 20] [--runs 3] [--first-try] FILE");
+        eprintln!("usage: perf [--mb 20] [--runs 3] [--first-try] [--encoder NAME]... FILE");
         std::process::exit(2);
     };
 
@@ -102,7 +105,7 @@ async fn main() {
 
     for name in working {
         // libaom-av1 is never automatic and takes minutes; leave it out.
-        if name == "libaom-av1" {
+        if name == "libaom-av1" || !(only.is_empty() || only.iter().any(|o| o == name)) {
             continue;
         }
         let encoder = encoders::find(name).expect("catalog");
@@ -120,7 +123,7 @@ async fn main() {
             options: &opts,
             encoder,
             device: report.device(name),
-            video_kbps: planned.video_kbps,
+            video_kbps: plan::first_aim(name, planned.video_kbps),
             hardware_decode: opts.hardware_decode,
             pass: Pass::Single,
             tone_map: info.hdr.is_some() && report.tone_map,

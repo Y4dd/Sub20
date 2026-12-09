@@ -1,7 +1,9 @@
 //! Compresses videos from the command line with the same engine the app
 //! uses, and prints what happened. Handy for trying real clips.
 //!
-//! cargo run -p sub20-core --example compress -- [--mb 20] [--encoder NAME] [--out DIR] FILE...
+//! cargo run -p sub20-core --example compress -- [--mb 20] [--encoder NAME] [--short-side N] [--out DIR] FILE...
+//!
+//! `--short-side` turns automatic resolution off and caps the picture's short side.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,13 +20,24 @@ async fn main() {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--mb" => options.target_mb = args.next().and_then(|v| v.parse().ok()).expect("--mb needs a number"),
-            "--encoder" => options.encoder = args.next(),
+            "--encoder" => {
+                options.encoder = args.next();
+                // Plan for the encoder's codec, as the window does when it is picked.
+                if let Some(encoder) = options.encoder.as_deref().and_then(sub20_core::encoders::find) {
+                    options.codec = encoder.codec;
+                }
+            }
+            "--short-side" => {
+                options.auto_resolution = false;
+                options.max_short_side =
+                    Some(args.next().and_then(|v| v.parse().ok()).expect("--short-side needs a number"));
+            }
             "--out" => out = args.next().map(PathBuf::from),
             _ => files.push(PathBuf::from(arg)),
         }
     }
     if files.is_empty() {
-        eprintln!("usage: compress [--mb 20] [--encoder NAME] [--out DIR] FILE...");
+        eprintln!("usage: compress [--mb 20] [--encoder NAME] [--short-side N] [--out DIR] FILE...");
         std::process::exit(2);
     }
 

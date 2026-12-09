@@ -274,6 +274,57 @@ async fn a_hardware_encoder_that_misses_hands_over_to_the_cpu() {
     no_leftovers(&b.root);
 }
 
+/// A hardware encoder that can't get under the limit tries one picture size
+/// smaller on the same encoder before the CPU, and the result reports the
+/// picture it has. A 1080p60 noise clip at the bitrate where `h264_nvenc`
+/// floored on a clip like it (`record.md`, P2-T2); which way it ends depends
+/// on the GPU, so each ending is checked for what it must hold.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hardware_encoder_at_its_floor_tries_a_smaller_picture_first() {
+    let Some(b) = bench().await else { return };
+    let report = b.engine.hardware(false).await.unwrap();
+    let Some(hardware) = report.best(Codec::H264, &Default::default()).filter(|e| e.family.is_hardware()) else {
+        eprintln!("skipped: no working H.264 hardware encoder");
+        return;
+    };
+    let input = b.root.join("noise.mp4");
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i"])
+        .arg("testsrc2=s=1920x1080:r=60:d=20,noise=alls=12:allf=t+u")
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=20"])
+        .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-g", "120"])
+        .args(["-c:a", "aac", "-b:a", "160k", "-shortest"])
+        .arg(&input);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(300)).await.unwrap();
+    assert!(out.ok, "could not make the test video: {}", out.stderr);
+
+    // 20 MB a minute, about 2600 kbps of 1080p60.
+    let options = EncodeOptions { target_mb: 6.7, ..EncodeOptions::default() };
+    let (_, done) = b.engine.submit_and_wait(spec(&input, options));
+    let result = done.await.unwrap().expect("the job should succeed");
+    let events = b.events.all();
+    let started = events.iter().find_map(|e| match e {
+        JobEvent::Started { encoder, width, height, .. } => Some((encoder.clone(), *width, *height)),
+        _ => None,
+    });
+    assert_eq!(started, Some((hardware.name.to_string(), 1920, 1080)), "planned at 1080p on the GPU");
+    assert!(result.size_bytes as f64 <= 6.7 * MB as f64, "{} bytes is over the limit", result.size_bytes);
+    let ending = if result.encoder == hardware.name && (result.width, result.height) == (1920, 1080) {
+        "landed at 1080p on the GPU"
+    } else if result.encoder == hardware.name {
+        // Stepped down one rung, on the same encoder.
+        assert_eq!((result.width, result.height), (1280, 720));
+        "stepped down to 720p on the GPU"
+    } else {
+        // The CPU encodes the planned picture.
+        assert_eq!((result.encoder.as_str(), result.width, result.height), ("libx264", 1920, 1080));
+        assert_eq!(result.fell_back_from.as_deref(), Some(hardware.name));
+        "went to the CPU at 1080p"
+    };
+    eprintln!("{}: {ending} in {} tries", hardware.name, result.attempts);
+    no_leftovers(&b.root);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_stops_the_encode_and_cleans_up() {
     let Some(b) = bench().await else { return };

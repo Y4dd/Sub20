@@ -428,7 +428,9 @@ impl Engine {
         });
         let input = absolute(&spec.input)?;
         let info = probe::probe(&tools, &input).await?;
-        let plan = plan::plan(&info, spec.trim, &spec.options)?;
+        let planned = plan::plan(&info, spec.trim, &spec.options)?;
+        // The picture a hardware encoder at its floor steps down to replaces it (`plan::smaller`).
+        let mut plan = planned.clone();
         for note in &plan.notes {
             self.log(id, note.clone());
         }
@@ -492,7 +494,19 @@ impl Engine {
                 },
             );
         }
-        let mut video_kbps = plan.video_kbps;
+        // A first try aims under the plan where the encoder is known to overshoot a size target.
+        let aim = |encoder: &str, video_kbps: u32| {
+            if planned.target_bytes.is_some() {
+                plan::first_aim(encoder, video_kbps)
+            } else {
+                video_kbps
+            }
+        };
+        // Only automatic resolution steps down, never under its smallest: Original and a
+        // fixed size promise the picture they name.
+        let step_floor = spec.options.auto_resolution.then_some(spec.options.min_auto_height);
+        let mut video_kbps = aim(encoder.name, plan.video_kbps);
+        let mut stepped_down = false;
         let mut hardware_decode = spec.options.hardware_decode;
         let mut attempts = 0u32;
         let mut size_retries = 0u32;
@@ -553,6 +567,15 @@ impl Engine {
                             reason: error.to_string(),
                         });
                         fell_back_from.get_or_insert_with(|| encoder.name.to_string());
+                        // After a step down the CPU starts over at the planned picture, as on a floor.
+                        if stepped_down {
+                            plan = planned.clone();
+                            size_retries = 0;
+                            previous_size = None;
+                        }
+                        if size_retries == 0 {
+                            video_kbps = aim(cpu.name, plan.video_kbps);
+                        }
                         encoder = cpu;
                         continue;
                     }
@@ -578,6 +601,7 @@ impl Engine {
                 previous_size,
                 target,
                 duration: plan.duration,
+                can_step_down: !stepped_down && step_floor.and_then(|floor| plan::smaller(&plan, floor)).is_some(),
             };
             match when_over(&attempt) {
                 Over::Retry(lower) => {
@@ -585,6 +609,24 @@ impl Engine {
                     video_kbps = lower;
                     previous_size = Some(size);
                     sink.emit(JobEvent::Retry { id: id.to_string(), attempt: size_retries, over_percent, video_kbps });
+                }
+                Over::StepDown => {
+                    let from = (plan.width, plan.height);
+                    plan = step_floor
+                        .and_then(|floor| plan::smaller(&plan, floor))
+                        .expect("can_step_down said there is a smaller picture");
+                    self.log(
+                        id,
+                        format!(
+                            "{} could not get under the limit at {}×{} ({over_percent:.1}% over). Trying {}×{} on the same encoder before the CPU.",
+                            encoder.name, from.0, from.1, plan.width, plan.height
+                        ),
+                    );
+                    stepped_down = true;
+                    // The bitrate the floored try had: on NVENC the smaller picture reached it.
+                    size_retries = 0;
+                    previous_size = None;
+                    sink.emit(JobEvent::Retry { id: id.to_string(), attempt: attempts, over_percent, video_kbps });
                 }
                 Over::UseCpu => {
                     // Hardware encoders have a bitrate floor (h264_nvenc will
@@ -603,7 +645,9 @@ impl Engine {
                     });
                     fell_back_from.get_or_insert_with(|| encoder.name.to_string());
                     encoder = cpu;
-                    video_kbps = plan.video_kbps;
+                    // The CPU hits low targets, so it encodes the planned picture.
+                    plan = planned.clone();
+                    video_kbps = aim(encoder.name, plan.video_kbps);
                     size_retries = 0;
                     previous_size = None;
                 }
@@ -873,12 +917,16 @@ struct Attempt {
     previous_size: Option<u64>,
     target: u64,
     duration: f64,
+    /// A smaller picture is left to try on this hardware encoder (`plan::smaller`), once per job.
+    can_step_down: bool,
 }
 
 #[derive(Debug, PartialEq)]
 enum Over {
     /// Encode again at this video bitrate.
     Retry(u32),
+    /// Start again on the same hardware encoder at the next smaller picture.
+    StepDown,
     /// Start again on the CPU encoder for the same codec.
     UseCpu,
     /// Stop without saving anything.
@@ -889,11 +937,18 @@ enum Over {
 /// over-limit file is never saved, so this ends in a retry, a switch to
 /// the CPU, or an error.
 fn when_over(a: &Attempt) -> Over {
-    let out_of_road = if a.hardware { Over::UseCpu } else { Over::GiveUp };
+    // A hardware encoder out of road tries a smaller picture before the CPU,
+    // which keeps the planned picture but took 24.7 s against 18.2 s at 720p
+    // on the floor case measured (h264_nvenc, `record.md`).
+    let out_of_road = match (a.hardware, a.can_step_down) {
+        (true, true) => Over::StepDown,
+        (true, false) => Over::UseCpu,
+        (false, _) => Over::GiveUp,
+    };
     // A lower bitrate that barely shrank the file means the encoder is at
     // its floor; more retries would only waste time.
     if a.hardware && a.previous_size.is_some_and(|previous| a.size as f64 >= previous as f64 * 0.95) {
-        return Over::UseCpu;
+        return out_of_road;
     }
     if a.size_retries >= SIZE_RETRIES {
         return out_of_road;
@@ -994,6 +1049,19 @@ mod tests {
     }
 
     #[test]
+    fn hardware_out_of_road_steps_down_once_before_the_cpu() {
+        let step = |a: Attempt| when_over(&Attempt { can_step_down: true, ..a });
+        // At its floor, and out of retries, a hardware encoder tries a smaller picture...
+        assert_eq!(step(attempt(true, 1, 18_500_000, Some(18_700_000))), Over::StepDown);
+        assert_eq!(step(attempt(true, SIZE_RETRIES, 10_100_000, Some(11_000_000))), Over::StepDown);
+        // ...but a retry that shrank the file still comes first, and the CPU never steps down.
+        assert!(matches!(step(attempt(true, 1, 10_400_000, Some(12_000_000))), Over::Retry(_)));
+        assert_eq!(step(attempt(false, SIZE_RETRIES, 10_100_000, Some(11_000_000))), Over::GiveUp);
+        // Once stepped down (or with no smaller picture), the CPU is next.
+        assert_eq!(over(true, 1, 18_500_000, Some(18_700_000)), Over::UseCpu);
+    }
+
+    #[test]
     fn out_of_retries_never_keeps_the_file() {
         assert_eq!(over(true, SIZE_RETRIES, 10_100_000, Some(11_000_000)), Over::UseCpu);
         assert_eq!(over(false, SIZE_RETRIES, 10_100_000, Some(11_000_000)), Over::GiveUp);
@@ -1007,7 +1075,16 @@ mod tests {
     }
 
     fn attempt(hardware: bool, size_retries: u32, size: u64, previous_size: Option<u64>) -> Attempt {
-        Attempt { hardware, size_retries, video_kbps: 1000, size, previous_size, target: 10_000_000, duration: 60.0 }
+        Attempt {
+            hardware,
+            size_retries,
+            video_kbps: 1000,
+            size,
+            previous_size,
+            target: 10_000_000,
+            duration: 60.0,
+            can_step_down: false,
+        }
     }
 
     #[test]
