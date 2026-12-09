@@ -63,6 +63,9 @@ fn clip_folders_in(videos: &Path) -> Vec<ClipFolder> {
         ("NVIDIA app", "NVIDIA", true),
         // Xbox Game Bar (Win+Alt+R, Win+Alt+G).
         ("Xbox Game Bar", "Captures", false),
+        // AMD Adrenalin's recorder, at the default its own page gives. Whether
+        // it keeps a folder per game isn't confirmed; recursive is safe either way.
+        ("AMD Adrenalin", "Radeon ReLive", true),
     ]
     .into_iter()
     .map(|(app, folder, recursive)| ClipFolder { app: app.into(), path: videos.join(folder), recursive })
@@ -619,6 +622,15 @@ mod tests {
         std::fs::create_dir(videos.path().join("Captures")).unwrap();
         let apps: Vec<_> = clip_folders_in(videos.path()).into_iter().map(|f| f.app).collect();
         assert_eq!(apps, ["NVIDIA app", "Xbox Game Bar"]);
+
+        std::fs::create_dir(videos.path().join("Radeon ReLive")).unwrap();
+        let found = clip_folders_in(videos.path());
+        assert_eq!(
+            found.iter().map(|f| f.app.as_str()).collect::<Vec<_>>(),
+            ["NVIDIA app", "Xbox Game Bar", "AMD Adrenalin"]
+        );
+        assert_eq!(found[2].path, videos.path().join("Radeon ReLive"));
+        assert!(found[2].recursive);
     }
 
     #[test]

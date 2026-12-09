@@ -45,12 +45,14 @@ Pick items 13 and 10 (`code.md` 5, `ui.md` 5): the FFmpeg download has no read t
 
 **Acceptance.** Automated: the tests and specs. Manual: none.
 
-### P2-T5: 1.0's reach: AMD's clip folder and Discord's tiers
+### P2-T5: 1.0's reach: AMD's clip folder and Discord's tiers [built 2026-12-08, manual check pending]
 **Depends on:** none. **Model:** Sonnet.
 
 Pick items 7 and 6 (`features.md` 2 and 1). Offer AMD Adrenalin's `Videos\Radeon ReLive` in `watch::clip_folders` beside NVIDIA's and Xbox's, with a test. Prepare the Discord-tier check as a step in the phase's Discord sitting: the size picker's tiers and names against what Discord itself allows; only a Discord difference changes the names (owner's tier names, November 2026).
 
 **Acceptance.** Automated: the clip-folder test. Manual (Discord sitting): must-pass, 5 min, the tiers against Discord.
+
+**Built:** `clip_folders_in` lists AMD Adrenalin's `Radeon ReLive` after the other two, recursive (the critique's guess: whether Adrenalin keeps a folder per game is unconfirmed, and recursive is safe either way), and its test now makes that folder and checks the order, the path and the flag. Settings builds the label from the name, so it reads "Watch AMD Adrenalin clips" with no window change. Left alone on purpose: the site's and CLAUDE.md's "NVIDIA app's or Xbox Game Bar's folder" sentences and the mock's demo list (the site's screenshots show the mock's Settings), because the folder is AMD's own page's word and no AMD machine has confirmed it; `docs/testing.md` asks the AMD tester to confirm the folder and whether it holds one per game, and the copy follows that. The Discord step is `docs/manual-tests/P2-T5.md`: the four tiers against Discord's own pages, and an upload just under each paid tier the owner has; nothing in the app changes unless Discord differs.
 
 ### P2-T6: The light scheme: focus and the yellow progress show
 **Depends on:** none. **Model:** Opus.

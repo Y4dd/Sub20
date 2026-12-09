@@ -100,10 +100,13 @@ what the sheet says.
 
 ## 4. The folder watch (Windows)
 
-1. In Settings, under **Watch a folder**, press **Watch NVIDIA app clips**
-   or **Watch Xbox Game Bar clips** (each appears when its folder exists).
-   *Expected:* the title bar says **Watching**.
-2. Save a clip with the NVIDIA app or Game Bar while Sub20 is open.
+1. In Settings, under **Watch a folder**, press **Watch NVIDIA app clips**,
+   **Watch Xbox Game Bar clips** or **Watch AMD Adrenalin clips** (each
+   appears when its folder exists: the last is the `Radeon ReLive` folder in Videos).
+   *Expected:* the title bar says **Watching**. On an AMD computer, say
+   whether Adrenalin saves its clips in that folder, and whether it keeps a
+   folder per game.
+2. Save a clip with the NVIDIA app, Game Bar or Adrenalin while Sub20 is open.
    *Expected:* it joins the list by itself, ready to trim, and the video
    you had selected stays selected.
 3. Switch on **Compress new videos straight away**, then save another clip.
