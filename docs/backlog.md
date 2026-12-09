@@ -4,6 +4,8 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **Type-check the tests under `src/`** (P0-T3, 2026-12-08; check-free, after P0-T4 lands, since it owns `package.json`). `tsconfig.json` excludes `src/**/*.test.ts` because `@types/node` isn't installed, so `attempts.test.ts` is never type-checked. Add `@types/node` as a dev dependency and a tsconfig for the tests, then drop the exclusion and its `shortcut:` comment.
 
+**Flaky: `a_watched_clip_is_encoded_below_normal_priority` on Windows CI** (CI run 48193129860, 2026-12-09; check-free). It failed with "both encodes were seen running" (`crates/core/tests/e2e.rs:423`) on a commit that touched no Rust, and passed on re-run. Its 200 × 100 ms wait for both FFmpeg processes to show up is likely too short on a busy runner. Lengthen it, or wait for each job's `Started` event before sampling.
+
 **Plan 6, after 1.0** (archived `docs/plans/6-after-1.0.md`, 2026-12-08). Read there for detail; each becomes a task only when a phase takes it.
 - **Package managers** (6.1): winget, Scoop, Flathub, AUR, one at a time.
 - **Smaller things asked for or left over** (6.4).
