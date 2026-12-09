@@ -16,3 +16,18 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **`KeysSheet`, the README's key table and `vim()` stay in step** by hand only: a test that compares them.
 - **No tests in `tray.rs`, `thumbs.rs`, `job.rs`, `error.rs`;** one in `encoders.rs`.
 - **`?update` and `?noffmpeg=broken`** mock flags aren't in CLAUDE.md.
+
+**From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
+- **A timed-out helper may leave the real FFmpeg behind a launcher** (`code.md` 6): on Chocolatey shims only, unverified. S, M with its test.
+- **An unreadable `history.json` is replaced by an empty one** (`code.md` 7): keep it as `history.broken.json`, as settings do. S.
+- **`Codec::from_id` has no caller** (`code.md` 8): delete it. S.
+- **Lite keeps every result of a visit in memory** (`code.md`, "Lite only"): a `forget(path)` from `reset` and `remove`. M.
+- **CPU encoders miss on the first try too** (`performance.md` 4): gather first-try misses per encoder on more clips before any margin. S to measure.
+- **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.
+- **Small window things** (`ui.md` 10, 13, 14, 15, 17): two percentages while compressing; no help entry on the main screen; "Try again." under a Try again button; the clip list's unnamed `<aside>` and the ungrouped profile radios; the size picker covering a handle, and an off-scale radius. S each.
+- **Cut as the primary action while the result's handles are moved** (`ui.md` 11). Settled: text links for actions. S.
+- **Undo for Remove, Clear finished and deleting a profile** (`ui.md` 16). M.
+- **Editing beyond one trim** (`features.md` 3–5): already in plan 6's 6.4 and 6.5 above. The finding adds evidence from Medal and Discord's clip editor.
+- **Paste to add** (`features.md` 6): Ctrl+V adds the files on the clipboard. M.
+- **Steam's recordings** (`features.md` 8). Settled: no Steam watch. Say "export first" in the guide if asked. S.
+- **A spoiler toggle** (`features.md` 11), if the Discord sitting confirms the `SPOILER_` prefix. S. The finding's other small things (GIF, the Windows 11 verb, Send to) are in plan 6 above.

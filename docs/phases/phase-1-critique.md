@@ -93,12 +93,18 @@ A whole-repo audit (`ponytail:ponytail-audit` or equal): bugs, what loses a file
 
 **Built:** [`docs/critique/code.md`](../critique/code.md): eight findings ranked by how much a user would feel them, plus one on Lite kept outside the ranking. Fix first: the watch's "Delete them" deletes originals instead of binning them; quitting or updating mid-encode can leave `.part.` files (a fixed 600 ms wait); a canceled watched clip is recorded as failed and never compressed. Nothing found that saves over the limit or opens the shell's commands. Done with `ponytail:ponytail-audit`, by reading: no encode, build or test was run for it, and each finding says what was read and what is unverified (the launcher-kill ordering in `ffmpeg::run`). The file lists what wasn't opened.
 
-### P1-T6: The owner's pick
+### P1-T6: The owner's pick [built 2026-12-08, manual check pending]
 **Depends on:** P1-T2, P1-T3, P1-T4, P1-T5. **Model:** Opus.
 
 Merge the four files into one ranked list on one page, at most about 20 items, each with its size and the area. The owner picks up to 8 for Phase 2; the rest go to `docs/backlog.md` with their source.
 
 **Acceptance.** Automated: none. Manual (the owner): taste, 15 min, picking. Default if unanswered for 7 days: the top 8 by rank.
+
+**Built:** [`docs/critique/pick.md`](../critique/pick.md) merges the four critiques into one table of 21 items, each with its area, size, marks and source finding. The pick is queued as `docs/manual-tests/P1-T6.md` (taste, 15 min; the top 8 are taken if it goes unanswered for 7 days).
+- **Ranking:** the hard-rule breaches come first, as the Main Agent asked: code findings 1 to 3, then code 4 (a Linux rename overwriting another file), which breaks the same rule by the critique's reading. The rest are ranked by how much a user would feel them, with the two 1.0 needs among them (items 6 and 7). Item 6, the only ⚖ item in the default top 8, overturns the tier names only if Discord differs.
+- **⚖ marks:** six items touch a settled CLAUDE.md decision, and each names the decision a pick would overturn: performance 1 to 3 and 5, Discord's tier names, and adopting the UI critique's as-built differences into CLAUDE.md. That last one is one item, since it is documentation only.
+- **Merged items:** the three focus-ring findings (`ui.md` 1 to 3) are one item, and so are the two 900×620 layout findings (`ui.md` 9 and 12).
+- **The backlog:** the findings left off the list went there now, in one entry with their sources. Features 9 and 10 are already in plan 6's entry, so they weren't added again. The list's unpicked items move there once the owner answers.
 
 ---
 
