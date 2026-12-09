@@ -15,9 +15,284 @@ Lite, if its gate is still open (1.0 launches the desktop app alone).
 
 ## Tasks
 
-Written when this phase starts.
+**Order:**
+- **Wave 1, now:** T2, T3 and T4 need nothing from Phase 3 or the owner to start. T1 follows as soon as the owner answers on the address; it is short.
+- **Wave 2, on inputs:**
+  - T5 once the owner has recorded the demo.
+  - T6 once the testers' numbers are in, and the owner has answered on visits.
+- **Wave 3:**
+  - T8 after T2, T5 and T6.
+  - T7 last, once Phase 3 has closed.
+  - The posts go out after T7 is published, on T3's calendar.
+- **Shared files:**
+  - `README.md` is changed in turn by T1 (the address), T4 (the routine), T5 (the demo at the top) and T7 (signing and the version), never by two at once.
+  - `Base.astro` is changed by T1 (the canonical link) and T6 (the counter).
+  - `index.astro` is changed by T5 and T6.
+  - T3's Show HN draft links T2's page, so it takes the address once T2 has landed.
+  - Only T7 edits `CHANGELOG.md` beyond its own line.
+- **Needs Phase 3:**
+  - T6 needs P3-T7's reports: the testers' before-and-after sizes and their permission to quote.
+  - T7 needs:
+    - P3-T6's Arch pass, before the notes speak for Linux;
+    - P3-T7's list of open reports, with no crash, over-limit or lost-file bug among them;
+    - P3-T8's answer from SignPath.
+  - T3's wording follows the same two answers, signing and Arch, before its drafts are final.
+- **Check budget:** about 11 of 30 minutes, plus 3 if T8's fixes need a taste step.
+  - **One hardware sitting (T7):** about 8 minutes.
+  - **One taste step (T5):** about 3 minutes.
+  - **No Discord sitting:** nothing in this phase changes what reaches Discord.
+- **The owner's time outside checks:**
+  - recording the demo, about 10 minutes;
+  - the CNAME record and the Pages setting, about 5 minutes;
+  - reading the write-up, about 10 minutes;
+  - reading the drafts, about 20 minutes over two sittings;
+  - tagging, publishing, and posting on the calendar's days.
+
+  Reading drafts and posting are approvals, not manual checks (`human_checks` doesn't list them), so they sit under each task's **Needs the owner**.
+- **Lite:** out, unless Phase 5's gate passes first. No draft, hero or post names it, and it stays at `/app` and in the site's Lite section as it is.
+- **Sources:**
+  - the In scope list above, with the update from the tray moved from P0-T8;
+  - plan 5's 5.1 to 5.10, and its "Needs the owner";
+  - plan 1's leftovers: the address (set aside 17 November 2026) and indexing;
+  - plan 2's 2.4 to 2.8, the way 0.9.0 went out;
+  - plan 3's exit criteria;
+  - P3-T8's "after the grant";
+  - `docs/backlog.md`: nothing in it is launch work. Its plan 6 lines feed T4's roadmap.
+  - `docs/launch/` is not in this worktree. It is untracked in the main checkout, which holds only `beta-post.md`, so no other draft exists yet.
+
+### P4-T1: The address: Sub20 on a subdomain of amjad.sh
+**Depends on:** none. **Model:** Opus.
+
+Plan 5's 5.4. **Only if the owner still wants it:** the subdomain was set aside on 17 November 2026 (plan 1). If the answer is no, this task records it, moves 5.4 to the backlog and closes, and `y4dd.github.io/Sub20` stays the address for 1.0.
+
+**Needs the owner:**
+- the CNAME record at Porkbun: host `sub20`, pointing at `y4dd.github.io`;
+- then the custom domain set in the repository's Pages settings. That is an account setting: the owner sets it, or the agent sets it on their yes.
+
+**Built:**
+- **The workflow:** `pages.yml` already takes `SITE_URL` and `BASE` from the Pages step's outputs. Check that a run after the move builds with the new origin and `BASE=/`, and edit the workflow only if it doesn't. Add a `CNAME` file only if an Actions deploy turns out to need one.
+- **A canonical link** in `Base.astro`. CLAUDE.md's site decisions leave it out until there is a domain; the report gives the Main Agent that line to change.
+- **The written-out links:**
+  - the README's nine;
+  - `scripts/collect-release.mjs`'s code-signing link, with its test;
+  - anything else `grep -rn y4dd.github.io` finds outside `docs/plans/`.
+- **Every old address still lands:** a script reads the old sitemap and checks that each `y4dd.github.io/Sub20/…` page reaches the same page at the new address.
+- **Lite installed at the old address:** check what it does after the move, in headless Edge, and say so in the report. Installs and stored results belong to an origin.
+
+**Needs the owner, after the move:** a Search Console property for the new address, with the sitemap submitted, and the same in Bing. Keep the old verification tag, which proves ownership of the old property.
+
+**Acceptance.**
+- **Automated:**
+  - the old-link script, run against the live site;
+  - a `BASE=/` build passing the site's checks;
+  - `collect-release`'s test.
+- **Manual:** none.
+- **Timing:** before T3's drafts are final and before T7's release notes, which carry the address.
+
+### P4-T2: The write-up: hitting an exact file size with hardware encoders
+**Depends on:** none. **Model:** Opus.
+
+Plan 5's 5.3: a page on the site, through `Doc.astro`, written as a person explaining how it works, not as an advert. It covers:
+- the strict limit, and the measured retry (`lower_bitrate`, `SIZE_RETRIES`);
+- encoders that can't reach low bitrates: `h264_nvenc`'s floor near 600 kbps, and the 5% rule that hands over to the CPU;
+- the first aim per GPU encoder, 7% under (P2-T2);
+- the planner's choice of resolution;
+- the same planner compiled to WebAssembly. Lite is named only as where that code runs, unless Phase 5's gate has passed.
+
+**Every number** comes from `CLAUDE.md` or `docs/plans/record.md`, with its date and hardware. The task's Built line lists each figure and where it came from.
+
+**Where it goes:** the address and the links to it (the guides page, the footer, the README) are the task's choice. It is not a guide, so it doesn't join `GUIDES`.
+
+**Needs the owner:** reading it, about 10 minutes.
+
+**Acceptance.**
+- **Automated:** `copy-lint`, `check.mjs` and `consistency.mjs` on a `BASE=/` build. Lighthouse stays 95 or more on a phone.
+- **Manual:** none.
+
+### P4-T3: Drafts for every post, and the calendar
+**Depends on:** none. **Model:** Sonnet.
+
+Plan 5's 5.7 and 5.8. The drafts go in `docs/launch/`, one file each, written as a person and not as an advert. They are committed, unless the owner says to keep the folder untracked (Open questions). Then the files go to the shared notes folder for the Main Agent to place.
+
+**The drafts:**
+- **Show HN:** leads with the engineering and links T2's page.
+- **Reddit:**
+  - r/rust, r/tauri and r/sveltejs, on how it's built;
+  - r/opensource, r/software and r/coolgithubprojects;
+  - r/discordapp, then the game communities where clips are shared.
+
+  Each draft opens with that subreddit's rules on self-promotion, read from the subreddit that week, quoted with the date and a link. Never from memory.
+- **Directories:**
+  - AlternativeTo, beside the online compressors, HandBrake and LosslessCut;
+  - Product Hunt;
+  - the text of pull requests to awesome-tauri, awesome-rust, awesome-ffmpeg and awesome-svelte, each after reading that list's contribution rules.
+- **A short video script:** "Discord says file too large? Fix it in 5 seconds", for a PC. The iPhone and Android scripts need Lite, so they are written only if Phase 5's gate has passed.
+
+**What no draft says:**
+- that Sub20 is signed, before P3-T8's grant;
+- that Intel, AMD or VAAPI encoders are verified;
+- that there is a macOS desktop app;
+- anything about Lite, while its gate is open;
+- any number that isn't in `record.md` or `CLAUDE.md`, or any quote nobody gave. Each draft notes where its numbers came from, in a comment.
+
+**The calendar:** `docs/launch/README.md` spreads the posts over about two weeks from the day 1.0.0 is published, with different audiences on different days and an empty line under each for what happened.
+
+**Needs the owner:** reading each draft (about 20 minutes, over two sittings), then posting them on the calendar's days. Nothing is posted from here.
+
+**Acceptance.**
+- **Automated:** none; the drafts are prose. The Built line lists each draft's figures and their sources.
+- **Manual:** none.
+
+### P4-T4: The routine afterwards, and what to watch
+**Depends on:** none. **Model:** Sonnet.
+
+Plan 5's 5.9 and 5.10.
+
+**The routine:** written into `CONTRIBUTING.md` and the README where it concerns other people. Each commitment is written only once the owner has said yes to it (Open questions):
+- issues answered within two days for the first month;
+- a release every two to four weeks, with a short changelog post;
+- a public roadmap;
+- five or more `good first issue` tasks open at any time.
+
+**The roadmap and first issues:** drafted from `docs/backlog.md`'s plan 6 lines and its small, hardware-free items. They are written as a file first. Opening issues or a GitHub Project is public, so they are created with `gh` only on the owner's yes.
+
+**What to watch:** one script (`npm run stats`), which prints:
+- stars;
+- downloads per release and per file, from GitHub's API;
+- issues and discussions opened since a date, by title.
+
+It makes one set of calls per run and never polls, because of the API limit the workers ran into. A unit test sums downloads from a saved API response.
+
+**Acceptance.**
+- **Automated:** the script's test.
+- **Manual:** none.
+
+### P4-T5: The demo, cut for the site and the README
+**Depends on:** none. **Model:** Opus.
+
+Plan 5's 5.1.
+
+**Needs the owner:** a recording of 20 to 30 seconds in the real window:
+1. a clip that is too large;
+2. two drags of the handles;
+3. Compress;
+4. Ctrl+V into Discord.
+
+The installed 0.9.6 predates Phase 2's window, so the agent builds a release test copy of `main` for it (P3-T6's recipe, its own identifier, its update check off). The owner records it themselves; no agent captures the screen.
+
+**Built:**
+- **Two cuts, each compressed with Sub20 itself** (`cargo run -p sub20-core --example compress`):
+  - a looping, silent clip for the site's hero, with `window.webp` as its poster;
+  - one for the top of the README. Check what GitHub plays inline from a repository path before choosing between a GIF and a video.
+- **Reduced motion** shows the poster only.
+- **The hero's LCP** stays the poster, so Lighthouse on a phone stays 95 or more.
+- **Taste:** three candidates on the dev site, chosen with `?demo=1`, `?demo=2` and `?demo=3`. The pick stays and the others go in this task.
+- **The site's screenshots** are checked against the window as it is now. They are retaken only where they differ.
+
+**Acceptance.**
+- **Automated:**
+  - the site's gate;
+  - `perf.mjs` within its budget;
+  - Lighthouse on a phone at 95 or more;
+  - a check that reduced motion plays nothing.
+- **Manual:** one taste step, about 3 minutes: the hero's candidates on a computer and a phone, and the demo's picture by eye.
+
+### P4-T6: Real numbers, quotes and visits on the site
+**Depends on:** P3-T7, P4-T5. **Model:** Opus.
+
+Plan 5's 5.2 and 5.5. **Needs Phase 3:** the testers' sizes before and after, and their words, with permission (plan 3's "ask each").
+
+**Numbers and quotes:** shown on the home page where it can carry them. None invented. If there are none, the page stays as it is, and this half closes with "none given".
+
+**Visits, by the owner's choice:**
+- **GoatCounter or Cloudflare Web Analytics:**
+  - on the site's pages only, never under `/app` and never in the desktop app;
+  - no cookies, no banner;
+  - the privacy page says what is counted.
+- **Or nothing:** the privacy page says so.
+
+A counter reverses CLAUDE.md's "No analytics, cookies or third-party requests" for the site. The report gives the Main Agent that line, and the app's "no telemetry" rule is untouched.
+
+**Acceptance.**
+- **Automated:**
+  - over the built site, no page under `/app` and no app bundle carries the counter;
+  - a headless visit sets no cookie;
+  - the privacy page names what is counted.
+- **Manual:** none.
+
+### P4-T7: Release 1.0.0, and its sitting
+**Depends on:** P3-T6, P3-T7, P3-T8, P4-T1. **Model:** Opus.
+
+Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open crash, over-limit or lost-file bug.
+
+**Before the tag:**
+1. **The changelog:** `[Unreleased]` becomes `## [1.0.0]`, written for people who use the app.
+2. **The version:** `npm run set-version -- 1.0.0`.
+3. **A read against the app as released:** every guide, the compare page, the privacy page and `docs/testing.md`. Each guide's `GUIDES.checked` date moves only after it has been read.
+4. **If SignPath has granted** (P3-T8's "after the grant"):
+   - the required credit on the policy and download pages;
+   - the SmartScreen text in the README, `SmartScreenNote.astro` and `docs/testing.md`;
+   - `guide()`'s "isn't code-signed yet" line in `collect-release.mjs`.
+
+   **If not**, all of these stay as they are and say nothing new.
+5. **If P3-T6's Arch half has passed,** the notes may say the AppImage updates itself. Otherwise Linux stays as the README has it.
+6. **Push, CI, then the dry run of `release.yml` by hand.** The dry run's `latest.json` has every key, each with a signature.
+
+**The tag and after** (the owner's):
+- **The owner tags `v1.0.0`.** The agent then reads the draft:
+  - the notes open with the table, and the sizes are right;
+  - every file is attached;
+  - one `SHA256SUMS.txt` line is checked by hand;
+  - `latest.json` points at this release.
+- **The owner publishes.** The site follows: plan 2's 2.8 found that the Pages deploy refuses a tag, so either the owner has added a `v*` rule to the `github-pages` environment, or Website is run by hand from `main` (Open questions).
+- **The agent checks the live site:** `download/` lists 1.0.0, and each link answers.
+
+**The sitting** (hardware and OS, about 8 minutes):
+1. **The update from the tray** (moved from P0-T8). With Check for updates and Keep watching on:
+   - start Sub20 from the Start menu;
+   - close the window;
+   - choose Update to 1.0.0 in the tray.
+
+   **Pass:** it comes back in the tray with no window, and Copy diagnostics says 1.0.0. **Failure:** it doesn't come back, comes back with a window, or comes back at the old version.
+2. **If signed:** download the installer from the release page in a browser and run it. **Pass:** Windows names SignPath Foundation as the publisher. **Failure:** it says "Unknown publisher". If 1.0.0 is the first signed release, this is the step P3-T8 left for this phase.
+
+P3-T6 checks the AppImage's update, so it isn't repeated here.
+
+**Acceptance.**
+- **Automated:** CI and the dry run; the read of the draft; the live site's links.
+- **Manual:** the sitting. **Blocks:** the posts. A failure becomes a fix and 1.0.1 before T3's calendar starts.
+
+### P4-T8: The design round: the site after the launch changes
+**Depends on:** P4-T2, P4-T5, P4-T6. **Model:** Opus.
+
+CLAUDE.md's one design round per phase. Phase 4 doesn't change the window, so the round covers the site:
+- an Impeccable critique of the home page, with the demo and numbers, and of T2's page;
+- the site's gate at its usual sizes.
+
+**Fixes:** at most three fix tasks, added after this one. Every other finding goes to `docs/backlog.md`.
+
+**If T5 and T6 changed nothing** (no recording, no numbers), propose skipping the round, as Phase 3 did, with a decisions-log line.
+
+**Acceptance.**
+- **Automated:** the gate.
+- **Manual:** none. A fix task with a taste result adds one taste step, about 3 minutes.
 
 ---
 
 ## Open questions
-- Visit counter or none (5.5)? The subdomain's CNAME (5.4)?
+- **The address (T1):** is the subdomain of amjad.sh still wanted? It was set aside on 17 November 2026, and moving means a new Search Console property, with indexing starting over. If yes, should it move before 1.0, so the posts carry the final address?
+- **SignPath (T7):** does 1.0 wait for the grant, or go out unsigned and get signed in a 1.0.x? If the grant comes first, is 1.0.0 the first signed release, folding in P3-T8's signed 0.9.x?
+- **`docs/launch/`:** commit it? It is untracked in the main checkout and holds only `beta-post.md`, so task sessions can't see it. T3 commits its drafts unless you say otherwise.
+- **Visits (T6):** GoatCounter, Cloudflare Web Analytics, or none? A counter changes the site's "no analytics" decision.
+- **The demo (T5):** will you record it in a release test copy of `main` that an agent builds? And which Discord server and channel may show at its end, since names on screen go public?
+- **Testers (T6):** has anyone given sizes before and after, or permission to quote them?
+- **The routine (T4):** which of these do you want promised in public?
+  - issues answered in two days for a month;
+  - a release every two to four weeks;
+  - a public GitHub Project;
+  - five `good first issue`s.
+
+  May the agent open those issues and the Project with `gh`?
+- **The site after a release (T7):** add a `v*` tag rule to the `github-pages` environment, or run Website by hand after publishing?
+- **The phone videos (T3):** they need Lite. Drop the iPhone and Android scripts while its gate is open?
+- **Intel and AMD:** still unverified at 1.0 (carried from Phase 3). Is it enough that the posts say only NVIDIA was tried, and that the CPU takes over when an encoder fails?

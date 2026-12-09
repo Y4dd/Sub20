@@ -28,7 +28,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
 | 2 | The critique's fixes (the owner's picks, at most 8) | done |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T2, T6 checks waiting; T7, T8 wait on reports and SignPath) |
-| 4 | 1.0 and the launch (plan 5) | not started |
+| 4 | 1.0 and the launch (plan 5) | in progress (wave 1: T2, T3, T4) |
 | 5 | Lite past its gate (plan 4) | not started |
 
 Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardware and Discord steps are batched, spread across phases to fit.
@@ -44,6 +44,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md).
 - 2026-12-09: **Phase 2 built; Phase 3 planned** (8 tasks, from plans 3 and 7, the backlog and no GitHub issues). **Phase 3 skips its design round:** it changes almost no interface (T5's focus and `inert`), and Phase 2's audit (P2-T9) just ran.
 - 2026-12-09: **Discord's tiers checked** (owner, P2-T5): Free 20 MB, Nitro Basic 50 MB, Nitro 1 GB; server boosts give 50 MB at level 2 and 100 MB at level 3, so the "Server boost" preset becomes 100 MB and 500 MB goes (P2-T12). Phase 2's taste checks passed. No must-pass waits before Phase 3 now, so Phase 4 may be planned.
+- 2026-12-09: **Phase 4 planned** (8 tasks; the launch). P3-T6's Windows half passed (owner); its Arch half waits. Phase 4 keeps its design round (T8): it changes the site.
 
 ---
 
