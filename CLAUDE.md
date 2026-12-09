@@ -99,6 +99,18 @@ The owner wants to be in the loop as little as possible. This replaces the earli
 - **Results are shorthand:** `P0-T6 pass`, `P0-T6 3 fail: <what happened>`, `P0-T6 taste: <choice>`. A pass marks the task `[done …]`, records the result in the phase file and deletes the script. A failure becomes the next task: reproduce it as an automated test first, then fix it.
 - [`docs/testing.md`](docs/testing.md) stays the beta testers' sheet; it is not a manual-test script.
 
+## GitHub issues
+Agents do small, well-described work faster than an outsider, and every outside pull request costs the owner's review time, the scarcest thing here. So an issue is for what agents can't do, or for people learning the project, never for getting more done (owner, 2026-12-09).
+- **Open one only when all hold:**
+  1. nothing waits on it: it isn't a phase task and the next phase doesn't need it;
+  2. it touches nothing in `risky_paths` or `hot_spots`, so a contributor's change never collides with a worker's;
+  3. no design or taste call is left open, and CI can tell when it is done, so the owner reviews it in about 10 minutes;
+  4. it is `help wanted` (it needs what Sub20 lacks: Quick Sync, AMF or VAAPI hardware, the installed Linux build on other distributions, packaging for winget, Scoop, the AUR or Flathub) or `good first issue` (small and teaching, topped up to the five `CONTRIBUTING.md` promises from the backlog's check-free entries).
+- **The text** follows the first five: **Where**, **What happens**, **What to do**, **Done when**, and what to say on the issue if a case reads oddly.
+- **One home:** the backlog entry is replaced by a line naming the issue (`→ #7`), and phase planning skips it.
+- **A public issue is the outsiders'.** Agents don't take it unless the owner moves it back into the plan, which the Main Agent proposes after 30 days with no taker. A claim with no pull request after 14 days is released with a friendly note (`CONTRIBUTING.md` says so).
+- **Opening issues is public:** the Main Agent drafts them in one batch when it plans a phase, and opens them on the owner's yes.
+
 ## Commands
 ```sh
 npm run status       # each phase's open tasks and the manual checks waiting

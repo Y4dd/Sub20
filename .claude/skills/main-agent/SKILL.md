@@ -63,6 +63,7 @@ Only if the config has an `inbox` key. You are the one session that sweeps GitHu
   - anything beyond `github_replies`: draft it.
 - **Drafts** go to the user in one list at their next sitting, each with its link and the text ready to post. Post one only on the user's yes, as written or as they change it.
 - **Waiting:** the `inbox` key's `--waiting` form lists threads over a day without the user's word. Run it at each sitting and put them first.
+- **Claims:** a volunteer who claims an open issue is assigned (within `github_replies`). If `CLAUDE.md` has a "GitHub issues" section, follow its stale-claim and no-taker rules there, and never start a task on an issue outsiders hold.
 - An issue the user takes into the plan becomes a task like any other, with a decisions-log line naming it.
 
 ## Nightly `/goal` runs
@@ -79,6 +80,7 @@ Once every task is built, run the steps below without stopping for the user; the
 4. **Clean up:** each one-shot session's worktree is removed once its report is verified. Remove the pool workers' worktrees and any left over. Offer the user to archive the phase's finished sessions.
 5. **Next phase:**
    - read `docs/backlog.md`;
+   - if `CLAUDE.md` has a "GitHub issues" section, draft the issues it allows in one batch for the user's yes;
    - write the phase's task briefs, keeping to 8 tasks at most and to the check budget (`check_slot`, a week's minutes);
    - add the `Depends on:` and `**Model:**` lines, then start it.
 

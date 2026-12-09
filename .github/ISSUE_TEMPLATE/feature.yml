@@ -1,6 +1,6 @@
 name: Idea
 description: Something Sub20 should do.
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     id: problem

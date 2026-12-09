@@ -35,6 +35,8 @@ By contributing, you agree that your work is published under the
   [`good first issue`](https://github.com/Y4dd/Sub20/labels/good%20first%20issue)
   are open at any time. Each says where to look and what done means. If
   you pick one, say so in a comment so two people don't do the same work.
+  If two weeks pass without a pull request, it is open to others again;
+  just say if you need longer.
 
 ## Building
 
@@ -75,6 +77,8 @@ CI runs the same checks on Windows and Linux.
 
 - One change per pull request, with a message that says what changed and
   why.
+- If an AI tool wrote a significant part of the change, say so in the
+  pull request.
 - For interface changes, attach screenshots in both the dark and light
   themes. `npm run dev` with `?clips` in the address opens the demo clips.
 - Add a line to `CHANGELOG.md` under "Unreleased".

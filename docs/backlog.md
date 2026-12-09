@@ -6,7 +6,7 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **16. Filmstrips two at a time** (`performance.md` 5): a 200-video drop takes about two minutes. Settled: `THUMBS_AT_ONCE = 2`. S.
 - **17. SVT-AV1 lands at 60–69% on 2560×1600 clips** (`performance.md` 3, `record.md`): an upward retry would be a new rule; the strict loop only retries downward. M.
 - **18. No notice when a manual batch finishes** (`features.md` 7). S.
-- **19. The plan row and dock wrap badly at 900×620** (`ui.md` 9, 12). S.
+- **19. The plan row and dock wrap badly at 900×620** (`ui.md` 9, 12). S. The plan row (9) → #3.
 - **21. Write the as-built design differences into CLAUDE.md** (`ui.md`, "as built"): documentation only; the owner's call on each.
 
 **The address on a subdomain** (plan 5's 5.4, set aside again by the owner, 2026-12-09): `sub20.amjad.sh` in place of `y4dd.github.io/Sub20`. Moving restarts search indexing.
@@ -36,5 +36,7 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **A spoiler toggle** (`features.md` 11), if the Discord sitting confirms the `SPOILER_` prefix. S. The finding's other small things (GIF, the Windows 11 verb, Send to) are in plan 6 above.
 
 **From the Phase 2 audit** (P2-T9, 2026-12-09; [`docs/critique/audit-phase-2.md`](critique/audit-phase-2.md)). Its P2 findings (1–3) and its radii (4) are proposed as two fix tasks; if one isn't taken, its findings come back here. These are its other P3s:
-- **The empty bracket animates its width on drag-over** (audit 5): `DropStage.svelte`'s `transition: width` lays out each frame, only while files are held over an empty window. Scale it if it shows in a trace. S.
+- **The empty bracket animates its width on drag-over** (audit 5) → #5.
 - **A middle-cut name can show a gap before its tail** (audit 6): up to a character's width of the head's box, left by `text-overflow`. Only script can close it (measure, then cut); leaving it is reasonable. S.
+
+**Flaky: `a_watched_clip_is_encoded_below_normal_priority` on Windows CI** (2026-12-09, run 48297305086 on 94fdc0b, a scripts-only commit): "manual-priority ended before it was seen running; seen watched [6], manual []". The manual job can finish between two samples of the priority check on a fast runner. Make the manual clip long enough, or the check sample more often, so it is seen running. S.
