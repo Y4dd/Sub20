@@ -1,13 +1,14 @@
 name: CI
 
 # Changes to prose alone (the README, the docs, the changelog) and to the
-# website (site/, built by pages.yml) don't run it.
+# website (site/, built by pages.yml) don't run it. licenses/ does: the build embeds
+# FFmpeg's licence from it.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "licenses/**", "site/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "site/**", ".github/workflows/pages.yml"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "licenses/**", "site/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 concurrency:

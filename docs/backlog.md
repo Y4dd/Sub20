@@ -10,12 +10,9 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
 - **`?update` and `?noffmpeg=broken`** mock flags aren't in CLAUDE.md.
-- **`ci.yml` ignores `licenses/**`, but the build reads `licenses/FFmpeg-GPL-3.0.txt`** (`fetch.rs:24`, `tauri.bundled.conf.json`), so a change there alone runs no CI; the release compile would still catch a missing file (review of the release gate, 2026-12-08).
 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
 - **A timed-out helper may leave the real FFmpeg behind a launcher** (`code.md` 6): on Chocolatey shims only, unverified. S, M with its test.
-- **An unreadable `history.json` is replaced by an empty one** (`code.md` 7): keep it as `history.broken.json`, as settings do. S.
-- **`Codec::from_id` has no caller** (`code.md` 8): delete it. S.
 - **Lite keeps every result of a visit in memory** (`code.md`, "Lite only"): a `forget(path)` from `reset` and `remove`. M.
 - **CPU encoders miss on the first try too** (`performance.md` 4): gather first-try misses per encoder on more clips before any margin. S to measure.
 - **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.

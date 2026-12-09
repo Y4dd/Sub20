@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { decide, ignored, ignoredPaths } from './ci-passed.mjs'
 
-const PATTERNS = ['**.md', 'docs/**', 'LICENSE', 'licenses/**', 'site/**', '.github/workflows/pages.yml']
+const PATTERNS = ['**.md', 'docs/**', 'LICENSE', 'site/**', '.github/workflows/pages.yml']
 const sha = (n: number) => String(n).padStart(40, '0')
 const run = (databaseId: number, createdAt: string, status: string, conclusion = '') => ({ databaseId, createdAt, status, conclusion })
 const passed = run(1, '2026-12-08T10:00:00Z', 'completed', 'success')
@@ -21,7 +21,7 @@ describe('ci-passed', () => {
     for (const path of ['CHANGELOG.md', 'docs/plans/record.md', 'src/notes.md', 'LICENSE', 'site/src/pages/index.astro', '.github/workflows/pages.yml']) {
       assert.ok(ignored(path, PATTERNS), path)
     }
-    for (const path of ['package.json', 'src/App.svelte', 'LICENSE.txt', 'documents/a.txt', '.github/workflows/release.yml', 'Cargo.lock']) {
+    for (const path of ['package.json', 'src/App.svelte', 'LICENSE.txt', 'licenses/FFmpeg-GPL-3.0.txt', 'documents/a.txt', '.github/workflows/release.yml', 'Cargo.lock']) {
       assert.ok(!ignored(path, PATTERNS), path)
     }
   })
