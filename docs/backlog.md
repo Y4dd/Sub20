@@ -13,7 +13,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
 - **`release.yml` doesn't wait for CI** or run the tests before building a release.
 - **`History::cut` has one test;** `Cleanup::patiently` is reached only through the cancel e2e test.
-- **`app.svelte.ts` against faked commands** with `mockIPC` (`@tauri-apps/api/mocks`, installed): the bench is never saved before it is restored, the `#early` buffer, `opened`/`benched` events.
 - **`KeysSheet`, the README's key table and `vim()` stay in step** by hand only: a test that compares them.
 - **No tests in `tray.rs`, `thumbs.rs`, `job.rs`, `error.rs`;** one in `encoders.rs`.
 - **`?update` and `?noffmpeg=broken`** mock flags aren't in CLAUDE.md.

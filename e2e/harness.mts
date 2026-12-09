@@ -14,7 +14,9 @@ let base = "";
 /** Starts Vite and the browser once, and loads the window once so Vite's first dependency scan
  * (which reloads the page) is over before any test looks. */
 export async function start() {
-  server = await createServer({ root, configFile: join(root, "vite.config.ts"), server: { port: 0, strictPort: false }, logLevel: "error" });
+  server = await createServer({ root, configFile: join(root, "vite.config.ts"), server: { port: 0, strictPort: false }, logLevel: "error",
+    // e2e/fake-shell.ts imports it, and no app page does: found mid-spec, Vite would reload the page.
+    optimizeDeps: { include: ["@tauri-apps/api/mocks"] } });
   await server.listen();
   base = server.resolvedUrls!.local[0];
   browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? (process.platform === "win32" ? "msedge" : "chrome"), headless: true });
@@ -35,12 +37,19 @@ export interface Opened {
   errors: string[];
 }
 
-/** Opens the window at `query` (such as "?clips") in a fresh page of its own. */
-export async function open(query = "", size = { width: 1180, height: 780 }, colorScheme: "dark" | "light" = "dark"): Promise<Opened> {
+/** Opens the window at `query` (such as "?clips") in a fresh page of its own. `setup` runs before the
+ * page loads (init scripts, routes). */
+export async function open(
+  query = "",
+  size = { width: 1180, height: 780 },
+  colorScheme: "dark" | "light" = "dark",
+  setup?: (page: Page) => Promise<unknown>,
+): Promise<Opened> {
   const page = await browser!.newPage({ viewport: size, colorScheme, deviceScaleFactor: 1 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await setup?.(page);
   await page.goto(base + query);
   return { page, errors };
 }
