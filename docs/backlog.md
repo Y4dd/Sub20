@@ -38,5 +38,3 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **From the Phase 2 audit** (P2-T9, 2026-12-09; [`docs/critique/audit-phase-2.md`](critique/audit-phase-2.md)). Its P2 findings (1–3) and its radii (4) are proposed as two fix tasks; if one isn't taken, its findings come back here. These are its other P3s:
 - **The empty bracket animates its width on drag-over** (audit 5) → #5.
 - **A middle-cut name can show a gap before its tail** (audit 6): up to a character's width of the head's box, left by `text-overflow`. Only script can close it (measure, then cut); leaving it is reasonable. S.
-
-**Flaky: `a_watched_clip_is_encoded_below_normal_priority` on Windows CI** (2026-12-09, run 48297305086 on 94fdc0b, a scripts-only commit): "manual-priority ended before it was seen running; seen watched [6], manual []". The manual job can finish between two samples of the priority check on a fast runner. Make the manual clip long enough, or the check sample more often, so it is seen running. S.
