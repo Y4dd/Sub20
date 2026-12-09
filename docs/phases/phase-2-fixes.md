@@ -176,12 +176,23 @@ The P2-T9 audit's finding 1 (`docs/critique/audit-phase-2.md`): the stage's `ari
   - the plan at once after Compress again, and "Canceled." at once after Cancel.
 - **Other specs touched.** The ten spec lookups that waited for status text (`too small`, `down from`, `Compressing on the`) now look inside `.status`, since the hidden line says the same words.
 
-### P2-T11: Theming drift: the drop ring, the colours over the video, the radii
+### P2-T11: Theming drift: the drop ring, the colours over the video, the radii [done 2026-12-09]
 **Depends on:** P2-T10 (both change `Stage.svelte`). **Model:** Opus.
 
 The P2-T9 audit's findings 2 to 4. (1) The drop ring over a full list (`App.svelte`, `main.over:not(.empty)`) uses `--trim-mark`, since plain yellow is 1.35:1 in light; correct DESIGN.md's line on it. (2) Name the colours over the video beside `--ring-well` (e.g. `--on-well`, `--on-well-muted`, `--well-glass`), use them in `Stage.svelte`, the playhead and the title bar button, and list them in DESIGN.md. (3) Put the thin bars' radii on DESIGN.md's scale (a `bar` step) and document the bracket's 11px with its grips. Use `impeccable` (`polish`). Extend the light-scheme contrast spec to the drop ring.
 
 **Acceptance.** Automated: the spec; e2e passes. Manual: none.
+
+**Built:**
+- **The drop ring** over a full list is `--trim-mark`. A new spec in `e2e/flows.spec.mts` judges it just inside each edge of the window in light. It was 1.35:1 before and passes at 3:1.
+- **The colours over the video well** are named beside `--ring-well` in `app.css`: `--on-well` (white), `--on-well-muted`, `--well-glass` and `--well-glass-hover`.
+  - They are used for the transport, the caption, the FFmpeg log, the Original/Result switch and the playhead.
+  - The caption's `#d5d8de` merged into `--on-well-muted`.
+  - The switch's pressed side takes `--well` as its ink, not `#14161b`.
+- **The title bar's close button** keeps its white on `#c42b1c`. That is Windows's own look and is not over the well, so it is documented as such rather than given a well name.
+- **The thin bars** are `999px`, DESIGN.md's new Bar step: half the thickness, the same look as before. The two 3px marks at 2px now end at 1.5px.
+- **The other radii:** the link's 3px became Thumb's 4px. The empty bracket's 11px is documented with its grips, as `bracket` in DESIGN.md's `rounded`.
+- **DESIGN.md** lists the new colours and moves the drop ring to the Amber Mark. The generated `.impeccable/design.json` sidecar is left to the next `document` run.
 
 ---
 

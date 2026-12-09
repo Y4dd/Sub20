@@ -188,6 +188,7 @@
   }
 
   .window .close:hover {
+    /* Windows's own close button, not a palette colour. */
     background: #c42b1c;
     color: #fff;
   }

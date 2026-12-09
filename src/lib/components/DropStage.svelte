@@ -175,7 +175,7 @@
     display: grid;
     place-items: center;
     padding: 0 calc(var(--grip) + 40px);
-    border-radius: 11px;
+    border-radius: 11px; /* the grips' 10px, plus the bars' edge (DESIGN.md, Shapes) */
     transition: width 320ms var(--ease);
     animation: open 700ms var(--ease) both;
   }
@@ -229,7 +229,7 @@
     width: 4px;
     height: 44px;
     margin: -22px 0 0 -2px;
-    border-radius: 2px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--trim-ink);
     opacity: 0.7;
   }
@@ -365,7 +365,7 @@
   .bar {
     height: 6px;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--raised);
   }
 

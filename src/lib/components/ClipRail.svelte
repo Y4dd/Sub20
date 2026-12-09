@@ -234,7 +234,7 @@
     top: 13px;
     bottom: 13px;
     width: 3px;
-    border-radius: 2px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--trim-mark);
   }
 

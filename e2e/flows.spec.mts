@@ -476,6 +476,30 @@ describe("keyboard only", () => {
     await page.close();
   });
 
+  test("the drop ring over a full list shows on the light ground", async () => {
+    const { page, errors } = await open("?clips", undefined, "light");
+    await page.getByLabel("Start time").waitFor();
+    await page.addScriptTag({ content: CONTRAST });
+    // Files held over the window: what a drag from the system sets.
+    await page.evaluate(async () => {
+      const url = "/src/lib/app.svelte.ts"; // the module the window already loaded
+      const { app } = await import(url);
+      app.dragging = true;
+    });
+    await page.locator("main.over").waitFor();
+    // The ring against what it is drawn over, just inside each edge of the window.
+    const found = await page.evaluate(() => {
+      const c = (window as any).contrast;
+      const ring = c.rgb(getComputedStyle(document.querySelector("main")!).outlineColor);
+      const [w, h] = [innerWidth, innerHeight];
+      const points = { top: [w / 2, 1], left: [1, h / 2], right: [w - 2, h / 2], bottom: [w / 2, h - 2] };
+      return Object.entries(points).map(([edge, [x, y]]) => [edge, c.ratio(ring, c.ground(document.elementFromPoint(x, y)))] as const);
+    });
+    for (const [edge, ratio] of found) assert.ok(ratio >= 3, `the ring at the ${edge} is ${ratio.toFixed(2)}:1`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test("the yellow progress shows on the light ground", { timeout: 60_000 }, async () => {
     const { page, errors } = await open("?clips", undefined, "light");
     await page.getByLabel("Start time").waitFor();

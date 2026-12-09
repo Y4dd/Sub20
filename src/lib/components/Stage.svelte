@@ -632,13 +632,13 @@
     height: 32px;
     padding: 0 12px 0 10px;
     border-radius: 16px;
-    background: rgb(12 13 16 / 0.72);
+    background: var(--well-glass);
     backdrop-filter: blur(8px);
-    color: #fff;
+    color: var(--on-well);
   }
 
   .transport:hover {
-    background: rgb(12 13 16 / 0.9);
+    background: var(--well-glass-hover);
   }
 
   .unseen {
@@ -656,8 +656,8 @@
     bottom: 12px;
     padding: 5px 10px;
     border-radius: 6px;
-    background: rgb(12 13 16 / 0.72);
-    color: #d5d8de;
+    background: var(--well-glass);
+    color: var(--on-well-muted);
     font-size: var(--step--1);
   }
 
@@ -667,7 +667,7 @@
     margin: 0;
     padding: 14px 16px;
     overflow: auto;
-    color: #c9cdd6;
+    color: var(--on-well-muted);
     font: 12px/1.5 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     white-space: pre-wrap;
     word-break: break-all;
@@ -793,7 +793,7 @@
     display: flex;
     padding: 3px;
     border-radius: 10px;
-    background: rgb(12 13 16 / 0.72);
+    background: var(--well-glass);
     backdrop-filter: blur(8px);
   }
 
@@ -801,17 +801,17 @@
     height: 28px;
     padding: 0 12px;
     border-radius: 7px;
-    color: #c9cdd6;
+    color: var(--on-well-muted);
     font-weight: 600;
   }
 
   .views button:hover {
-    color: #fff;
+    color: var(--on-well);
   }
 
   .views button[aria-pressed="true"] {
-    background: #fff;
-    color: #14161b;
+    background: var(--on-well);
+    color: var(--well);
   }
 
   /* The finished file, ready to go. */

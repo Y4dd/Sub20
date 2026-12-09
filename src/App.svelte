@@ -240,7 +240,8 @@
 
   /* Files held over a full bench: the whole window says "yes". */
   main.over:not(.empty) {
-    outline: 3px solid var(--trim);
+    /* A thin yellow mark: amber in light, where plain yellow is 1.35:1. */
+    outline: 3px solid var(--trim-mark);
     outline-offset: -3px;
   }
 

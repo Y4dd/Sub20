@@ -118,11 +118,17 @@ textarea {
   border-radius: 4px;
 }
 
-/* For a control over the video well: a light ring, and a dark keyline on each
-   side of it, so it shows over a bright frame and on the light ground alike. */
+/* Over the video well, which is near-black in both schemes, so these hold in
+   both. A focus ring is light with a dark keyline on each side, so it shows
+   over a bright frame and on the light ground alike. Words and marks are light
+   (muted for the quieter ones), on dark glass where they sit over a picture. */
 :root {
   --ring-well: #fff;
   --keyline-well: 0 0 0 6px var(--well);
+  --on-well: #fff;
+  --on-well-muted: #c9cdd6;
+  --well-glass: rgb(12 13 16 / 0.72);
+  --well-glass-hover: rgb(12 13 16 / 0.9);
 }
 
 h1,
@@ -143,7 +149,7 @@ p {
   text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .link:hover {

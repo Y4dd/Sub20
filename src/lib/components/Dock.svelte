@@ -398,7 +398,7 @@
   .bar {
     height: 6px;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--raised);
   }
 

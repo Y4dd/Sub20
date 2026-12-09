@@ -11,6 +11,11 @@ colors:
   muted: "#9aa1ae"
   faint: "#6c7381"
   well: "#0b0c0f"
+  ring-well: "#ffffff"
+  on-well: "#ffffff"
+  on-well-muted: "#c9cdd6"
+  well-glass: "rgb(12 13 16 / 0.72)"
+  well-glass-hover: "rgb(12 13 16 / 0.9)"
   trim: "#ffd02b"
   trim-ink: "#1c1600"
   trim-mark: "#ffd02b"
@@ -97,6 +102,8 @@ rounded:
   action: "10px"
   popover: "12px"
   pill: "999px"
+  bar: "999px"
+  bracket: "11px"
 components:
   button-primary:
     backgroundColor: "{colors.trim}"
@@ -215,8 +222,8 @@ Dark is the default because this is a place to look at video. Light follows the 
 Cool graphite neutrals and a single saturated yellow, with a green and a coral kept for outcomes.
 
 ### Primary
-- **Trim Yellow** (`trim`; `trim-light` in light): the kept range. It draws the timeline bracket and its handles, the empty-state bracket, the primary button, the selected clip's marker, switched-on toggles and ticked checkboxes. As built it also fills the progress bars, the current size tile and the timeline readouts, is `accent-color` for the native controls in Options and Settings, outlines the whole window while files are held over a full list, and is the focus ring in dark (`focus`, which is Ink in light; every ring uses it, the toggle's and the checkbox's included). Over the video well, near-black in both schemes, a ring is white with a dark keyline on each side (`ring-well`, `keyline-well`): the Original/Result switch and the timeline handles. Anything filled with it carries **Bracket Ink** (`trim-ink`, the same in both schemes).
-- **Amber Mark** (`trim-mark`, `trim-edge`; `trim-mark-light`, `trim-edge-light`): yellow's companion. In dark the mark is the yellow itself and the edge is transparent. In light the mark becomes a deep amber for thin standalone marks: the selected-clip bar and keyframe snaps, and, as built, the rename field's border and the "soft" verdict dot. The edge gives a 1px inset amber outline to the yellow controls: the primary button, the timeline handles, the toggle track, the ticked checkbox and the current size tile.
+- **Trim Yellow** (`trim`; `trim-light` in light): the kept range. It draws the timeline bracket and its handles, the empty-state bracket, the primary button, the selected clip's marker, switched-on toggles and ticked checkboxes. As built it also fills the progress bars, the current size tile and the timeline readouts, is `accent-color` for the native controls in Options and Settings, and is the focus ring in dark (`focus`, which is Ink in light; every ring uses it, the toggle's and the checkbox's included). Over the video well, near-black in both schemes, a ring is white with a dark keyline on each side (`ring-well`, `keyline-well`): the Original/Result switch and the timeline handles. Anything filled with it carries **Bracket Ink** (`trim-ink`, the same in both schemes).
+- **Amber Mark** (`trim-mark`, `trim-edge`; `trim-mark-light`, `trim-edge-light`): yellow's companion. In dark the mark is the yellow itself and the edge is transparent. In light the mark becomes a deep amber for thin standalone marks: the selected-clip bar, keyframe snaps and the 3px outline round the whole window while files are held over a full list, and, as built, the rename field's border and the "soft" verdict dot. The edge gives a 1px inset amber outline to the yellow controls: the primary button, the timeline handles, the toggle track, the ticked checkbox and the current size tile.
 
 ### Secondary
 - **Done Green** (`ok` / `ok-light`): a finished size, a "good" verdict, the live watch dot, Copied, and the file chip's hover border.
@@ -295,11 +302,12 @@ Corners are rounded by role rather than from a single scale (see [CLAUDE.md](CLA
 - **Thumb** (4px): thumbnails, the filmstrip, inline `code`, checkboxes and the focus ring's own corners.
 - **Inset** (5px): a shape inside another, such as the checked segment, the file chip's thumbnail and key caps.
 - **Field** (6px): fields, small icon buttons and the timeline readout.
-- **Handle** (7px): the outer corners of the timeline's trim handles; the empty-state bracket's grips use 10px.
+- **Handle** (7px): the outer corners of the timeline's trim handles. The empty-state bracket is larger: its grips use 10px, and the bracket itself 11px, so its corners follow the grips' outer edge.
 - **Row** (8px): clip rows, title-bar tools, the segmented track and the options summary.
 - **Action** (10px): the primary and quiet buttons, Copy, the file chip, size tiles, the video well and notices.
 - **Popover** (12px): the size picker.
 - **Pill** (999px, or half the height): the tier badge, the watch status, the video transport (16px on 32px) and toggle tracks. Dots are circles.
+- **Bar** (half the thickness, written 999px): the thin bars and lines, whose ends are round: the progress bars (6px), the selected-clip marker, the grip lines, the keyframe snap and the playhead.
 
 The recurring silhouette is the bracket: two solid end caps rounded on their outer side only, joined by top and bottom bars, with a short dark grip line in each cap.
 
@@ -311,7 +319,7 @@ Few, and most of them are words.
 - **Quiet (as built):** the same size with a Line Strong border and no fill; the hover fill is Raised. It is used for "Cancel all" and "Clear finished" in the dock.
 - **Copy:** bordered (Line Strong, Action radius, `0 14px`) with an icon, the label and its `Ctrl+C` key hint. Once done it turns Done Green and reads "Copied".
 - **Text link:** the default action. It is underlined at 50% of its own colour with a 3px offset, and the underline goes solid on hover. The quiet variant is Muted.
-- **Icon buttons:** muted, 32–34px square, Field or Row radius, Raised or Surface fill on hover, always with an `aria-label`. The window's close button turns `#c42b1c` on hover.
+- **Icon buttons:** muted, 32–34px square, Field or Row radius, Raised or Surface fill on hover, always with an `aria-label`. The window's close button turns `#c42b1c` with white on hover, Windows's own, not a palette colour.
 
 ### Fields and choices
 - **Field:** 34px tall on the Bench fill, Line border (Line Strong on hover), Field radius. Selects draw their own chevron.
@@ -326,7 +334,7 @@ Few, and most of them are words.
 - **Rename:** a field laid over the name line, with an Amber Mark border.
 
 ### Stage
-- **Well:** the near-black video frame (Action radius). Translucent dark overlays sit on it: the play/pause transport pill and the Original/Result switch, where the pressed side is white.
+- **Well:** the near-black video frame (Action radius), the same in both schemes, so what sits on it has its own colours, in `app.css` beside `ring-well`: words and marks in `on-well` (white) or `on-well-muted` (the caption, the FFmpeg log, the unpressed side of the switch), on `well-glass` (`well-glass-hover` on hover) where they sit over a picture. Those overlays are the play/pause transport pill, the caption and the Original/Result switch, whose pressed side is `on-well` with `well` ink. The playhead is `on-well` too.
 - **Plan row:** facts in a centred row, divided by Line hairlines. The verdict is a coloured 8px dot: green for good, Amber Mark for soft, Coral for rough.
 - **File chip:** the finished file, on Surface with a Line Strong border and a grip at its end. Hover lifts it 1px and turns its border Done Green; it shows a grab cursor.
 

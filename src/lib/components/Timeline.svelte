@@ -313,7 +313,7 @@
     width: 3px;
     height: 22px;
     margin: -11px 0 0 -1.5px;
-    border-radius: 2px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--trim-ink);
     opacity: 0.75;
   }
@@ -369,7 +369,7 @@
     bottom: -3px;
     width: 2px;
     margin-left: -1px;
-    border-radius: 1px;
+    border-radius: 999px; /* Bar: half the thickness */
     background: var(--trim-mark);
     pointer-events: none;
   }
@@ -380,8 +380,8 @@
     bottom: -7px;
     width: 2px;
     margin-left: -1px;
-    border-radius: 1px;
-    background: #fff;
+    border-radius: 999px; /* Bar: half the thickness */
+    background: var(--on-well);
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
     pointer-events: none;
   }
