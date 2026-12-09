@@ -271,7 +271,8 @@ class App {
     // The bench as it was left comes back first, then what Sub20 was opened
     // with. Saving waits until it is back, or it would write over it.
     const saved = new Map(boot.bench.map((clip) => [clip.path, clip]));
-    const restored = saved.size ? this.add([...saved.keys()], { saved }) : Promise.resolve();
+    // Without taking the selection from a video opened while it comes back.
+    const restored = saved.size ? this.add([...saved.keys()], { saved, select: false }) : Promise.resolve();
     this.#keepBench();
     void restored.finally(() => {
       this.#benchRestored = true;
