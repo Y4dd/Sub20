@@ -682,22 +682,36 @@ async fn folder_watch_compresses_new_files_and_moves_originals() {
     );
     watcher.reload();
     assert!(watcher.status().running, "{:?}", watcher.status().problem);
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    // The first scan takes what's already there as the baseline; a file
+    // moved in before it ends would be taken for one, so wait for it.
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while watcher.status().last_scan == 0 && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_ne!(watcher.status().last_scan, 0, "the watch's first scan didn't end in 60 s");
 
     // Write elsewhere, then move in, like a finished download.
     let staging = b.root.join("new.mp4");
     make_source(&b.tools, &staging, 3, "320x240").await;
     std::fs::rename(&staging, inbox.join("new.mp4")).unwrap();
 
+    // The watch counts a clip done or failed once it has finished with it
+    // (encoded, original put away), so wait for that, however slow the
+    // encode is on a busy machine; the deadline is only a backstop.
     let expected = outbox.join("new-0.2mb.mp4");
-    for _ in 0..120 {
-        if expected.exists() && watcher.status().done == 1 {
-            break;
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let status = loop {
+        let status = watcher.status();
+        if status.done + status.failed > 0 || Instant::now() > deadline {
+            break status;
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
+    };
+    if status.done != 1 {
+        let told: Vec<_> = b.events.all().into_iter().filter(|e| !matches!(e, JobEvent::Progress { .. })).collect();
+        panic!("the watch didn't finish the clip in 180 s or failed it; {status:?}; events: {told:#?}");
     }
     assert!(expected.exists(), "the watch did not produce {}", expected.display());
-    assert_eq!(watcher.status().done, 1);
     assert!(outbox.join("processed").join("new.mp4").exists(), "the original was not moved");
     assert!(!inbox.join("new.mp4").exists());
     assert!(inbox.join("old.mp4").exists(), "a file that was already there was touched");
