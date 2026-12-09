@@ -14,6 +14,8 @@ What changed in each release. The format follows
 - AV1 compressed on the processor (SVT-AV1) uses more of the size you
   pick. Some clips, among them 2560×1600 recordings, came out at 60 to 70%
   of the size and now come out at about 90%.
+- The trim controls now have tests for the same keyframe boundaries as the
+  Rust engine.
 
 ## [0.9.6] - 2026-11-22
 
