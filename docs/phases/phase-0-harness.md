@@ -80,7 +80,7 @@ A CI job on Ubuntu: `npx tauri build --debug --no-bundle` (UI embedded, CSP enfo
 
 **Built:** CI's new job, Release-style build, runs on Ubuntu: `npx tauri build --debug --no-bundle`, then `npm run build:web`, then `node scripts/check-bundles.mjs`. Minifying renames `webBackend` and `mockBackend`, so grepping the built assets for those names (as CLAUDE.md's Lite section says) never finds them and can't fail. The script instead looks for a string literal from each backend's own source: `_browsercpu` (Lite), `harbour-drone-take3.mov` (the mock) and `download_ffmpeg` (Tauri). It checks that each string is still in its source file and still reaches the build that should have it, so a renamed marker fails rather than passing quietly. `scripts/check-bundles.test.mts` covers it on fake builds. With the alias removed, the check fails because `dist-web/` carries the mock. `dist/` stays clean either way, because the build turns `LITE` into a constant and drops Lite's code; the alias is what keeps the mock out of Lite. Ran locally on Windows: the debug build, `build:web` and the check all pass.
 
-### P0-T8: Plan 7's waiting checks, in one sitting [built 2026-12-08, manual check pending]
+### P0-T8: Plan 7's waiting checks, in one sitting [done 2026-12-09]
 **Depends on:** none. **Model:** Sonnet.
 
 Plan 7 (the watch without a window) is built; six owner checks wait (archived `docs/plans/7-tray.md`, "Needs the owner"). Prepare them as one manual-test script, with the test copy built and installed so the owner only clicks: closing during a manual compress, a full-screen and a borderless game while a watched clip encodes (frame-time overlay), sign out and in with start at sign-in, an update from the tray, Task Manager's Startup toggle, uninstall leaving no Run value. Record results in plan 7 and close it, or move it back to plan 6.
@@ -90,6 +90,8 @@ Plan 7 (the watch without a window) is built; six owner checks wait (archived `d
 **Built:** the script is `docs/manual-tests/P0-T8.md`. Steps 1–2 run in a release test copy (`io.github.y4dd.sub20.test`; the recipe was checked: `tauri build --no-bundle` with the identifier override built in 42 s). It watches `Videos\NVIDIA` with compress on, saves results to `Videos\Sub20 test results`, and has `checkUpdates` off, so an older copy can't install a release over the real Sub20. Steps 3–5 run on the owner's installed 0.9.6: a copy launched from Claude's side may not write the real HKCU Run value, and the uninstall hook removes only the real identifier's value. Uninstall comes last. Startup apps is checked before 0.9.6 is reinstalled, because the reinstalled app's first start writes the Run value back from the kept settings. The agent copies the real app data aside first, since one wrong tick in the uninstaller deletes it. Step 6 (update from the tray) waits for the first release after 0.9.6, because a lower-version test copy would update the real install. The game step compares a watched encode (below normal) with the same clip compressed by hand (normal), since nothing else runs a watched encode at normal priority. Plan 7 closes, or goes back to plan 6, once the results are in.
 
 **Changed (owner, 2026-12-08):** step 6, an update from the tray, moved to Phase 4's release 1.0.0 (5.6), since it needs a release after 0.9.6; the script holds steps 1–5.
+
+**Result (owner, 2026-12-09):** `P0-T8 pass`, steps 1–5. Step 2 (a game while a watched clip encodes) passed on the owner's long use while gaming, not the scripted overlay measurement; no frame-time numbers were taken.
 
 ---
 

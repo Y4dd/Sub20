@@ -369,22 +369,24 @@ until after the owner's Arch sitting.
 
 Scripted as one sitting in [`../manual-tests/P0-T8.md`](../manual-tests/P0-T8.md) (Phase 0's P0-T8, 8 December 2026). The results are recorded here as they come in.
 
-- [ ] **What closing does while a manual compress runs,** with the
+**Result (owner, 2026-12-09):** steps 1–5 pass; the game step on the owner's long use of the watch while playing, not the scripted overlay run. The update from the tray moved to Phase 4's release (5.6). Plan 7 is closed.
+
+- [x] **What closing does while a manual compress runs,** with the
       setting on. Until the owner says otherwise: it asks, as today. Since
       7.13 the clips on the bench are kept either way.
-- [ ] **A game, twice:** a full-screen and a borderless game while a
+- [x] **A game, twice:** a full-screen and a borderless game while a
       watched clip encodes, with an overlay showing frame times, once at
       normal priority and once below normal. Watched jobs use NVENC first,
       and CPU priority does nothing about sharing the GPU, so "doesn't
       cost frames" is unproven until this.
-- [ ] **Sign out and in** with start at sign-in on: the tray appears, the
+- [x] **Sign out and in** with start at sign-in on: the tray appears, the
       watch runs, the pile notice shows.
 - [ ] **An update from the tray** on the owner's machine.
-- [ ] **Task Manager's Startup toggle:** what turning Sub20 off there does
+- [x] **Task Manager's Startup toggle:** what turning Sub20 off there does
       to the setting. As built (7.9): nothing; the setting stays on and
       Task Manager's choice holds, until the setting is switched off,
       which clears it.
-- [ ] **Uninstall** an install from a release with 7.9, with start at
+- [x] **Uninstall** an install from a release with 7.9, with start at
       sign-in on: no Sub20 value is left under
       `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. The
       changelog already says so.
