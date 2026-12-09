@@ -54,6 +54,8 @@
     app.options.videoKbps = null;
     picking = false;
     custom = "";
+    // The button or field chosen with goes with the picker, so focus goes back to the size.
+    figure?.focus();
   }
 
   // What the options amount to, as a sentence.

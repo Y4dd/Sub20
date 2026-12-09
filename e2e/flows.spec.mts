@@ -318,6 +318,122 @@ describe("the sheets", () => {
   }
 });
 
+describe("a screen reader's path", () => {
+  // Plan 3's screen-reader line, as far as a spec reaches: each sheet is a modal that holds focus,
+  // with the window behind it inert, and every choice works from the keyboard alone.
+  const inside = (page: Page) => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"));
+  const inert = (page: Page) => page.evaluate(() => (document.querySelector("main") as HTMLElement).inert);
+
+  for (const title of ["Settings", "History", "Options", "Keyboard"] as const) {
+    test(`${title} holds Tab inside, with the window behind it inert`, async () => {
+      const { page, errors } = await open("?clips");
+      await page.getByLabel("Start time").waitFor();
+      const opener =
+        title === "Options" ? page.locator("button.options")
+        : title === "Keyboard" ? page.getByRole("button", { name: /^Compress/ })
+        : page.getByRole("button", { name: title, exact: true });
+      await opener.focus();
+      await page.keyboard.press(title === "Keyboard" ? "?" : "Enter");
+      const sheet = page.getByRole("dialog", { name: title });
+      await sheet.waitFor();
+      assert.equal(await inert(page), true, "the window behind the sheet is inert");
+      const stops = await sheet.evaluate((el) =>
+        [...el.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter(
+          (s) => s.tabIndex >= 0 && !s.matches(":disabled") && s.getClientRects().length > 0 && !s.closest("details:not([open]) > :not(summary)"),
+        ).length,
+      );
+      for (const key of ["Tab", "Shift+Tab"]) {
+        for (let i = 0; i < stops + 2; i++) {
+          await page.keyboard.press(key);
+          assert.ok(await inside(page), `${key} ${i + 1} of ${stops + 2} left the sheet`);
+        }
+      }
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      assert.equal(await inert(page), false, "the window is live again");
+      assert.ok(await opener.evaluate((el) => el === document.activeElement), "focus back on the opener");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+
+  test("the size picker works by keyboard alone, and focus comes back to the size", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    const figure = page.locator('button[aria-haspopup="dialog"]');
+    const picker = page.getByRole("dialog", { name: "Size limit" });
+    const field = page.getByLabel("Another size in MB");
+    const focused = async (el: typeof figure) => el.evaluate((e) => e === document.activeElement);
+
+    await figure.focus();
+    await page.keyboard.press("Enter");
+    await picker.waitFor();
+    assert.ok(await focused(field), "opening puts the cursor in Another size");
+    await page.keyboard.type("50");
+    await page.keyboard.press("Enter");
+    await picker.waitFor({ state: "detached" });
+    assert.match(await figure.innerText(), /50\s*MB/);
+    assert.ok(await focused(figure), "a typed size gives focus back to the size");
+
+    await page.keyboard.press("Enter");
+    await picker.waitFor();
+    await page.keyboard.press("Shift+Tab");
+    const preset = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    assert.match(preset ?? "", /^\d+ [MG]B/, "Shift+Tab reaches the presets");
+    await page.keyboard.press("Enter");
+    await picker.waitFor({ state: "detached" });
+    assert.ok(await focused(figure), "a preset gives focus back to the size");
+    assert.equal(await figure.getAttribute("aria-expanded"), "false");
+
+    await page.keyboard.press("Enter");
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "detached" });
+    assert.ok(await focused(figure), "Escape gives focus back to the size");
+
+    await page.keyboard.press("Enter");
+    await picker.waitFor();
+    await page.keyboard.press("Tab");
+    await picker.waitFor({ state: "detached" });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("every one-of-a-few choice moves with the arrow keys", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    const groups: string[] = [];
+    for (const title of ["Options", "Settings"] as const) {
+      if (title === "Options") await page.locator("button.options").click();
+      else await page.getByRole("button", { name: title, exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: title });
+      await sheet.waitFor();
+      if (title === "Options") await sheet.getByText("More", { exact: true }).click();
+      const names = await sheet.getByRole("radiogroup").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label") ?? ""));
+      for (const name of names) {
+        const group = sheet.getByRole("radiogroup", { name, exact: true });
+        const checked = () => group.locator("[role=radio][aria-checked=true]").innerText();
+        const enabled = await group.locator("[role=radio]:not(:disabled)").count();
+        const was = await checked();
+        await group.locator("[role=radio][aria-checked=true]").focus();
+        await page.keyboard.press("ArrowRight");
+        const moved = await checked();
+        if (enabled > 1) assert.notEqual(moved, was, `${name}: ArrowRight moved the choice`);
+        assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-checked")), "true", `${name}: focus follows the choice`);
+        await page.keyboard.press("ArrowLeft");
+        assert.equal(await checked(), was, `${name}: ArrowLeft brought it back`);
+        assert.equal(await group.locator("[role=radio][tabindex='0']").count(), 1, `${name}: one tab stop`);
+        groups.push(name);
+      }
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+    }
+    assert.ok(groups.length >= 5, `radio groups checked: ${JSON.stringify(groups)}`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
 describe("what a screen reader hears", () => {
   // The stage's live region says changes of state, never the figures that move twice a second,
   // and the plan once the handles rest (P2-T9's audit, finding 1).

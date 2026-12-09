@@ -133,7 +133,7 @@ In the core, a report test with Linux paths reads its crash log's end through `t
 
 Plan 3's record ticks "Quit, diagnostics, crash" as checked by test, and adds the batch to "Opening videos from the system", which stays open for Linux. Still untried: the native dialog, and the copy to the clipboard on Linux.
 
-### P3-T5: Plan 3's "By hand", window half: a screen reader's path as specs
+### P3-T5: Plan 3's "By hand", window half: a screen reader's path as specs [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Use `impeccable` (`harden`). The screen-reader line, as far as specs reach:
@@ -144,6 +144,21 @@ Use `impeccable` (`harden`). The screen-reader line, as far as specs reach:
 - **axe:** runs on each sheet open, in both schemes.
 
 **Acceptance.** Automated: the specs. Manual: none; NVDA itself is an open question below.
+
+**Built:**
+- **Behind a sheet the window is `inert`.** That covers `main` and the pile question, so a screen reader's cursor can't leave the dialog where `aria-modal` isn't honoured. This was backlog audit 7; its line is deleted.
+  - The notices stay live, so they are still announced; their Dismiss button can still be reached by a screen reader's cursor (not by Tab).
+  - `shortcut:` a sheet that replaces another (a notice opening History over Settings) gives focus to the page on close, as before; remember the first opener if anyone meets it.
+  - Whether WebKitGTK honours `inert` is untested here. Only Chromium ran the specs.
+- **The specs found three faults in `Sheet.svelte`, now fixed:**
+  - **Focus didn't come back once the window was inert:** the sheet gave it back while the window was still inert. It now gives it back on a microtask, after the update.
+  - **Tab left Options at More:** the trap's list of stops lacked `<summary>`. It also counted the radios a `Segmented` keeps at `tabindex=-1`, and the fields inside the closed "More" (a closed `<details>` keeps boxes for what it hides). So it took the wrong control for the last stop. It now keeps only stops with a tab index of 0 or more, outside a closed `<details>`.
+  - **A size chosen by keyboard dropped focus to the page:** the button or field chosen with closes with the picker. `setSize` now gives focus back to the size (`Dock.svelte`).
+- **The specs** are in `flows.spec.mts`, under "a screen reader's path":
+  - **Each sheet** (Settings, History, Options, Keyboard), opened from the keyboard: Tab and Shift+Tab stay inside for every stop plus two, the window is inert while it is open and live after, and Escape gives focus back to the opener.
+  - **The size picker** by keyboard alone: a typed size, a preset, Escape and tabbing out. Each one closes the picker with focus back on the size.
+  - **Every `Segmented`** in Options (with More open) and Settings: an arrow moves the choice and focus with it, the opposite arrow brings it back, and the group keeps one tab stop.
+- **axe** already ran on each sheet in both schemes (`a11y.spec.mts`), so nothing was added there.
 
 ### P3-T6: The hardware sitting: a release copy on Windows, the AppImage on Arch
 **Depends on:** T4. **Model:** Opus.

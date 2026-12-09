@@ -33,4 +33,3 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **The drop ring over a full list is yellow in light** (review of P2-T6; audit 2): `App.svelte`'s `main.over:not(.empty)` outline is `--trim`, 1.35:1 on the light bench; make it `--trim-mark`. Proposed in the theming fix task; delete this line with it. S.
 - **The empty bracket animates its width on drag-over** (audit 5): `DropStage.svelte`'s `transition: width` lays out each frame, only while files are held over an empty window. Scale it if it shows in a trace. S.
 - **A middle-cut name can show a gap before its tail** (audit 6): up to a character's width of the head's box, left by `text-overflow`. Only script can close it (measure, then cut); leaving it is reasonable. S.
-- **Sheets are modal by `aria-modal` alone** (audit 7): put `inert` on the window behind an open sheet; check WebKitGTK on Linux, where `aria-modal` alone is unverified. S.

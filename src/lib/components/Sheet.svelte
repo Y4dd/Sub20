@@ -11,15 +11,19 @@
     const opener = document.activeElement as HTMLElement | null;
     panel.focus();
     return () => {
-      if (opener?.isConnected) opener.focus();
+      // After this update, once the window behind is no longer inert and can take focus again.
+      queueMicrotask(() => {
+        if (opener?.isConnected) opener.focus();
+      });
     };
   });
 
   // Tab stays inside the sheet while it is open, as in any modal dialog.
   function trap(event: KeyboardEvent) {
     if (event.key !== "Tab") return;
-    const stops = [...panel.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(
-      (el) => !el.matches(":disabled") && el.getClientRects().length > 0,
+    const stops = [...panel.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter(
+      // A closed <details> keeps boxes for what it hides, so those are left out by name.
+      (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0 && !el.closest("details:not([open]) > :not(summary)"),
     );
     if (!stops.length) return;
     const first = stops[0];

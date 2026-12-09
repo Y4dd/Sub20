@@ -176,7 +176,8 @@
 <svelte:window {onkeydown} />
 
 {#if app.ready}
-  <main class:empty={app.clips.length === 0} class:over={app.dragging}>
+  <!-- Behind an open sheet the window is inert, so a screen reader's cursor can't wander out of the dialog (aria-modal alone isn't honoured everywhere). -->
+  <main class:empty={app.clips.length === 0} class:over={app.dragging} inert={app.sheet !== null}>
     <TitleBar />
 
     {#if app.clips.length === 0}
@@ -201,7 +202,7 @@
   {/if}
 
   {#if app.watch?.waiting}
-    <section class="pile" aria-label="Clips that arrived while Sub20 wasn't watching">
+    <section class="pile" inert={app.sheet !== null} aria-label="Clips that arrived while Sub20 wasn't watching">
       <p>
         {plural(app.watch.waiting, "clip")} arrived in <strong title={app.watch.folder ?? ""}>{baseName(app.watch.folder ?? "the watched folder")}</strong>
         while Sub20 wasn't watching.
