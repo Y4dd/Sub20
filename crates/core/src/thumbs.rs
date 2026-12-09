@@ -137,3 +137,69 @@ pub fn prune_cache(cache_dir: &Path, max_age: Duration) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// FFmpeg that can't start, so every frame not already cached is missing.
+    fn no_ffmpeg(dir: &Path) -> Tools {
+        Tools { ffmpeg: dir.join("missing-ffmpeg"), ffprobe: dir.join("missing-ffprobe") }
+    }
+
+    #[tokio::test]
+    async fn cached_frames_are_reported_and_fill_the_holes() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("clip.mp4");
+        std::fs::write(&input, b"a video").unwrap();
+        let cache = dir.path().join("thumbs");
+        let set = cache.join(cache_key(&input, 5, 90));
+        std::fs::create_dir_all(&set).unwrap();
+        for i in [0, 3] {
+            std::fs::write(set.join(format!("{i:03}.jpg")), b"jpeg").unwrap();
+        }
+        let mut heard = Vec::new();
+        let strip = filmstrip(&no_ffmpeg(dir.path()), &input, 10.0, 5, 90, &cache, |i, _| heard.push(i)).await.unwrap();
+        assert_eq!(heard, [0, 3], "only frames that exist are reported");
+        // Each hole borrows its nearest frame, so the strip has none.
+        let names: Vec<_> = strip.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, ["000.jpg", "000.jpg", "003.jpg", "003.jpg", "003.jpg"]);
+    }
+
+    #[tokio::test]
+    async fn no_frames_at_all_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("clip.mp4");
+        std::fs::write(&input, b"a video").unwrap();
+        let made = filmstrip(&no_ffmpeg(dir.path()), &input, 10.0, 3, 90, &dir.path().join("thumbs"), |_, _| {}).await;
+        assert!(matches!(made, Err(Error::Encode(_))));
+    }
+
+    #[test]
+    fn the_cache_key_changes_with_the_file_and_the_strip() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("clip.mp4");
+        std::fs::write(&input, b"a video").unwrap();
+        let key = cache_key(&input, 20, 90);
+        assert_eq!(key, cache_key(&input, 20, 90));
+        assert_ne!(key, cache_key(&input, 21, 90));
+        assert_ne!(key, cache_key(&input, 20, 120));
+        // Re-recorded under the same name: a new size means new frames.
+        std::fs::write(&input, b"a longer video").unwrap();
+        assert_ne!(key, cache_key(&input, 20, 90));
+    }
+
+    #[test]
+    fn pruning_drops_old_sets_and_leaves_other_files() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("set")).unwrap();
+        std::fs::write(dir.path().join("note.txt"), b"not a set").unwrap();
+        prune_cache(dir.path(), Duration::from_secs(3600));
+        assert!(dir.path().join("set").exists(), "a fresh set stays");
+        std::thread::sleep(Duration::from_millis(20));
+        prune_cache(dir.path(), Duration::ZERO);
+        assert!(!dir.path().join("set").exists());
+        assert!(dir.path().join("note.txt").exists());
+        prune_cache(&dir.path().join("absent"), Duration::ZERO);
+    }
+}

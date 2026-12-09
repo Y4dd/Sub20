@@ -741,11 +741,16 @@ impl Drop for Cleanup {
 /// (antivirus and the indexer open new files), and removal then fails with a
 /// sharing violation. On a CI runner Defender held one for over a second.
 fn patiently(remove: impl Fn() -> std::io::Result<()>) {
+    patiently_within(5_000, remove);
+}
+
+/// [`patiently`] with its waiting budget in milliseconds, so a test can give up sooner.
+fn patiently_within(budget_ms: u64, remove: impl Fn() -> std::io::Result<()>) {
     let mut pause = 25;
     let mut waited = 0;
     loop {
         match remove() {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound && waited < 5_000 => {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound && waited < budget_ms => {
                 std::thread::sleep(std::time::Duration::from_millis(pause));
                 waited += pause;
                 pause = (pause * 2).min(400);
@@ -986,5 +991,64 @@ mod tests {
         ];
         assert_eq!(explain(&lines), "[h264_nvenc @ 0x1] Cannot load libcuda.so.1");
         assert_eq!(explain(&[]), "no details were given");
+    }
+
+    /// A removal that fails with `kind` for its first `fails` calls, counting every call.
+    fn flaky(
+        fails: u32,
+        kind: std::io::ErrorKind,
+    ) -> (std::sync::Arc<std::sync::atomic::AtomicU32>, impl Fn() -> std::io::Result<()>) {
+        use std::sync::atomic::Ordering;
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let counted = calls.clone();
+        let remove = move || {
+            if counted.fetch_add(1, Ordering::SeqCst) < fails {
+                Err(std::io::Error::from(kind))
+            } else {
+                Ok(())
+            }
+        };
+        (calls, remove)
+    }
+
+    #[test]
+    fn a_locked_file_is_removed_once_it_is_let_go() {
+        use std::sync::atomic::Ordering;
+        // A killed FFmpeg's output stays locked for a moment on Windows.
+        let (calls, remove) = flaky(3, std::io::ErrorKind::PermissionDenied);
+        patiently(remove);
+        assert_eq!(calls.load(Ordering::SeqCst), 4);
+
+        // Already gone: nothing to wait for.
+        let (calls, remove) = flaky(u32::MAX, std::io::ErrorKind::NotFound);
+        patiently(remove);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // Locked for good: it gives up once the budget is spent rather than hang the job.
+        let (calls, remove) = flaky(u32::MAX, std::io::ErrorKind::PermissionDenied);
+        let started = std::time::Instant::now();
+        patiently_within(100, remove);
+        assert!(calls.load(Ordering::SeqCst) > 1);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    }
+
+    #[test]
+    fn cleanup_removes_the_partial_file_and_scratch_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let partial = dir.path().join(".clip.1a2b.part.mp4");
+        let scratch = dir.path().join("scratch");
+        std::fs::write(&partial, b"half a video").unwrap();
+        std::fs::create_dir_all(scratch.join("pass")).unwrap();
+        std::fs::write(scratch.join("pass").join("x264_2pass.log"), b"stats").unwrap();
+        let kept = dir.path().join("clip.mp4");
+        std::fs::write(&kept, b"the source").unwrap();
+        drop(Cleanup { partial: partial.clone(), scratch: Some(scratch.clone()) });
+        assert!(!partial.exists() && !scratch.exists());
+        assert!(kept.exists(), "only the job's own files go");
+
+        // A job that never wrote anything ends without waiting.
+        let started = std::time::Instant::now();
+        drop(Cleanup { partial, scratch: Some(scratch) });
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
 }

@@ -64,3 +64,17 @@ impl<T> IoContext<T> for std::io::Result<T> {
         self.map_err(|e| Error::io(context, e))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_leads_and_the_cause_is_kept() {
+        let err = std::fs::read("/no/such/sub20/file").ctx("could not read the bench").unwrap_err();
+        let text = err.to_string();
+        assert!(text.starts_with("could not read the bench: "), "{text}");
+        let source = std::error::Error::source(&err).expect("the io error is the source");
+        assert_eq!(source.downcast_ref::<std::io::Error>().unwrap().kind(), std::io::ErrorKind::NotFound);
+    }
+}

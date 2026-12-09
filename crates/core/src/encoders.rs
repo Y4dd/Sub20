@@ -169,4 +169,15 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), CATALOG.len());
     }
+
+    #[test]
+    fn encoders_are_described_for_people() {
+        assert_eq!(describe("hevc_nvenc"), "HEVC, NVIDIA NVENC");
+        assert_eq!(describe("h264_mf"), "H.264, Windows Media Foundation");
+        assert_eq!(describe("libsvtav1"), "AV1, CPU (SVT-AV1)");
+        assert_eq!(describe("libaom-av1"), "AV1, CPU (libaom)");
+        // One FFmpeg has and the catalog doesn't: its own name.
+        assert_eq!(describe("h264_v4l2m2m"), "h264_v4l2m2m");
+        assert!(NEVER_AUTOMATIC.iter().all(|name| find(name).is_some()));
+    }
 }

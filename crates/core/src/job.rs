@@ -284,3 +284,90 @@ impl JobEvent {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// `src/lib/types.ts` mirrors these by hand: the event's tag and camelCase fields are what it reads.
+    #[test]
+    fn events_serialize_as_the_window_reads_them() {
+        let progress = JobEvent::Progress {
+            id: "a".into(),
+            phase: Phase::Encoding,
+            percent: 50.0,
+            speed: None,
+            eta_seconds: Some(3.0),
+            out_bytes: 7,
+        };
+        assert_eq!(
+            serde_json::to_value(&progress).unwrap(),
+            json!({ "type": "progress", "id": "a", "phase": "encoding", "percent": 50.0, "speed": null, "etaSeconds": 3.0, "outBytes": 7 })
+        );
+        let queued = JobEvent::Queued { id: "b".into(), input: "/v/clip.mp4".into(), origin: Origin::Watch };
+        assert_eq!(
+            serde_json::to_value(&queued).unwrap(),
+            json!({ "type": "queued", "id": "b", "input": "/v/clip.mp4", "origin": "watch" })
+        );
+        let retry = JobEvent::Retry { id: "c".into(), attempt: 2, over_percent: 4.5, video_kbps: 900 };
+        assert_eq!(
+            serde_json::to_value(&retry).unwrap(),
+            json!({ "type": "retry", "id": "c", "attempt": 2, "overPercent": 4.5, "videoKbps": 900 })
+        );
+        assert_eq!(
+            serde_json::to_value(JobEvent::Canceled { id: "d".into() }).unwrap(),
+            json!({ "type": "canceled", "id": "d" })
+        );
+        let done = JobEvent::Done {
+            id: "e".into(),
+            result: JobResult {
+                output: "/v/clip-20mb.mp4".into(),
+                size_bytes: 1,
+                original_bytes: 2,
+                duration: 3.0,
+                width: 4,
+                height: 5,
+                video_kbps: 6,
+                audio_kbps: 7,
+                encoder: "libx264".into(),
+                hardware: false,
+                fell_back_from: Some("h264_nvenc".into()),
+                attempts: 2,
+                elapsed_seconds: 8.0,
+                target_mb: Some(20.0),
+                replaced_original: false,
+            },
+        };
+        assert_eq!(
+            serde_json::to_value(&done).unwrap(),
+            json!({ "type": "done", "id": "e", "result": {
+                "output": "/v/clip-20mb.mp4", "sizeBytes": 1, "originalBytes": 2, "duration": 3.0, "width": 4, "height": 5,
+                "videoKbps": 6, "audioKbps": 7, "encoder": "libx264", "hardware": false, "fellBackFrom": "h264_nvenc",
+                "attempts": 2, "elapsedSeconds": 8.0, "targetMb": 20.0, "replacedOriginal": false,
+            } })
+        );
+    }
+
+    /// Profiles and the last options are saved as JSON: an older file, missing newer fields, still loads.
+    #[test]
+    fn saved_options_missing_fields_take_the_defaults() {
+        assert_eq!(serde_json::from_value::<EncodeOptions>(json!({})).unwrap(), EncodeOptions::default());
+        let old: EncodeOptions =
+            serde_json::from_value(json!({ "codec": "hevc", "effort": "p5", "targetMb": 50.0 })).unwrap();
+        assert_eq!((old.codec, old.effort, old.target_mb), (Codec::Hevc, Effort::P5, 50.0));
+        assert!(old.mix_audio, "a profile from before mixing gets it on");
+        assert_eq!(old.audio, EncodeOptions::default().audio);
+    }
+
+    #[test]
+    fn effort_and_tune_keep_their_order_and_names() {
+        // `index` picks from per-effort preset tables, slowest last.
+        let all = [Effort::P1, Effort::P2, Effort::P3, Effort::P4, Effort::P5, Effort::P6, Effort::P7, Effort::Max];
+        assert_eq!(all.map(Effort::index), [0, 1, 2, 3, 4, 5, 6, 7]);
+        // FFmpeg's `-tune` takes the same words the settings file stores.
+        for tune in [Tune::Hq, Tune::Ll, Tune::Ull, Tune::Lossless] {
+            assert_eq!(serde_json::to_value(tune).unwrap(), json!(tune.id()));
+        }
+    }
+}

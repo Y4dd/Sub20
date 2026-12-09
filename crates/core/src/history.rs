@@ -174,4 +174,65 @@ mod tests {
         reopened.remove("new").unwrap();
         assert!(reopened.list().is_empty());
     }
+
+    fn with_output(id: &str, output: &str) -> Entry {
+        let mut e = entry(id, now());
+        e.result.output = PathBuf::from(output);
+        e
+    }
+
+    #[test]
+    fn a_cut_points_only_its_own_entries_at_the_cut_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        let history = History::open(path.clone());
+        history.add(with_output("a", "/videos/a-20mb.mp4")).unwrap();
+        history.add(with_output("b", "/videos/b-20mb.mp4")).unwrap();
+        let cut = crate::cut::Cut {
+            // Both kept (the bin refused), so the cut took a free name beside it.
+            output: PathBuf::from("/videos/a-20mb-2.mp4"),
+            size_bytes: 4_000_000,
+            duration: 12.5,
+            start: 3.0,
+            note: Some("the bin refused".into()),
+        };
+        history.cut(Path::new("/videos/a-20mb.mp4"), &cut).unwrap();
+
+        // Saved, so it holds after a restart.
+        let reopened = History::open(path);
+        let a = reopened.list().into_iter().find(|e| e.id == "a").unwrap();
+        assert_eq!(a.result.output, PathBuf::from("/videos/a-20mb-2.mp4"));
+        assert_eq!((a.result.size_bytes, a.result.duration, a.trimmed), (4_000_000, 12.5, true));
+        let b = reopened.list().into_iter().find(|e| e.id == "b").unwrap();
+        assert_eq!(b.result, with_output("b", "/videos/b-20mb.mp4").result);
+        assert!(!b.trimmed);
+
+        // A file no entry names changes nothing.
+        let before = reopened.list();
+        reopened.cut(Path::new("/videos/elsewhere.mp4"), &cut).unwrap();
+        assert_eq!(reopened.list(), before);
+    }
+
+    #[test]
+    fn a_rename_follows_the_file_and_survives_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        let history = History::open(path.clone());
+        history.add(with_output("a", "/videos/a-20mb.mp4")).unwrap();
+        history.retarget(Path::new("/videos/a-20mb.mp4"), Path::new("/videos/the play.mp4")).unwrap();
+        assert_eq!(History::open(path).list()[0].result.output, PathBuf::from("/videos/the play.mp4"));
+    }
+
+    #[test]
+    fn a_damaged_file_opens_empty_and_clear_is_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        std::fs::write(&path, "[{\"id\": broken").unwrap();
+        let history = History::open(path.clone());
+        assert!(history.list().is_empty());
+
+        history.add(entry("a", now())).unwrap();
+        history.clear().unwrap();
+        assert!(History::open(path).list().is_empty());
+    }
 }
