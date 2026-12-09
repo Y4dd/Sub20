@@ -343,12 +343,14 @@ CLAUDE.md's one design round per phase. Phase 4 doesn't change the window, so th
 - **Automated:** the gate.
 - **Manual:** none. A fix task with a taste result adds one taste step, about 3 minutes.
 
-### P4-T9: Issue #2: the number and path helpers' tests
+### P4-T9: Issue #2: the number and path helpers' tests [done 2026-12-09]
 **Depends on:** none. **Model:** Sonnet.
 
 GitHub issue #2 (a `good first issue`), taken into the plan by the owner (2026-12-09) after forsakenhug's comment. Add tests to `src/lib/format.test.ts` for `plain`, `sizeParts`, `sizeName`, `megabytes`, `bitrate`, `resolution`, `plural`, `baseName`, `folderOf` and `engineOf`, as the issue lists, and pin today's behaviour where it reads oddly instead of changing it: `sizeParts` shows GB only at whole multiples of 1024 MB while `megabytes` switches at 1000 MB, and `folderOf('clip.mp4')` returns the name itself (no caller passes a bare name; a `shortcut:` comment says so). Credit forsakenhug's findings in the commit body, and close the issue with `Closes #2`. If a pull request for #2 arrives first, review it against this brief instead.
 
 **Acceptance.** Automated: the tests, under `npm run check`. Manual: none.
+
+**Built:** 2026-12-09. 16 tests in `src/lib/format.test.ts` for the ten helpers; each pins today's behaviour and none changes a function. Pinned oddities: `sizeParts` says GB only at whole multiples of 1024 MB while `megabytes` says GB from 1000 MB; `folderOf` returns a bare name or a root file unchanged; `bitrate(999.6)` reads "1000 kbps"; `baseName` of a path ending in a slash is empty. `folderOf` has no caller today (the review's grep), so its `shortcut:` comment says nothing calls it rather than that callers pass absolute paths. No pull request for #2 arrived first, and nothing was posted on the issue.
 
 ---
 

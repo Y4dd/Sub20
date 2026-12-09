@@ -119,6 +119,7 @@ export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
+// shortcut: a bare name or a file at the root comes back unchanged; nothing calls this today, so give a future caller an absolute path or make it return "" or "/".
 export function folderOf(path: string): string {
   const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return index > 0 ? path.slice(0, index) : path;
