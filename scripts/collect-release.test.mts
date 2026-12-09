@@ -66,13 +66,15 @@ describe('collect-release', () => {
       for (const [target, files] of Object.entries(BUNDLES)) {
         const targetDir = join(work, `target-${flavor}`)
         for (const file of files) {
-          const path = join(targetDir, target, 'release', 'bundle', file)
+          // The download without FFmpeg is collected from a folder set aside, as release.yml does.
+          const path = join(targetDir, target, 'release', flavor === 'lean' ? 'bundle-lean' : 'bundle', file)
           mkdirSync(dirname(path), { recursive: true })
           writeFileSync(path, `${flavor} ${file}`)
           writeFileSync(`${path}.sig`, `signature of ${flavor} ${file}\n`)
         }
         const out = join(work, 'artifacts', `${target}-${flavor}`)
-        execFileSync(process.execPath, [script, 'collect', '--target', target, '--flavor', flavor, '--out', out], {
+        const aside = flavor === 'lean' ? ['--bundle', join(targetDir, target, 'release', 'bundle-lean')] : []
+        execFileSync(process.execPath, [script, 'collect', '--target', target, '--flavor', flavor, ...aside, '--out', out], {
           env: { ...process.env, CARGO_TARGET_DIR: targetDir },
           stdio: 'pipe',
         })

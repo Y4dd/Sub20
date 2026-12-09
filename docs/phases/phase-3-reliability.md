@@ -223,7 +223,7 @@ Plan 3's 3.6.
 - **Automated:** each fix's test.
 - **Manual:** none. A fix that only hardware can show joins T6's sitting, or the next phase's if T6's has passed.
 
-### P3-T8: Sign the Windows installer
+### P3-T8: Sign the Windows installer [built 2026-12-09, waiting on SignPath]
 **Depends on:** none. **Model:** Opus.
 
 Plan 3's 3.8. **Needs SignPath's answer.** The policy page (`site/src/pages/code-signing/`) exists.
@@ -245,6 +245,44 @@ A release tag stays the owner's.
 - **Automated:** the order test; a run of `release.yml` by hand that builds without the secrets and skips signing.
 - **After the grant:** the owner tags a 0.9.x. Its installer shows SignPath Foundation as publisher, and a 0.9.x install updates to it. This is a step in Phase 4's release sitting.
 - **Manual:** none in this phase.
+
+**Built** (the wiring, switched off; the credit and the SmartScreen text wait for the grant):
+- **How it signs:** `release.yml`'s Windows job signs through SignPath's own action (`signpath/github-action-submit-signing-request`, v3.2), which signs a GitHub Actions artifact. A request can't be made from inside Tauri's bundler, so `bundle.windows.signCommand` was not used. The order:
+  1. Compile.
+  2. Stamp `sub20.exe` as the NSIS build's.
+  3. Sign it and put it back.
+  4. Package the download without FFmpeg, and set its bundle folder aside as `bundle-lean`.
+  5. Package the download with FFmpeg.
+  6. Sign both installers in one request.
+  7. Make each updater `.sig` again from the signed installer: `tauri signer sign --app-version`, because Tauri 2.12 binds the version into the signature's trusted comment, as `tauri bundle` does.
+  8. Collect.
+- **Why the stamp (the review's catch):**
+  - `tauri bundle` writes the package type into the program (`patch_binary`: `__TAURI_BUNDLE_TYPE_VAR_UNK` becomes `…_NSS`) before packing it, which would break a signature made before.
+  - So the step writes the same stamp before signing. The bundler then finds no marker, warns, and leaves the bytes alone. The program reads `bundle_type()` as NSIS, as today's releases do.
+  - This was tried on a copy of a local build: one marker, stamped, and a second run refuses.
+  - `--no-binary-patching` was the other way. It would leave `bundle_type()` unset on Windows, which Sub20 doesn't read there, but the stamp keeps the program as it is.
+- **Two approvals per release** on SignPath, the program and then the installers. Each step waits up to an hour.
+- **`collect-release.mjs collect`** takes `--bundle` for the folder set aside.
+- **Switched off:** each signing step runs only on Windows with the `SIGNPATH_API_TOKEN` secret (the job's `SIGNING`). Without it a notice says the downloads aren't code-signed.
+- **The token reaches only the two steps that sign.** It isn't in the job's env, where `npm ci`, every `build.rs` and the other actions would see it. The organisation, project and policy are the variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_POLICY_SLUG`.
+- **Pinned:** SignPath's action is pinned to a commit, since it is handed the API token.
+- **The test:** `scripts/release-signing.test.mts` checks:
+  - the step order;
+  - that nothing is collected before the `.sig` is remade;
+  - `--app-version`;
+  - the Windows-and-token condition on every signing step;
+  - that the token goes only to the steps that sign;
+  - that the stamp comes before signing;
+  - the pin.
+
+  Moving the re-signing step before packaging, or dropping `--app-version`, fails it. `collect-release.test.mts` now collects the lean download through `--bundle`.
+- **Checked by hand:** `signer sign` overwrites an existing `.sig`, and writes `version:` into its trusted comment. This was tried with a throwaway key in a scratch folder, never the updater key.
+- **Unverified until the grant:**
+  - **SignPath's artifact configuration.** The owner sets it up on SignPath: a zip whose `.exe` files are Authenticode-signed, returned with its folders as sent (`sub20.exe`, and `bundle-lean/nsis/…` and `bundle/nsis/…`).
+  - **Whether its signature carries the product name and version** SignPath requires.
+  - **One artifact configuration for two requests:** both requests use the project's default configuration (no `artifact-configuration-slug`), so it must fit both zips: `sub20.exe` at the root, and installers two folders down.
+- **Also after the grant:** the release notes' line "Windows warns the first time you open Sub20, because it isn't code-signed yet" (`guide()` in `collect-release.mjs`) changes with the README and the site, or the first signed release says something false.
+- **`shortcut:` left unsigned:** the NSIS uninstaller inside each installer and the FFmpeg sidecars in the full one. Sign them through `signCommand` with SignPath's API if SmartScreen or SignPath asks.
 
 ---
 

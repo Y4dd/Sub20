@@ -3,7 +3,7 @@
 // checksum list need to know about them.
 //
 // Usage:
-//   node scripts/collect-release.mjs collect --target <triple> --flavor full|lean --out <dir>
+//   node scripts/collect-release.mjs collect --target <triple> --flavor full|lean [--bundle <dir>] --out <dir>
 //   node scripts/collect-release.mjs manifest --version <x.y.z> --in <dir> --out <dir>
 //   node scripts/collect-release.mjs notes --version <x.y.z>
 //
@@ -17,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -43,6 +43,7 @@ const { values: args } = parseArgs({
     version: { type: "string" },
     in: { type: "string" },
     out: { type: "string" },
+    bundle: { type: "string" },
   },
 });
 
@@ -56,7 +57,8 @@ function collect() {
   if (!target || !out || !["full", "lean"].includes(flavor)) fail("collect needs --target, --flavor full|lean and --out.");
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   const targetDir = process.env.CARGO_TARGET_DIR ?? join(root, "target");
-  const bundle = join(targetDir, target, "release", "bundle");
+  // --bundle names a bundle folder set aside (release.yml keeps the download without FFmpeg in bundle-lean).
+  const bundle = args.bundle ? resolve(args.bundle) : join(targetDir, target, "release", "bundle");
   if (!existsSync(bundle)) fail(`No bundle folder at ${bundle}. Build first.`);
 
   const name = flavor === "lean" ? "Sub20-without-FFmpeg" : "Sub20";

@@ -7,6 +7,14 @@ name: Release
 # Run it by hand (Actions → Release → Run workflow) to build everything
 # without a release: the installers are kept on the run for a week.
 #
+# Windows downloads are code-signed through SignPath Foundation once the
+# SIGNPATH_API_TOKEN secret and the SIGNPATH_ORGANIZATION_ID,
+# SIGNPATH_PROJECT_SLUG and SIGNPATH_POLICY_SLUG variables exist; until then
+# the signing steps skip themselves and say so. Each signing request is
+# approved by hand on SignPath, two per release: the program, then both
+# installers. Authenticode comes before the updater's .sig, which covers the
+# installer's bytes (scripts/release-signing.test.mts keeps that order).
+#
 # A tag builds only from a commit CI passed on, or prose CI skips after one
 # (scripts/ci-passed.mjs, which waits for a run still going); a run by hand
 # only warns.
@@ -81,6 +89,8 @@ jobs:
     env:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Whether to sign, without handing the token itself to every step.
+      SIGNING: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -118,11 +128,55 @@ jobs:
       - name: Compile
         run: npx tauri build --target ${{ matrix.target }} --no-bundle --config src-tauri/tauri.release.conf.json
 
+      - name: Code signing
+        if: runner.os == 'Windows' && env.SIGNING != 'true'
+        run: echo "::notice::No SIGNPATH_API_TOKEN secret, so the Windows downloads are not code-signed."
+
+      # The program is signed before it is packed into either installer. tauri bundle would
+      # write the package type into it (patch_binary), breaking the signature; stamped here
+      # first, the bundler finds nothing to patch and leaves the signed bytes alone.
+      - name: Stamp the program as the NSIS build's
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs"), file = process.argv[1];
+            const data = fs.readFileSync(file), from = Buffer.from("__TAURI_BUNDLE_TYPE_VAR_UNK");
+            const at = data.indexOf(from);
+            if (at < 0 || data.indexOf(from, at + 1) >= 0) throw new Error("expected one bundle type marker in " + file);
+            Buffer.from("__TAURI_BUNDLE_TYPE_VAR_NSS").copy(data, at);
+            fs.writeFileSync(file, data);
+          ' target/${{ matrix.target }}/release/sub20.exe
+      - name: Hand the program to SignPath
+        id: program
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-program
+          path: target/${{ matrix.target }}/release/sub20.exe
+          retention-days: 1
+      - name: Sign the program
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.program.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600 # approved by hand
+          output-artifact-directory: signed/program
+      - name: Put the signed program in place
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        shell: bash
+        run: cp signed/program/sub20.exe target/${{ matrix.target }}/release/sub20.exe
+
       - name: Package the download without FFmpeg
         shell: bash
         run: |
           npx tauri bundle --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
-          node scripts/collect-release.mjs collect --target ${{ matrix.target }} --flavor lean --out upload/without-ffmpeg
+          # Set aside, so the download with FFmpeg starts from an empty bundle folder and both installers are signed in one request.
+          mv target/${{ matrix.target }}/release/bundle target/${{ matrix.target }}/release/bundle-lean
 
       - name: FFmpeg
         run: node scripts/fetch-ffmpeg.mjs ${{ matrix.target }}
@@ -130,9 +184,53 @@ jobs:
       - name: Package the download with FFmpeg
         shell: bash
         run: |
-          # Start from an empty bundle folder, so nothing is collected twice.
-          rm -rf "target/${{ matrix.target }}/release/bundle"
           npx tauri bundle --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}             --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.bundled.conf.json
+
+      - name: Hand the installers to SignPath
+        id: installers
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installers
+          path: |
+            target/${{ matrix.target }}/release/bundle-lean/nsis/*-setup.exe
+            target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+          retention-days: 1
+      - name: Sign the installers
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600 # approved by hand
+          output-artifact-directory: signed/installers
+      # The updater's .sig covers the installer's bytes, so it is made again from the signed file.
+      - name: Sign the updates again
+        if: runner.os == 'Windows' && env.SIGNING == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: |
+          release=target/${{ matrix.target }}/release
+          signed=0
+          for installer in signed/installers/bundle-lean/nsis/*-setup.exe signed/installers/bundle/nsis/*-setup.exe; do
+            into="$release/${installer#signed/installers/}"
+            cp "$installer" "$into"
+            npx tauri signer sign --app-version "$VERSION" "$into"
+            signed=$((signed + 1))
+          done
+          if [ "$signed" != 2 ]; then
+            echo "::error::Expected two signed installers back from SignPath, got $signed."
+            exit 1
+          fi
+
+      - name: Collect the downloads
+        shell: bash
+        run: |
+          node scripts/collect-release.mjs collect --target ${{ matrix.target }} --flavor lean --bundle target/${{ matrix.target }}/release/bundle-lean --out upload/without-ffmpeg
           node scripts/collect-release.mjs collect --target ${{ matrix.target }} --flavor full --out upload/full
 
       - name: Upload to the draft
