@@ -145,12 +145,36 @@ One `impeccable` audit of the window after this phase's fixes, at most three fix
 - **Backlog:** its other three P3s, and the drop ring (already there from P2-T6's review) until its task lands.
 - **Phase 2's fixes held:** the focus rings, the progress, the rows that hold still and the FFmpeg screen.
 
-### P2-T10: The status line speaks only when something changes
+### P2-T10: The status line speaks only when something changes [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 The P2-T9 audit's finding 1 (`docs/critique/audit-phase-2.md`): the stage's `aria-live` status line announces every progress tick, about twice a second, and the whole plan on each handle step. The live region says only changes of state: waiting, started on which encoder, compressed again, the CPU took over, done with its size, failed with its cause. The figures leave it (the dock's `progressbar` carries the number), and the plan row is announced once when a drag ends. Use `impeccable` (`harden`). A spec counts the live region's changes during a mock compress and a handle nudge.
 
 **Acceptance.** Automated: the spec. Manual: none.
+
+**Built:**
+- **The visible status line is no longer live.** A visually hidden `aria-live="polite"` line beside it (`Stage.svelte`, `spoken`) says what it says, in words and without figures:
+  - waiting;
+  - reading;
+  - compressing on which encoder;
+  - compressed again;
+  - the CPU took over;
+  - finishing;
+  - done with its size;
+  - the failure's own words.
+- **The figures leave it.** The percent and the time left are in the dock's progress bar.
+- **The plan, a refusal and what a cut keeps** are said 800 ms after they stop changing (`SETTLE_MS`), so a drag or a run of arrow keys is said once.
+  - They are said only after the trim, the cut or the options have changed since they were last said (`asked`), so a plan arriving a moment after a clip opens isn't read out, and putting a trim back is.
+  - A change of status says its words at once, a plan included, and waits for a plan still being made: a cancel ("Canceled. 1 min 12 s, …"), Compress again and Try again.
+  - A clip just shown says nothing: its row and heading name it.
+  - `shortcut:` a plan slower than the 800 ms (Lite probing its GPU) may be said stale, then right.
+- **The spec** (`flows.spec.mts`, "what a screen reader hears") watches the live line during a run:
+  - nothing on load;
+  - one sentence for five arrow steps on a handle;
+  - the plan again after Keep all of it;
+  - at most six sentences for a whole mock compress, with no percent or time left, ending on "Done: 19.4 MB, down from 612 MB.";
+  - the plan at once after Compress again, and "Canceled." at once after Cancel.
+- **Other specs touched.** The ten spec lookups that waited for status text (`too small`, `down from`, `Compressing on the`) now look inside `.status`, since the hidden line says the same words.
 
 ### P2-T11: Theming drift: the drop ring, the colours over the video, the radii
 **Depends on:** P2-T10 (both change `Stage.svelte`). **Model:** Opus.

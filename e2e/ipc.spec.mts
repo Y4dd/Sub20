@@ -97,6 +97,6 @@ test("job events that beat compress's reply are kept until the ids are known", {
   await emit(page, "opened", [CLUTCH]);
   await page.getByLabel("Start time").waitFor();
   await page.getByRole("button", { name: /^Compress/ }).click();
-  await page.getByText(/down from 248 MB/).waitFor({ timeout: 10_000 });
+  await page.locator(".status").getByText(/down from 248 MB/).waitFor({ timeout: 10_000 });
   await page.close();
 });

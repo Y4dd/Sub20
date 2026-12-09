@@ -144,11 +144,11 @@ describe("a clip from bench to Discord", () => {
     await shot(page, "trimmed");
 
     await page.getByRole("button", { name: /^Compress/ }).click();
-    await page.getByText(/^Compressing on the/).waitFor();
+    await page.locator(".status").getByText(/^Compressing on the/).waitFor();
     await page.getByRole("button", { name: "Cancel all" }).waitFor();
     await shot(page, "compressing");
 
-    await page.getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
+    await page.locator(".status").getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
     await page.getByRole("button", { name: /^Copy/ }).waitFor();
     await shot(page, "done");
 
@@ -162,7 +162,7 @@ describe("a clip from bench to Discord", () => {
     await shot(page, "cut");
     await page.getByRole("button", { name: "Cut", exact: true }).click();
     await keeps.waitFor({ state: "detached" });
-    await page.getByText(/down from 612 MB/).waitFor();
+    await page.locator(".status").getByText(/down from 612 MB/).waitFor();
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -175,7 +175,7 @@ describe("a clip from bench to Discord", () => {
     await shot(page, "size-picker");
     await page.getByLabel("Another size in MB").fill("0.2");
     await page.keyboard.press("Enter");
-    await page.getByText(/too small/).waitFor();
+    await page.locator(".status").getByText(/too small/).waitFor();
     assert.match(await status(page), /0\.2 MB is too small for 72 seconds of video: it holds 22 seconds at most\. Trim it shorter or raise the size\./);
     await shot(page, "refused");
     assert.deepEqual(errors, []);
@@ -245,7 +245,7 @@ describe("the clip list", () => {
     await page.locator('button[aria-haspopup="dialog"]').click();
     await page.getByLabel("Another size in MB").fill("0.2");
     await page.keyboard.press("Enter");
-    await page.getByText(/too small/).waitFor();
+    await page.locator(".status").getByText(/too small/).waitFor();
     await page.keyboard.press("Escape");
     const count = page.locator("aside .count");
     await count.filter({ hasText: "too long" }).waitFor();
@@ -316,6 +316,63 @@ describe("the sheets", () => {
       await page.close();
     });
   }
+});
+
+describe("what a screen reader hears", () => {
+  // The stage's live region says changes of state, never the figures that move twice a second,
+  // and the plan once the handles rest (P2-T9's audit, finding 1).
+  test("the status line speaks only when something changes", { timeout: 60_000 }, async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.evaluate(() => {
+      const live = document.querySelector(".stage [aria-live], [aria-live].unseen")!;
+      const said: string[] = ((window as any).said = []);
+      new MutationObserver(() => {
+        const words = live.textContent!.trim();
+        if (words && said.at(-1) !== words) said.push(words);
+      }).observe(live, { subtree: true, childList: true, characterData: true });
+    });
+    const said = () => page.evaluate(() => [...(window as any).said] as string[]);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await said(), [], "nothing is said when a clip is shown");
+
+    const handle = page.getByRole("slider", { name: "Start of the part to keep" });
+    await handle.focus();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("ArrowRight");
+      await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(1500);
+    const trimmed = await said();
+    assert.equal(trimmed.length, 1, `five steps, said: ${JSON.stringify(trimmed)}`);
+    assert.match(trimmed[0], /of 1 min 12 s, 1080p, H\.264, [\d.]+ Mbps\. Should look/);
+
+    // Back where it started: said too, though the trim is the one the clip was shown with.
+    await page.locator(".status").getByRole("button", { name: "Keep all of it" }).click();
+    await page.waitForTimeout(1500);
+    assert.match((await said()).at(-1)!, /^1 min 12 s, 1080p, /);
+
+    const before = (await said()).length;
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.locator(".status").getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(300);
+    const compressed = (await said()).slice(before);
+    assert.ok(compressed.length <= 6, `said ${compressed.length} times: ${JSON.stringify(compressed)}`);
+    assert.ok(compressed.some((words) => /^Compressing on the /.test(words)), JSON.stringify(compressed));
+    assert.ok(!compressed.some((words) => /%|left/.test(words)), `a figure was said: ${JSON.stringify(compressed)}`);
+    assert.match(compressed.at(-1)!, /^Done: [\d.]+ MB, down from 612 MB\.$/);
+
+    // Compress again and Cancel change the state with no trim: each is said at once.
+    await page.locator(".status").getByRole("button", { name: "Compress again" }).click();
+    await page.waitForTimeout(300);
+    assert.match((await said()).at(-1)!, /^1 min 12 s, 1080p, /);
+    await page.getByRole("button", { name: /^Compress 1 video/ }).click();
+    await page.locator(".status").getByRole("button", { name: "Cancel" }).click();
+    await page.waitForTimeout(300);
+    assert.match((await said()).at(-1)!, /^Canceled\. 1 min 12 s, /);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });
 
 describe("keyboard only", () => {

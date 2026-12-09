@@ -211,6 +211,87 @@
     download: { icon: "download", label: "Download", done: "Downloaded" },
   } as const;
   const hand = $derived(handOff[app.handOff]);
+
+  // What a screen reader hears from the status line: its changes of state, never its figures,
+  // which move twice a second (the dock's progress bar carries the number). `settles` marks what
+  // a trim changes (the plan, a refusal, what a cut keeps): it is said once the handles rest.
+  const spoken = $derived.by((): { words: string; settles: boolean } => {
+    const now = (words: string) => ({ words, settles: false });
+    const settled = (words: string) => ({ words, settles: true });
+    if (clip.status === "queued") return now("Waiting for its turn.");
+    if (clip.status === "running") {
+      const cpu = clip.fallback ? " The graphics card could not do this one, so the CPU took over." : "";
+      if (clip.phase === "analyzing" || !clip.encoder) return now("Reading the video." + cpu);
+      if (clip.phase === "finalizing") return now("Finishing the file." + cpu);
+      if (clip.retries > 0) return now("Came out too big, so it is being compressed again." + cpu);
+      if (clip.phase === "analysis") return now("Studying the video, first of two passes." + cpu);
+      return now(`Compressing on the ${engineOf(clip.encoder)}.` + cpu);
+    }
+    if (clip.status === "done" && clip.result && onResult && clip.cutting) return now("Cutting the result.");
+    if (clip.status === "done" && clip.result && onResult && clip.cutPending) {
+      const kept = clip.cutEnd - clip.cutStart;
+      const bytes = (clip.result.sizeBytes * kept) / Math.max(0.001, clip.result.duration);
+      return settled(`A cut keeps ${span(kept)} of ${span(clip.result.duration)}, about ${megabytes(bytes)}, same quality.`);
+    }
+    if (clip.status === "done" && clip.result) {
+      return now(`Done: ${megabytes(clip.result.sizeBytes)}, down from ${megabytes(clip.result.originalBytes)}.`);
+    }
+    if (clip.status === "failed") return now(clip.error ?? "It failed.");
+    if (clip.planError) return settled(clip.planError);
+    if (clip.plan) {
+      const look = app.options.audioOnly
+        ? `sound only, about ${megabytes(clip.plan.expectedBytes)}`
+        : `${resolution(clip.plan.width, clip.plan.height)}, ${CODEC_LABEL[app.options.codec]}, ${bitrate(clip.plan.videoKbps)}. ${LOOK[clip.plan.quality]}`;
+      return settled(`${clip.status === "canceled" ? "Canceled. " : ""}${span(clip.kept)}${clip.trimmed ? ` of ${span(clip.duration)}` : ""}, ${look}.`);
+    }
+    return now("");
+  });
+
+  /** How long the handles rest before the plan is said. */
+  const SETTLE_MS = 800;
+  // What a trim or a choice changes: the plan is said once one of them has, or the status has.
+  const asked = $derived(JSON.stringify([clip.start, clip.end, clip.cutStart, clip.cutEnd, app.options]));
+  let said = $state("");
+  let saying: Clip | null = null;
+  let askedThen = "";
+  let statusThen = "";
+  // A status changed, and its words (a plan still being made, after Compress again) are owed.
+  let owed = false;
+  $effect(() => {
+    const { words, settles } = spoken;
+    const status = clip.status;
+    // A clip just shown is named by its row and its heading: nothing is said until it changes,
+    // and its plan, which arrives a moment later, not until it is trimmed or the options change.
+    if (clip !== saying) {
+      saying = clip;
+      askedThen = untrack(() => asked);
+      statusThen = status;
+      owed = false;
+      said = "";
+      return;
+    }
+    if (status !== statusThen) {
+      statusThen = status;
+      owed = true;
+    }
+    // A change of state (canceled, Compress again, Try again) is said at once.
+    if (!settles || owed) {
+      said = words;
+      if (words) {
+        owed = false;
+        askedThen = untrack(() => asked);
+      }
+      return;
+    }
+    if (asked === askedThen) return;
+    // shortcut: the wait starts when the words first change, so a plan slower than SETTLE_MS
+    // (Lite probing its GPU) may be said once stale, then right; key it on the plan if that shows.
+    const wait = setTimeout(() => {
+      said = words;
+      askedThen = untrack(() => asked);
+    }, SETTLE_MS);
+    return () => clearTimeout(wait);
+  });
 </script>
 
 {#snippet transport()}
@@ -348,7 +429,8 @@
       />
     </label>
 
-    <div class="status" aria-live="polite">
+    <p class="unseen" aria-live="polite">{said}</p>
+    <div class="status">
       {#if clip.status === "queued"}
         Waiting for its turn.
         <button type="button" class="link" onclick={() => app.cancel(clip)}>Cancel</button>

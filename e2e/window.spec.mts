@@ -75,7 +75,7 @@ const FLAGS: [string, (page: import("playwright-core").Page) => Promise<unknown>
   // folder); arriving alone, it would join the demo clips without taking the selection.
   ["?clips&watch=bench-notice", (page) => page.getByRole("region", { name: "clutch-1v4-ranked.mp4" }).waitFor({ timeout: 30_000 })],
   // The results notice puts the finished clip on the bench.
-  ["?watch=notice", (page) => page.getByText(/down from/).waitFor({ timeout: 40_000 })],
+  ["?watch=notice", (page) => page.locator(".status").getByText(/down from/).waitFor({ timeout: 40_000 })],
   ["?noffmpeg", (page) => page.getByRole("button", { name: "Download FFmpeg" }).waitFor()],
   ["?noffmpeg=broken", (page) => page.getByRole("heading", { name: "FFmpeg won't start" }).waitFor()],
   [

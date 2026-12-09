@@ -28,12 +28,12 @@ const STATES: [string, string, (page: Page) => Promise<unknown>][] = [
     await page.locator('button[aria-haspopup="dialog"]').click();
     await page.getByLabel("Another size in MB").fill("0.2");
     await page.keyboard.press("Enter");
-    await page.getByText(/too small/).waitFor();
+    await page.locator(".status").getByText(/too small/).waitFor();
   }],
   ["done", "?clips", async (page) => {
     await page.getByLabel("Start time").waitFor();
     await page.getByRole("button", { name: /^Compress/ }).click();
-    await page.getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
+    await page.locator(".status").getByText(/down from 612 MB/).waitFor({ timeout: 40_000 });
   }],
   ...(["Settings", "History", "Keyboard"] as const).map((title): [string, string, (page: Page) => Promise<unknown>] => [title, "?clips", async (page) => {
     await page.getByLabel("Start time").waitFor();
