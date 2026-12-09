@@ -16,9 +16,8 @@ Lite, if its gate is still open (1.0 launches the desktop app alone).
 ## Tasks
 
 **Order:**
-- **Wave 1, now:** T2, T3 and T4 need nothing from Phase 3 or the owner to start. T1 follows as soon as the owner answers on the address; it is short.
+- **Wave 1, now:** T2, T3 and T4 need nothing from Phase 3 or the owner to start. (T1 was dropped: the address stays.)
 - **Wave 2, on inputs:**
-  - T5 once the owner has recorded the demo.
   - T6 once the testers' numbers are in, and the owner has answered on visits.
 - **Wave 3:**
   - T8 after T2, T5 and T6.
@@ -35,8 +34,7 @@ Lite, if its gate is still open (1.0 launches the desktop app alone).
   - T7 needs:
     - P3-T6's Arch pass, before the notes speak for Linux;
     - P3-T7's list of open reports, with no crash, over-limit or lost-file bug among them;
-    - P3-T8's answer from SignPath.
-  - T3's wording follows the same two answers, signing and Arch, before its drafts are final.
+  - T3's wording follows the Arch answer before its drafts are final. 1.0 ships unsigned (owner, 2026-12-09); signing comes in a 1.0.x if SignPath grants it.
 - **Check budget:** about 11 of 30 minutes, plus 3 if T8's fixes need a taste step.
   - **One hardware sitting (T7):** about 8 minutes.
   - **One taste step (T5):** about 3 minutes.
@@ -60,7 +58,7 @@ Lite, if its gate is still open (1.0 launches the desktop app alone).
   - `docs/backlog.md`: nothing in it is launch work. Its plan 6 lines feed T4's roadmap.
   - `docs/launch/` is not in this worktree. It is untracked in the main checkout, which holds only `beta-post.md`, so no other draft exists yet.
 
-### P4-T1: The address: Sub20 on a subdomain of amjad.sh
+### P4-T1: The address: Sub20 on a subdomain of amjad.sh [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Plan 5's 5.4. **Only if the owner still wants it:** the subdomain was set aside on 17 November 2026 (plan 1). If the answer is no, this task records it, moves 5.4 to the backlog and closes, and `y4dd.github.io/Sub20` stays the address for 1.0.
@@ -88,6 +86,8 @@ Plan 5's 5.4. **Only if the owner still wants it:** the subdomain was set aside 
   - `collect-release`'s test.
 - **Manual:** none.
 - **Timing:** before T3's drafts are final and before T7's release notes, which carry the address.
+
+**Result (owner, 2026-12-09):** no. `y4dd.github.io/Sub20` stays the address for 1.0; 5.4 goes to the backlog. Nothing was built.
 
 ### P4-T2: The write-up: hitting an exact file size with hardware encoders
 **Depends on:** none. **Model:** Opus.
@@ -172,13 +172,7 @@ It makes one set of calls per run and never polls, because of the API limit the 
 
 Plan 5's 5.1.
 
-**Needs the owner:** a recording of 20 to 30 seconds in the real window:
-1. a clip that is too large;
-2. two drags of the handles;
-3. Compress;
-4. Ctrl+V into Discord.
-
-The installed 0.9.6 predates Phase 2's window, so the agent builds a release test copy of `main` for it (P3-T6's recipe, its own identifier, its update check off). The owner records it themselves; no agent captures the screen.
+**An animation, not a recording** (owner, 2026-12-09): the demo is drawn from the window itself, the mock driven by the browser driver through the story (a clip that is too large, two drags of the handles, Compress, the result), captured frame by frame headlessly, so no one records a screen and no real Discord server shows. Its last beat, the clip arriving in a chat, is drawn as the site's `PayoffStory` chat is: the site's palette and fonts, never Discord's look. If a real Discord moment proves needed, the owner offers a throwaway server; ask first.
 
 **Built:**
 - **Two cuts, each compressed with Sub20 itself** (`cargo run -p sub20-core --example compress`):
@@ -200,7 +194,7 @@ The installed 0.9.6 predates Phase 2's window, so the agent builds a release tes
 ### P4-T6: Real numbers, quotes and visits on the site
 **Depends on:** P3-T7, P4-T5. **Model:** Opus.
 
-Plan 5's 5.2 and 5.5. **Needs Phase 3:** the testers' sizes before and after, and their words, with permission (plan 3's "ask each").
+Plan 5's 5.2 and 5.5. **Visits: none** (owner, 2026-12-09): the site keeps no analytics; GitHub's download counts (T4's `npm run stats`) are the measure. The counter half below is not built. **Needs Phase 3:** the testers' sizes before and after, and their words, with permission (plan 3's "ask each").
 
 **Numbers and quotes:** shown on the home page where it can carry them. None invented. If there are none, the page stays as it is, and this half closes with "none given".
 
@@ -221,7 +215,7 @@ A counter reverses CLAUDE.md's "No analytics, cookies or third-party requests" f
 - **Manual:** none.
 
 ### P4-T7: Release 1.0.0, and its sitting
-**Depends on:** P3-T6, P3-T7, P3-T8, P4-T1. **Model:** Opus.
+**Depends on:** P3-T6, P3-T7. **Model:** Opus.
 
 Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open crash, over-limit or lost-file bug.
 
@@ -244,7 +238,7 @@ Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open
   - every file is attached;
   - one `SHA256SUMS.txt` line is checked by hand;
   - `latest.json` points at this release.
-- **The owner publishes.** The site follows: plan 2's 2.8 found that the Pages deploy refuses a tag, so either the owner has added a `v*` rule to the `github-pages` environment, or Website is run by hand from `main` (Open questions).
+- **The owner publishes.** The site follows: plan 2's 2.8 found that the Pages deploy refuses a tag, so the agent adds a `v*` tag rule to the `github-pages` environment before the tag (owner, 2026-12-09: tags, not a run by hand).
 - **The agent checks the live site:** `download/` lists 1.0.0, and each link answers.
 
 **The sitting** (hardware and OS, about 8 minutes):
@@ -280,19 +274,14 @@ CLAUDE.md's one design round per phase. Phase 4 doesn't change the window, so th
 ---
 
 ## Open questions
-- **The address (T1):** is the subdomain of amjad.sh still wanted? It was set aside on 17 November 2026, and moving means a new Search Console property, with indexing starting over. If yes, should it move before 1.0, so the posts carry the final address?
-- **SignPath (T7):** does 1.0 wait for the grant, or go out unsigned and get signed in a 1.0.x? If the grant comes first, is 1.0.0 the first signed release, folding in P3-T8's signed 0.9.x?
-- **`docs/launch/`:** commit it? It is untracked in the main checkout and holds only `beta-post.md`, so task sessions can't see it. T3 commits its drafts unless you say otherwise.
-- **Visits (T6):** GoatCounter, Cloudflare Web Analytics, or none? A counter changes the site's "no analytics" decision.
-- **The demo (T5):** will you record it in a release test copy of `main` that an agent builds? And which Discord server and channel may show at its end, since names on screen go public?
-- **Testers (T6):** has anyone given sizes before and after, or permission to quote them?
-- **The routine (T4):** which of these do you want promised in public?
-  - issues answered in two days for a month;
-  - a release every two to four weeks;
-  - a public GitHub Project;
-  - five `good first issue`s.
-
-  May the agent open those issues and the Project with `gh`?
-- **The site after a release (T7):** add a `v*` tag rule to the `github-pages` environment, or run Website by hand after publishing?
-- **The phone videos (T3):** they need Lite. Drop the iPhone and Android scripts while its gate is open?
-- **Intel and AMD:** still unverified at 1.0 (carried from Phase 3). Is it enough that the posts say only NVIDIA was tried, and that the CPU takes over when an encoder fails?
+Answered by the owner, 2026-12-09:
+- **The address:** no; T1 dropped.
+- **SignPath:** 1.0 ships unsigned; the owner can't yet show the use SignPath asks for. Signing comes in a 1.0.x if granted.
+- **Visits:** none (see T6).
+- **`docs/launch/`:** committed.
+- **The demo (T5):** an animation drawn from the window, not a recording.
+- **Testers:** no numbers or quotes yet (T6 waits).
+- **The routine (T4):** promise issues answered in two days for a month, a public GitHub Project and five `good first issue`s; no release cadence. A worker may open the issues with `gh`; the Project is created on the owner's word.
+- **The site after a release (T7):** a `v*` tag rule on `github-pages`.
+- **The phone videos (T3):** dropped while Lite's gate is open.
+- **Intel and AMD:** the posts say only NVIDIA was tried, and that the CPU takes over when an encoder fails.

@@ -9,6 +9,8 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **19. The plan row and dock wrap badly at 900×620** (`ui.md` 9, 12). S.
 - **21. Write the as-built design differences into CLAUDE.md** (`ui.md`, "as built"): documentation only; the owner's call on each.
 
+**The address on a subdomain** (plan 5's 5.4, set aside again by the owner, 2026-12-09): `sub20.amjad.sh` in place of `y4dd.github.io/Sub20`. Moving restarts search indexing.
+
 **Plan 6, after 1.0** (archived `docs/plans/6-after-1.0.md`, 2026-12-08). Read there for detail; each becomes a task only when a phase takes it.
 - **Package managers** (6.1): winget, Scoop, Flathub, AUR, one at a time.
 - **Smaller things asked for or left over** (6.4).

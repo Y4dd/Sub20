@@ -45,6 +45,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md).
 - 2026-12-09: **Phase 2 built; Phase 3 planned** (8 tasks, from plans 3 and 7, the backlog and no GitHub issues). **Phase 3 skips its design round:** it changes almost no interface (T5's focus and `inert`), and Phase 2's audit (P2-T9) just ran.
 - 2026-12-09: **Discord's tiers checked** (owner, P2-T5): Free 20 MB, Nitro Basic 50 MB, Nitro 1 GB; server boosts give 50 MB at level 2 and 100 MB at level 3, so the "Server boost" preset becomes 100 MB and 500 MB goes (P2-T12). Phase 2's taste checks passed. No must-pass waits before Phase 3 now, so Phase 4 may be planned.
 - 2026-12-09: **Phase 4 planned** (8 tasks; the launch). P3-T6's Windows half passed (owner); its Arch half waits. Phase 4 keeps its design round (T8): it changes the site.
+- 2026-12-09: **Phase 4's questions answered** (owner): the address stays `y4dd.github.io/Sub20` (P4-T1 dropped, 5.4 to the backlog); **1.0 ships unsigned**, signing in a 1.0.x if SignPath grants it, so P3-T8 no longer holds Phase 3's close or 1.0; **no visit counter** on the site; the demo is an animation drawn from the window; the routine promises two-day answers for a month, a public Project and five good first issues, with no release cadence; the site deploys on `v*` tags; the phone videos wait for Lite; the posts say only NVIDIA was tried. `P3-T2 passes` (owner).
 
 ---
 
