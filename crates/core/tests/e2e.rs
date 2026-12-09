@@ -1154,3 +1154,243 @@ async fn an_hdr_clip_comes_out_in_ordinary_colour() {
         .iter()
         .any(|e| matches!(e, JobEvent::Log { line, .. } if line.contains("converted to ordinary colour"))));
 }
+
+/// How bright each quarter of the first frame is, top-left first then
+/// clockwise, as a player shows it (FFmpeg applies a display matrix when it
+/// decodes, as players do).
+async fn quarters(tools: &Tools, path: &Path) -> [f64; 4] {
+    let mut out = [0.0; 4];
+    for (i, (x, y)) in [("0", "0"), ("iw/2", "0"), ("iw/2", "ih/2"), ("0", "ih/2")].into_iter().enumerate() {
+        let mut cmd = tools.ffmpeg();
+        cmd.args(["-loglevel", "error", "-i"])
+            .arg(path)
+            .args(["-frames:v", "1", "-vf"])
+            .arg(format!("crop=iw/2:ih/2:{x}:{y},signalstats,metadata=print:file=-"))
+            .args(["-f", "null", "-"]);
+        let run = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
+        out[i] = run
+            .stdout
+            .lines()
+            .find_map(|l| l.strip_prefix("lavfi.signalstats.YAVG="))
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap();
+    }
+    out
+}
+
+/// Which quarter is the bright one.
+fn bright(quarters: [f64; 4]) -> usize {
+    (0..4).max_by(|&a, &b| quarters[a].total_cmp(&quarters[b])).unwrap()
+}
+
+/// A landscape recording with a white block in its top-left quarter, turned
+/// by a display matrix the way a phone held upright tags it. `then` is more
+/// filters after the block, `encode` the video codec's arguments; the
+/// rotation is put on with a stream copy.
+async fn make_turned(tools: &Tools, dir: &Path, name: &str, then: &str, encode: &[&str]) -> PathBuf {
+    let plain = dir.join(format!("plain-{name}"));
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1280x720:r=30:d=3"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=3"])
+        .arg("-vf")
+        .arg(format!("drawbox=x=0:y=0:w=640:h=360:color=white:t=fill{then}"))
+        .args(encode)
+        .args(["-c:a", "aac", "-shortest"])
+        .arg(&plain);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(120)).await.unwrap();
+    assert!(out.ok, "could not make the clip: {}", out.stderr);
+    let turned = dir.join(name);
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-display_rotation", "90", "-i"])
+        .arg(&plain)
+        .args(["-c", "copy"])
+        .arg(&turned);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
+    assert!(out.ok, "could not turn the clip: {}", out.stderr);
+    turned
+}
+
+/// The result stands the way the source is shown: portrait, with the white
+/// block in the same corner, and no display matrix left to turn it again.
+async fn stands_like_its_source(tools: &Tools, source: &Path, result: &Path) {
+    let shown = probe::probe(tools, source).await.unwrap();
+    let made = probe::probe(tools, result).await.unwrap();
+    assert!(shown.display_height > shown.display_width, "the source is shown upright: {shown:?}");
+    assert!(made.display_height > made.display_width, "the result is portrait too: {made:?}");
+    assert_eq!(made.rotation, 0, "the picture itself is turned, so nothing turns it twice");
+    let (want, got) = (quarters(tools, source).await, quarters(tools, result).await);
+    assert_eq!(bright(got), bright(want), "the white block is in the same corner: source {want:?}, result {got:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_turned_by_a_display_matrix_comes_out_upright() {
+    let Some(b) = bench().await else { return };
+    let input = make_turned(&b.tools, &b.root, "phone.mp4", "", &["-c:v", "libx264", "-preset", "ultrafast"]).await;
+    let info = probe::probe(&b.tools, &input).await.unwrap();
+    assert!(info.rotation == 90 || info.rotation == 270, "the clip carries a quarter turn: {info:?}");
+
+    // Scaled, as a real phone clip nearly always is: the planner's size must
+    // come from the shown picture, or a portrait clip comes out squashed.
+    let options = EncodeOptions {
+        target_mb: 2.0,
+        encoder: Some("libx264".into()),
+        auto_resolution: false,
+        max_short_side: Some(480),
+        ..EncodeOptions::default()
+    };
+    let (_, done) = b.engine.submit_and_wait(spec(&input, options));
+    let result = done.await.unwrap().expect("the turned clip should compress");
+    assert!(result.size_bytes <= 2 * MB);
+    assert!(result.width == 480 && result.height > 800, "scaled, still portrait: {}x{}", result.width, result.height);
+    stands_like_its_source(&b.tools, &input, &result.output).await;
+}
+
+/// When the brightest frame of a file is shown, in seconds.
+async fn brightest_at(tools: &Tools, path: &Path) -> f64 {
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-loglevel", "error", "-i"]).arg(path).args([
+        "-an",
+        "-vf",
+        "signalstats,metadata=print:file=-",
+        "-f",
+        "null",
+        "-",
+    ]);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(120)).await.unwrap().stdout;
+    let (mut at, mut best) = (f64::NAN, (f64::NAN, f64::MIN));
+    for line in out.lines() {
+        if let Some(time) = line.split_whitespace().find_map(|w| w.strip_prefix("pts_time:")) {
+            at = time.parse().unwrap_or(f64::NAN);
+        } else if let Some(y) = line.strip_prefix("lavfi.signalstats.YAVG=").and_then(|v| v.trim().parse::<f64>().ok())
+        {
+            if y > best.1 {
+                best = (at, y);
+            }
+        }
+    }
+    best.0
+}
+
+/// Each stream's own length in a file.
+async fn stream_lengths(tools: &Tools, path: &Path) -> Vec<(String, f64)> {
+    let mut cmd = tools.ffprobe();
+    cmd.args(["-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "csv=p=0"]).arg(path);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
+    out.lines()
+        .filter_map(|l| {
+            let (kind, seconds) = l.trim().split_once(',')?;
+            Some((kind.to_string(), seconds.parse().ok()?))
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_variable_frame_rate_clip_fits_and_its_sound_ends_with_the_picture() {
+    let Some(b) = bench().await else { return };
+    // A phone's variable frame rate: 60 fps for two seconds, then frames
+    // kept unevenly (two in three, then one in four), timestamps as they were.
+    // A white frame at 5 s marks the time: a frame rate spread evenly over the
+    // clip would move it to about 6.7 s.
+    let input = b.root.join("android.mp4");
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=60:d=8"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=8"])
+        .args([
+            "-vf",
+            "drawbox=c=white:t=fill:enable='between(t\\,5\\,5.01)',select='lt(n\\,120)+between(n\\,120\\,299)*not(eq(mod(n\\,3)\\,2))+gte(n\\,300)*not(mod(n\\,4))'",
+        ])
+        .args(["-fps_mode", "vfr", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20"])
+        .args(["-c:a", "aac", "-shortest"])
+        .arg(&input);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(120)).await.unwrap();
+    assert!(out.ok, "could not make the clip: {}", out.stderr);
+    let mut cmd = b.tools.ffprobe();
+    cmd.args([
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=r_frame_rate,avg_frame_rate",
+        "-of",
+        "csv=p=0",
+    ])
+    .arg(&input);
+    let rates = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
+    let (r, avg) = rates.trim().split_once(',').unwrap();
+    assert_ne!(r, avg, "the clip's frame rate varies");
+
+    let options = EncodeOptions { target_mb: 1.0, encoder: Some("libx264".into()), ..EncodeOptions::default() };
+    let (_, done) = b.engine.submit_and_wait(spec(&input, options));
+    let result = done.await.unwrap().expect("the variable-rate clip should compress");
+    assert!(result.size_bytes <= MB, "{} bytes is over the limit", result.size_bytes);
+
+    let of = |lengths: &[(String, f64)], kind: &str| lengths.iter().find(|(k, _)| k == kind).map(|(_, s)| *s).unwrap();
+    let (source, made) = (stream_lengths(&b.tools, &input).await, stream_lengths(&b.tools, &result.output).await);
+    let (video, audio) = (of(&made, "video"), of(&made, "audio"));
+    assert!(
+        (video - of(&source, "video")).abs() < 0.25,
+        "the picture lasts as long as the source's: {source:?}, {made:?}"
+    );
+    assert!((video - audio).abs() < 0.15, "sound and picture end together: {made:?}");
+    let (was, is) = (brightest_at(&b.tools, &input).await, brightest_at(&b.tools, &result.output).await);
+    assert!((was - 5.0).abs() < 0.02, "the source's white frame is at 5 s: {was}");
+    assert!((is - was).abs() < 0.1, "the white frame stays at 5 s, with the sound: {is}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turned_ten_bit_hlg_clip_comes_out_upright_in_ordinary_colour() {
+    let Some(b) = bench().await else { return };
+    let report = b.engine.hardware(false).await.unwrap();
+    if !report.tone_map || !report.works("libx265") {
+        skip("this FFmpeg lacks zscale or libx265");
+        return;
+    }
+    // An iPhone's kind: 10-bit HEVC in hybrid log-gamma, held upright.
+    let to_hlg =
+        ",zscale=tin=bt709:t=arib-std-b67:pin=bt709:p=bt2020:min=bt709:m=bt2020nc:rin=tv:r=tv,format=yuv420p10le";
+    let hlg = [
+        "-c:v",
+        "libx265",
+        "-crf",
+        "18",
+        "-x265-params",
+        "log-level=error",
+        "-tag:v",
+        "hvc1",
+        "-color_primaries",
+        "bt2020",
+        "-color_trc",
+        "arib-std-b67",
+        "-colorspace",
+        "bt2020nc",
+    ];
+    let input = make_turned(&b.tools, &b.root, "iphone.mov", to_hlg, &hlg).await;
+    let info = probe::probe(&b.tools, &input).await.unwrap();
+    assert_eq!(info.hdr, Some(sub20_core::probe::Hdr::Hlg), "{info:?}");
+    assert!(info.rotation == 90 || info.rotation == 270, "{info:?}");
+
+    let options = EncodeOptions { target_mb: 2.0, encoder: Some("libx264".into()), ..EncodeOptions::default() };
+    let (_, done) = b.engine.submit_and_wait(spec(&input, options));
+    let result = done.await.unwrap().expect("the HLG clip should compress");
+    assert!(result.size_bytes <= 2 * MB);
+    let mut cmd = b.tools.ffprobe();
+    cmd.args([
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=color_transfer,color_primaries,pix_fmt",
+    ])
+    .args(["-of", "csv=p=0"])
+    .arg(&result.output);
+    let tags = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
+    assert_eq!(tags.trim().trim_end_matches(','), "yuv420p,bt709,bt709", "the result is tagged as ordinary colour");
+    assert!(b
+        .events
+        .all()
+        .iter()
+        .any(|e| matches!(e, JobEvent::Log { line, .. } if line.contains("converted to ordinary colour"))));
+    stands_like_its_source(&b.tools, &input, &result.output).await;
+}

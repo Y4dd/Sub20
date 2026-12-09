@@ -56,7 +56,7 @@ Hold one lock across the choice and the rename, in `place` and in `rename`: a `s
   - Without the lock it failed 3 runs of 3 on the first round here; with it, it passes.
 - **The backlog line** is deleted. The review found the same race in `watch::put_away` moving originals into `processed/`, outside this brief; it is a new backlog line.
 
-### P3-T2: Real clips: the kinds the engine hasn't seen
+### P3-T2: Real clips: the kinds the engine hasn't seen [built 2026-12-09, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
@@ -89,6 +89,17 @@ Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
   - the iPhone and Android results pasted into Discord play on the desktop and on a phone;
   - an MP4 cut result plays from its cut start on a phone (CLAUDE.md, "Loose ends").
 - **Manual, taste, about 3 minutes:** the iPhone HDR result's colour against its source, by eye.
+
+**Built (before the files):** the owner's clips haven't come, so their rows in `record.md` and the Discord sitting wait in `docs/manual-tests/P3-T2.md`.
+- **Three generated cases** in `crates/core/tests/e2e.rs`:
+  - **A clip turned by a display matrix**, scaled to a 480 short side, since a real phone clip nearly always is. It comes out portrait, with no matrix left, and a white block stays in the same quarter of the picture.
+  - **A variable-frame-rate clip** (60 fps, then two frames in three, then one in four). It fits; its picture lasts as long as the source's, its sound ends with it, and a white frame at 5 s stays at 5 s. An evenly spread frame rate would move that frame to about 6.7 s, which the lengths alone can't catch.
+  - **A turned 10-bit HLG HEVC `.mov`**: read as HLG, tagged BT.709 and upright.
+  They pass here with FFmpeg 9.0; the engine needed no change.
+- **`scripts/record-clips.mts FOLDER [--mb 20] [--out DIR]`** runs the compress example's new `--json` mode over a folder and prints a `record.md` row per file: codec, size, frame rate and its mode, length, HDR, sound tracks, rotation, the result against the limit, encoder and attempts. Results go to a temp folder, never the clips' own. A crash still prints the rows already done.
+  - The frame-rate mode compares FFprobe's base and average rates (`shortcut:` noted in the script); unknown is "?", never "variable".
+  - Its formatting has unit tests, and it was run on generated clips of each kind.
+- **Manual step 3** (an MP4 cut on a phone) uses a generated clip with the time drawn on it, so it needs none of the owner's clips and can go in the next Discord sitting on its own.
 
 ### P3-T3: A long recording: memory, the estimate, Page Up and Page Down
 **Depends on:** none. **Model:** Opus.
