@@ -1,0 +1,85 @@
+---
+// The write-up (P4-T2): how Sub20 lands under a size with encoders that miss. Every figure is in
+// docs/plans/record.md or is a constant in crates/core/src (plan.rs, engine.rs); the phase file's
+// Built line lists each one with its source. Change a figure only with its source.
+import Doc from "../../layouts/Doc.astro";
+import { u, GITHUB } from "../../lib/site";
+
+const code = (path: string) => `${GITHUB}/blob/main/${path}`;
+---
+
+<Doc
+  title="Hitting an exact file size with hardware video encoders | Sub20"
+  description="How Sub20 keeps every result under a size limit when GPU encoders miss the bitrate they are given: a check after each encode, a lower retry, a smaller picture, and the CPU last. With the measurements."
+  heading="Hitting an exact file size with hardware video encoders"
+  lead="Sub20 makes one promise: every file it saves fits the size you picked, to the byte. Graphics card encoders are fast, but they treat a bitrate as a suggestion. This is how the app gets from a suggestion to a guarantee, with what was measured on the way."
+>
+  <h2>A size is a bitrate</h2>
+  <p>Discord's free limit is 20 MiB, 20,971,520 bytes. On 12 November 2026 a free account took a file of 20,971,000 bytes and refused one of 20,972,000, so the limit is that number and nothing rounder.</p>
+  <p>A file's size is its bitrate times its length, so the planner starts from <b>size in MB × 8192 ÷ seconds</b>. The exact figure would be 8388.6 kilobits per MB; using 8192 keeps about 2.3% back for the container. Sound gets at most 34% of that, stepped down to a floor of 24 kbps for Opus or 48 kbps for AAC, and the picture gets the rest.</p>
+  <p>If the picture would get under 24 kbps, the plan is refused before any work starts, with the length that would fit. A 2-hour video at 20 MB is refused with "it holds 37 minutes at most".</p>
+
+  <h2>Encoders miss</h2>
+  <p>Give an encoder an average bitrate and it aims for it, but the file it writes can land either side. To see by how much, each encoder's first attempt was run on 26 clip-and-size cases (seven game and desktop recordings and two generated clips, at 10, 20 and 50 MB) on an RTX 5070 Ti laptop GPU on 8 December 2026:</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Encoder</th><th scope="col">Over on the first try</th><th scope="col">Middle result</th><th scope="col">Largest</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>h264_nvenc</code> (GPU)</th><td>5 of 26</td><td>96.4%</td><td>106.6%</td></tr>
+        <tr><th scope="row"><code>hevc_nvenc</code> (GPU)</th><td>20 of 26</td><td>102.5%</td><td>109.7%</td></tr>
+        <tr><th scope="row"><code>av1_nvenc</code> (GPU)</th><td>19 of 26</td><td>101.8%</td><td>115.7%</td></tr>
+        <tr><th scope="row"><code>libx264</code> (CPU)</th><td>3 of 26</td><td>96.0%</td><td>103.5%</td></tr>
+        <tr><th scope="row"><code>libx265</code> (CPU)</th><td>5 of 26</td><td>98.5%</td><td>106.6%</td></tr>
+        <tr><th scope="row"><code>libsvtav1</code> (CPU)</th><td>0 of 26</td><td>94.8%</td><td>98.8%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The percentages are of the target size. HEVC and AV1 on the GPU went over most of the time, by 0.2 to 9.7%, and once by 15.7%. SVT-AV1 never went over, but on some clips it landed at 60 to 69%, which is picture quality given away.</p>
+
+  <h2>Never saving a file that's over</h2>
+  <p>So the app checks. After every encode Sub20 reads the file's size, and a result even one byte over is not saved. It is encoded again at a lower bitrate, taking whichever is lower of two guesses: the bitrate scaled down by the miss with 3% to spare, or the bitrate minus the miss spread over the clip's length with a quarter to spare. (<a href={code("crates/core/src/plan.rs")}><code>lower_bitrate</code></a>).</p>
+  <p>Each encoder gets up to two of those retries; what happens after that is further down. Before the first aim (also further down) was added, one recording, The Finals at 20 MB, came out 2.4% over on <code>libx264</code>; the retry at 4980 kbps landed at 19.43 MB. A generated 2-hour 4K file at 500 MB came out 3.9% over on <code>h264_nvenc</code>, and the retry brought it to 491 MB. If nothing gets under, no file is saved, and the job fails with a message that names a fix: a larger size, a shorter part or a lower resolution.</p>
+
+  <h2>Where a GPU runs out of road</h2>
+  <p>Retrying lower only works while the encoder goes lower. <code>h264_nvenc</code> has a floor. On a generated 60-second 720p clip at 30 fps, full of moving noise, picture only (9 December 2026):</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Asked for</th><th scope="col"><code>h264_nvenc</code> gave</th><th scope="col"><code>libx264</code> gave</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">300 kbps</th><td>624 kbps</td><td>292 kbps</td></tr>
+        <tr><th scope="row">450 kbps</th><td>627 kbps</td><td>444 kbps</td></tr>
+        <tr><th scope="row">600 kbps</th><td>635 kbps</td><td>not run</td></tr>
+        <tr><th scope="row">900 kbps</th><td>931 kbps</td><td>not run</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Below about 620 kbps, asking for less no longer makes the file smaller. Even its coarsest fixed quantiser, 51, made 712 kbps on that clip. The CPU encoder gave what it was asked.</p>
+  <p>Retrying into a floor wastes time, so Sub20 watches for it: if a retry on a hardware encoder shrinks the file by less than 5%, or its two retries are used up, the encoder is treated as stuck (<a href={code("crates/core/src/engine.rs")}><code>when_over</code></a>). The job then keeps the same bitrate on the same GPU and drops to the next smaller picture, as long as that is 720p or more, with its retries counted afresh. Only after that does it hand the job to the CPU encoder for the same codec, at the planned picture, with fresh retries.</p>
+  <p>On a generated 1080p clip at 20 MB, <code>h264_nvenc</code> came out 1.5% over, and its retry didn't shrink the file. When that went straight to <code>libx264</code>, the whole job took 24.7 seconds. Stepping down to 720p on the GPU, it landed at 95.4% of the limit in 18.2 seconds.</p>
+
+  <h2>Aiming low on the first try</h2>
+  <p>A retry is a whole second encode, so the cheapest fix for an encoder that usually lands over is to ask it for a little less the first time. Each encoder's first try now aims under the planned bitrate by a margin measured on those 26 cases (<a href={code("crates/core/src/plan.rs")}><code>first_aim</code></a>):</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Encoder</th><th scope="col">Aims under by</th><th scope="col">Over, before</th><th scope="col">Over, after</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>hevc_nvenc</code></th><td>7%</td><td>20 of 26</td><td>3 of 26</td></tr>
+        <tr><th scope="row"><code>av1_nvenc</code></th><td>7%</td><td>19 of 26</td><td>4 of 26</td></tr>
+        <tr><th scope="row"><code>libx264</code></th><td>4%</td><td>3 of 26</td><td>0 of 26</td></tr>
+        <tr><th scope="row"><code>libx265</code></th><td>3%</td><td>5 of 26</td><td>3 of 26</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The margins are smaller than the worst miss on purpose. <code>libx265</code> misses one recording by about 6% at every size, and an aim that brought it under, about 7%, would take that much off every other clip as well; that recording keeps its retry instead. On whole jobs, an HEVC encode at 10 MB went from three tries in 22.4 seconds to two in 15.7. <code>h264_nvenc</code> and SVT-AV1 get no margin: the first landed under in 21 of the 26 cases, and the second in all 26.</p>
+
+  <h2>Choosing the picture</h2>
+  <p>Before any of this, the planner picks a picture size. It rates each size on a ladder from 2160p down to 240p by kilobits per second per megapixel, weighted for the codec's efficiency and the frame rate: 550 looks good, under 220 looks rough. Good counts as good enough, a tie goes to the larger picture (to the smaller when every size looks rough), and the window says how the result should look before you compress.</p>
+  <p>The choice and the verdict use the same measure, so trimming a clip shorter never makes the plan look worse. A test checks that across trims (<code>shorter_trims_never_look_worse</code>).</p>
+
+  <h2>The same planner in the browser</h2>
+  <p>The planner has no FFmpeg or file code in it, so it also builds for WebAssembly, about 170 kB, exported as plain functions that take and return JSON. <a href={u("app/")}>Sub20 Lite</a> runs it in the browser, so it plans with the same code and retries with the same <code>lower_bitrate</code> and retry count.</p>
+
+  <h2>What hasn't been tried</h2>
+  <p>Every encode measured here ran on one laptop: an RTX 5070 Ti and NVENC, with FFmpeg 9.0. Intel Quick Sync, AMD AMF, Media Foundation and VAAPI are wired in with the usual FFmpeg settings for each, but only their fall-back to the CPU has been run, and they aim at the plan with no margin until they are measured. The rule holds for them anyway: nothing over the limit is saved, whichever encoder made it.</p>
+  <p>The code is <a href={GITHUB}>on GitHub</a>, MIT licensed. The planner is <a href={code("crates/core/src/plan.rs")}><code>plan.rs</code></a> and the retry loop is in <a href={code("crates/core/src/engine.rs")}><code>engine.rs</code></a>.</p>
+</Doc>

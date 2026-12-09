@@ -89,7 +89,7 @@ Plan 5's 5.4. **Only if the owner still wants it:** the subdomain was set aside 
 
 **Result (owner, 2026-12-09):** no. `y4dd.github.io/Sub20` stays the address for 1.0; 5.4 goes to the backlog. Nothing was built.
 
-### P4-T2: The write-up: hitting an exact file size with hardware encoders
+### P4-T2: The write-up: hitting an exact file size with hardware encoders [built 2026-12-09, waiting on the owner's read]
 **Depends on:** none. **Model:** Opus.
 
 Plan 5's 5.3: a page on the site, through `Doc.astro`, written as a person explaining how it works, not as an advert. It covers:
@@ -108,6 +108,52 @@ Plan 5's 5.3: a page on the site, through `Doc.astro`, written as a person expla
 **Acceptance.**
 - **Automated:** `copy-lint`, `check.mjs` and `consistency.mjs` on a `BASE=/` build. Lighthouse stays 95 or more on a phone.
 - **Manual:** none.
+
+**Built:** `site/src/pages/exact-file-size/`, "Hitting an exact file size with hardware video encoders", waiting on the owner's read. Nothing is published: the page goes live with the next Website run or release.
+- **Where:** `/exact-file-size/`, on `Doc.astro`, linked by one line under the cards on the guides page.
+  - The footer (`Base.astro`) belongs to T1 and T6, and the README to T1, T4, T5 and T7, so neither links it yet.
+  - A README link would also be dead until a Website run.
+- **The heading says "video encoders":** `consistency.mjs`'s `copy-headline` fails an h1 that doesn't name what Sub20 is.
+- **A new measurement:** `h264_nvenc`'s floor, in `record.md` ("`h264_nvenc`'s floor on a busy 720p30 clip").
+  - CLAUDE.md's 600 kbps and 691 kbps figures weren't in `record.md`, so they were measured again: 624 kbps when asked for 300, and 712 kbps at constant quantiser 51.
+  - The page uses these. CLAUDE.md's 691 came from another clip.
+- **The retry as built:** a stuck hardware retry steps down a picture size before the CPU (P2-T2's `smaller`). CLAUDE.md's Engine decisions still says it "moves to the CPU at once".
+- **Every figure and where it came from:**
+
+| On the page | Source |
+| --- | --- |
+| 20,971,520 bytes; 20,971,000 taken and 20,972,000 refused on 12 November 2026 | `record.md`, "Settled first" |
+| × 8192; 8388.6; about 2.3% for the container | `plan.rs` `KBIT_PER_MB`; CLAUDE.md, Engine decisions |
+| Sound at most 34%; floors of 24 (Opus) and 48 (AAC) kbps | CLAUDE.md, "Planning is pure" |
+| Refused under 24 kbps | `plan.rs` `MIN_VIDEO_KBPS` |
+| 2 hours at 20 MB holds 37 minutes at most | `record.md`, "Real clips" |
+| 26 cases, 8 December 2026, RTX 5070 Ti; over 5, 20, 19, 3, 5, 0 of 26; medians 96.4, 102.5, 101.8, 96.0, 98.5, 94.8%; largest 106.6, 109.7, 115.7, 103.5, 106.6, 98.8% | `record.md`, "First tries per encoder" |
+| HEVC and AV1 over by 0.2 to 9.7%, once 15.7%; SVT-AV1 at 60 to 69% | the same |
+| Retry: scaled by the miss with 3% to spare, or the miss subtracted with a quarter to spare | `plan.rs` `lower_bitrate` (× 0.97; × 1.25) |
+| Up to two retries | `plan.rs` `SIZE_RETRIES` |
+| The Finals at 20 MB: 2.4% over on `libx264`, retried at 4980 kbps, 19.43 MB | `record.md`, "Performance (P1-T2)" |
+| 2-hour 4K at 500 MB: 3.9% over on `h264_nvenc`, then 491 MB | `record.md`, "Real clips" |
+| The over-limit message's three fixes | `engine.rs` `over_limit` |
+| 300 → 624, 450 → 627, 600 → 635, 900 → 931 kbps; QP 51 → 712; `libx264` 292 and 444; about 620 | `record.md`, the floor (this task) |
+| Less than 5% smaller means stuck | `engine.rs` `when_over` (0.95) |
+| Next smaller picture, 720p or more, then the CPU at the planned picture | `plan.rs` `smaller`, `SMALLEST_STEP`; CLAUDE.md, Engine decisions; `record.md`, P2-T2 |
+| 1.5% over, 24.7 s through `libx264`; 720p at 95.4% in 18.2 s | `record.md`, P2-T2 |
+| Aims of 7, 7, 4 and 3%; over 20 → 3, 19 → 4, 3 → 0, 5 → 3 of 26 | `plan.rs` `first_aim_margin`; `record.md`, P2-T2 and "A first aim for the CPU encoders" |
+| `libx265`'s one recording at about 6%, about 7% to bring it under | `record.md`, "A first aim for the CPU encoders" |
+| HEVC at 10 MB: 3 tries in 22.4 s, then 2 in 15.7 s | `record.md`, P2-T2 |
+| `h264_nvenc` under in 21 of 26; SVT-AV1 in all 26 | `record.md`, "First tries per encoder" |
+| Ladder 2160p to 240p; 550 good, 220 rough; ties to the larger | `plan.rs` `LADDER`, `DENSITY_OK`, `DENSITY_FLOOR`; CLAUDE.md |
+| `shorter_trims_never_look_worse` | `plan.rs`'s test; CLAUDE.md |
+| The planner's WebAssembly, about 170 kB | `record.md`, "Sub20 Lite" |
+| FFmpeg 9.0, NVENC only; other GPU encoders only fell back | CLAUDE.md, "Verified, and not" |
+
+- **Checks** (`BASE=/` build, taste skill 2.5.1):
+  - **`copy-lint`:** 0 FAIL, 1 WARN on the page. The WARN, `copy-stat-strip`, is the measurement tables, kept. The guides page has 0 FAIL and 0 WARN.
+  - **`check.mjs`** at five sizes: no findings.
+  - **`perf.mjs`:** 0 FAIL, 2 WARN. Blocking time 0 ms, layout shift 0, and LCP is the lead.
+  - **`consistency.mjs --quick`** at 1440 and 390: every FAIL is one `compress-video-for-discord` also gets, since the kit judges a text page by its landing-page rules.
+  - Looked at in light and dark at 1440, and at 390.
+- **Lighthouse not run:** it isn't installed on this machine. The page adds no image, script or font to `Doc.astro`.
 
 ### P4-T3: Drafts for every post, and the calendar [built 2026-12-09, the owner's reading pending]
 **Depends on:** none. **Model:** Sonnet.

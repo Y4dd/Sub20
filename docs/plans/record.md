@@ -432,6 +432,31 @@ Within a third at every mark, and within a few seconds from halfway on.
 - a real game's busier picture, which encodes slower but is read the same way;
 - an MKV from OBS. Matroska's filmstrip and seeks differ, and that is P3-T2's.
 
+### `h264_nvenc`'s floor on a busy 720p30 clip (P4-T2, Windows 11, 9 December 2026)
+
+Measured for the write-up, so its floor figure has a source here. Same laptop: RTX 5070 Ti laptop GPU (driver 617.14), FFmpeg 9.0.2 (gyan.dev full build, from Scoop). One encode each, picture only (`-an`).
+
+**The clip:** 60 s of 1280×720 at 30 fps, `testsrc2` with temporal noise, the same moving noise as `game.mp4`:
+`ffmpeg -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=60,noise=alls=12:allf=t+u" -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p busy720.mp4` (559 MiB).
+
+**The encodes** use the flags the engine builds for each encoder at the default effort (`command.rs`: `rate_flags`, `effort_flags`), written out by hand rather than taken from a job:
+- `h264_nvenc`: `-c:v h264_nvenc -pix_fmt yuv420p -profile:v high -preset p4 -tune hq -b:v Nk -maxrate (1.2N)k -bufsize (2N)k -g 60`;
+- `libx264`: the same with `-preset faster -tune film`.
+
+The bitrate given is the file's size × 8 over 60 s.
+
+| Asked for | `h264_nvenc` gave | `libx264` gave |
+| --- | --- | --- |
+| 300 kbps | 624 kbps | 292 kbps |
+| 450 kbps | 627 kbps | 444 kbps |
+| 600 kbps | 635 kbps | |
+| 900 kbps | 931 kbps | |
+| 1200 kbps | 1261 kbps | |
+| Constant quantiser 51 (`-rc constqp -qp 51`), the coarsest | 712 kbps | |
+
+- **The floor:** below about 620 kbps, asking less no longer makes the file smaller on `h264_nvenc`. Its coarsest constant quantiser still makes 712 kbps on this clip. `libx264` gives what it is asked.
+- **Not measured here:** HEVC and AV1 on NVENC. "Engine against plain FFmpeg" above has `av1_nvenc` going to 397 kbps on Wukong at 720p.
+
 ## Releases and CI
 
 - **CI** runs fmt, clippy with warnings as errors, the tests with FFmpeg
