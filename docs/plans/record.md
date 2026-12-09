@@ -279,7 +279,7 @@ What each encoder's first attempt weighs, as a share of the target, before any r
 - **SVT-AV1 never misses, but sometimes lands far under:**
   - 66 to 69% on the two 2560×1600 recordings at 20 and 50 MB, planned at 2304×1440 and 2560×1600;
   - 60 to 69% on the aim trainer at both sizes and on `game.mp4` at 10 MB.
-  - That is quality given away, not a retry.
+  - That is quality given away, not a retry. Since changed: "SVT-AV1 held to its bitrate" below.
 - **The "Picture" column is the H.264 plan.** HEVC and AV1 sometimes plan a larger picture at the same bitrate, for example 2304×1440 against 1728×1080 on How to Fish at 20 MB.
 
 | Clip | MB | Picture (H.264) | `h264_nvenc` | `libx264` | `hevc_nvenc` | `libx265` | `av1_nvenc` | `libsvtav1` |
@@ -362,7 +362,7 @@ Same machine, FFmpeg and 26 clip-and-size cases as "First tries per encoder", th
 - **`libx264`'s misses were all The Finals 11.13** (102.7 to 103.5%). It now lands at 98.5 to 99.7%. Its median moved from 96.0% to 92.6%, 2.9 to 3.8 points under the GPU encoders as they now run (`av1_nvenc` 95.5% and `hevc_nvenc` 96.2% aimed, `h264_nvenc` 96.4% unaimed). That is the price of no second CPU encode on that kind of recording.
 - **`libx265` still misses The Finals 11.13** at every size (103.1 to 103.5%). Bringing it under would take about 7%, and every other case would give that away. Its two misses at 100.1% (Wukong and Slay the Spire 2 at 10 MB) now land at 97.8 and 97.5%. About 1% would have cleared those two, but six more cases sat at 99.0 to 99.9%, within the 0.3 points engine runs differ from these, so 3% puts the cluster clear of the line.
 - **Two-pass Max keeps no margin:** every figure here is single-pass, so the engine skips the aim when libx264 or libx265 run two passes.
-- **SVT-AV1 keeps no margin.** It never missed, but it lands far under on some clips (60 to 69%); aiming over would risk misses.
+- **SVT-AV1 keeps no margin.** It never missed, but it lands far under on some clips (60 to 69%); aiming over would risk misses. Since held to its bitrate another way: "SVT-AV1 held to its bitrate" below.
 
 | Clip | MB | `libx264` before | after | `libx265` before | after |
 | --- | --- | --- | --- | --- | --- |
@@ -456,6 +456,73 @@ The bitrate given is the file's size × 8 over 60 s.
 
 - **The floor:** below about 620 kbps, asking less no longer makes the file smaller on `h264_nvenc`. Its coarsest constant quantiser still makes 712 kbps on this clip. `libx264` gives what it is asked.
 - **Not measured here:** HEVC and AV1 on NVENC. "Engine against plain FFmpeg" above has `av1_nvenc` going to 397 kbps on Wukong at 720p.
+
+### SVT-AV1 held to its bitrate (backlog, Windows 11, 9 December 2026)
+
+Same machine and 26 clip-and-size cases as "First tries per encoder", through `perf --first-try --encoder libsvtav1`. FFmpeg 9.0.2 (gyan.dev, through Scoop) with SVT-AV1 v4.2.0, the version `scripts/ffmpeg-build/sources.json` pins. Default options: preset 8, single pass, plain average bitrate with no peak. The figures are sizes as a share of the target, one encode each.
+
+**Why:** SVT-AV1 never missed, but it landed at 60 to 69% of the target on some cases: the two 2560×1600 recordings at 20 and 50 MB (planned at 2304×1440 and 2560×1600), the aim trainer, and `game.mp4` at 10 MB. A first aim over the plan can't fix that, since the same encoder lands at 98.8% elsewhere.
+
+**What moves it:** SVT-AV1's own rate-control parameter `undershoot-pct`, passed as `-svtav1-params`. `game.mp4` at 10 MB, video only, at each setting:
+
+| Setting | Share of the video bitrate |
+| --- | --- |
+| Default | 66.4% |
+| 25 | 78.8% |
+| 10 | 89.7% |
+| 5 | 93.7% |
+| 0 | 98.5% |
+
+SVT-AV1's experimental `gop-constraint-rc=1` reached 98.5% too, but SVT-AV1 warns that it is a work in progress, so it was left out. `recode-loop=4` changed nothing (66.5%).
+
+**The 26 cases** at the default, at 5 and at 10:
+
+| Setting | Over | Smallest | Quartiles (lower, median, upper) | Largest |
+| --- | --- | --- | --- | --- |
+| Default | 0 of 26 | 59.8% | 74.5, 94.3, 97.2% | 98.8% |
+| `undershoot-pct=5` | 0 of 26 | 59.6% | 92.2, 95.3, 97.2% | 98.8% |
+| `undershoot-pct=10` | 0 of 26 | 59.6% | 89.8, 94.7, 97.2% | 98.9% |
+
+- **Sub20 now passes `undershoot-pct=5`** on every SVT-AV1 try (`command::SVT_AV1_UNDERSHOOT`).
+  - The cases that landed far under now land at 90.4 to 93.2%.
+  - The cases that already landed near the target barely move: the largest is still 98.8%, Slay the Spire 2 at 10 MB.
+  - 0 would bring `game.mp4` to 98.5% and leave no room on the cases that already sit at 98.8%.
+- **The aim trainer stays under: it is the clip, not the encoder.** At 20 MB it is planned at 2,649 kbps, but at CRF 10, close to lossless, it needs only 1,221 kbps (video only). At 10 MB it moves from 69.0% to 76.4%.
+- **Time:** single runs, so only a hint: the four 2304×1440 and 2560×1600 cases took 10 to 14% longer (Wukong at 20 MB 33.1 s to 36.6 s, How to Fish at 50 MB 30.2 s to 34.5 s), and `game.mp4` at 10 MB less (17.1 s to 14.9 s). Picture quality wasn't measured.
+- **The Picture column is the AV1 plan,** not the H.264 one of the table this follows.
+- **Confirmed after building it:** the engine's own command on `game.mp4` at 10 MB, with no override, came out at 92.5% (92.6% in the sweep).
+- **Not measured:** other efforts (presets), and older SVT-AV1 builds, such as a distribution's FFmpeg. The strict loop still catches a miss there.
+
+**How to rerun:** `node scripts/cargo.mjs run --release -p sub20-core --example perf -- --mb 20 --runs 1 --first-try --encoder libsvtav1 FILE`, for each clip and size.
+
+| Clip | MB | Picture (AV1) | Default | 5 | 10 |
+| --- | --- | --- | --- | --- | --- |
+| The Finals 11.13 | 10 | 1728×1080 | 91.9 | 93.7 | 93.6 |
+| The Finals 11.13 | 20 | 1728×1080 | 95.7 | 96.3 | 95.7 |
+| The Finals 11.13 | 50 | 1728×1080 | 96.9 | 97.1 | 96.8 |
+| Wukong | 10 | 1152×720 | 96.0 | 96.8 | 96.1 |
+| Wukong | 20 | 2304×1440 | 69.0 | 93.2 | 89.4 |
+| Wukong | 50 | 2560×1600 | 67.2 | 92.1 | 88.4 |
+| The Finals 11.11 | 10 | 1728×1080 | 93.0 | 93.0 | 93.0 |
+| The Finals 11.11 | 20 | 1728×1080 | 92.0 | 92.0 | 92.0 |
+| The Finals 11.11 | 50 | 1728×1080 | 91.7 | 91.6 | 91.6 |
+| How to Fish | 10 | 1152×720 | 92.2 | 94.9 | 92.3 |
+| How to Fish | 20 | 2304×1440 | 68.9 | 92.1 | 88.7 |
+| How to Fish | 50 | 2560×1600 | 65.7 | 90.4 | 87.1 |
+| Desktop recording | 10 | 1728×1080 | 97.0 | 97.0 | 97.0 |
+| Desktop recording | 20 | 1728×1080 | 96.0 | 96.1 | 96.1 |
+| Desktop recording | 50 | 1728×1080 | 96.0 | 95.8 | 96.0 |
+| Slay the Spire 2 | 10 | 1728×1080 | 98.8 | 98.8 | 98.9 |
+| Slay the Spire 2 | 20 | 1728×1080 | 98.1 | 98.0 | 98.1 |
+| Slay the Spire 2 | 50 | 1728×1080 | 90.9 | 92.8 | 91.0 |
+| Aim trainer | 10 | 1706×1066 | 69.0 | 76.4 | 76.2 |
+| Aim trainer | 20 | 1706×1066 | 59.8 | 59.6 | 59.6 |
+| `game.mp4` | 10 | 1920×1080 | 68.1 | 92.6 | 88.8 |
+| `game.mp4` | 20 | 1920×1080 | 97.2 | 97.2 | 97.2 |
+| `game.mp4` | 50 | 1920×1080 | 97.7 | 97.7 | 97.7 |
+| `calm.mp4` | 10 | 1920×1080 | 97.7 | 97.8 | 97.7 |
+| `calm.mp4` | 20 | 1920×1080 | 97.2 | 97.3 | 97.3 |
+| `calm.mp4` | 50 | 1920×1080 | 97.8 | 97.6 | 97.7 |
 
 ## Releases and CI
 

@@ -11,6 +11,9 @@ What changed in each release. The format follows
 - The size preset named Server boost is 100 MB, the most a boosted server
   takes, in place of 500 MB, which no server takes. A list you edited
   yourself is kept.
+- AV1 compressed on the processor (SVT-AV1) uses more of the size you
+  pick. Some clips, among them 2560×1600 recordings, came out at 60 to 70%
+  of the size and now come out at about 90%.
 
 ## [0.9.6] - 2026-11-22
 
