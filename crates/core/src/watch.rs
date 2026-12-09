@@ -521,7 +521,8 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
         shared.in_flight.lock().expect("flight lock").remove(&k);
         let outcome = match &result {
             Ok(result) => {
-                if let Err(e) = put_away(&path, &result.output, originals) {
+                let to_bin = |file: &Path| trash::delete(file).map_err(std::io::Error::other);
+                if let Err(e) = put_away(&path, &result.output, originals, to_bin) {
                     log::warn!("folder watch could not tidy {}: {e}", path.display());
                 }
                 Outcome::Done
@@ -546,10 +547,17 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
 }
 
 /// Applies the "what happens to the original" choice after a good result.
-fn put_away(source: &Path, output: &Path, originals: Originals) -> std::io::Result<()> {
+/// "Delete" sends it to the system bin through `to_bin`, never deletes it
+/// for good: an original only ever goes to the bin (CLAUDE.md, hard rules).
+fn put_away(
+    source: &Path,
+    output: &Path,
+    originals: Originals,
+    to_bin: impl Fn(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     match originals {
         Originals::Keep => Ok(()),
-        Originals::Delete => std::fs::remove_file(source),
+        Originals::Delete => to_bin(source),
         Originals::Move => {
             let dir = output.parent().unwrap_or(Path::new(".")).join("processed");
             std::fs::create_dir_all(&dir)?;
@@ -816,9 +824,24 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("processed")).unwrap();
         std::fs::write(dir.path().join("processed/clip.mp4"), b"earlier").unwrap();
         std::fs::write(&source, b"original").unwrap();
-        put_away(&source, &output, Originals::Move).unwrap();
+        put_away(&source, &output, Originals::Move, |_: &Path| panic!("moving uses no bin")).unwrap();
         assert!(!source.exists());
         assert_eq!(std::fs::read(dir.path().join("processed/clip.mp4")).unwrap(), b"earlier");
         assert_eq!(std::fs::read(dir.path().join("processed/clip-2.mp4")).unwrap(), b"original");
+    }
+
+    #[test]
+    fn deleting_originals_sends_them_to_the_bin() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("clip.mp4");
+        std::fs::write(&source, b"original").unwrap();
+        let binned = std::sync::Mutex::new(Vec::new());
+        put_away(&source, &dir.path().join("clip-10mb.mp4"), Originals::Delete, |file: &Path| {
+            binned.lock().unwrap().push(file.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(*binned.lock().unwrap(), std::slice::from_ref(&source));
+        assert!(source.exists(), "only the bin may take it; the fake bin kept it");
     }
 }
