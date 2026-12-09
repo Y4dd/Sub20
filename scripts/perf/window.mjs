@@ -6,13 +6,14 @@
 //   CARGO_TARGET_DIR="$LOCALAPPDATA/sub20-target" npx tauri build --no-bundle --config '{"identifier":"io.github.y4dd.sub20.test"}'
 //   copy sub20.exe from %LOCALAPPDATA%\sub20-target\release to %LOCALAPPDATA%\sub20-perf\app (the --exe default)
 //   node scripts/perf/clips.mjs
-//   node scripts/perf/window.mjs [--exe PATH] [--clips DIR] [--clip NAME] [--only launch,idle,drop30,drop200,filmstrip,seek,compress]
+//   node scripts/perf/window.mjs [--exe PATH] [--clips DIR] [--clip NAME] [--only launch,idle,drop30,drop200,filmstrip,seek,compress,preview]
 //
 // Each run resets the test copy's data (bench, history, watch memory, thumbnails) and writes its
 // settings with update checks off, since a test copy older than the latest release would install it
-// over the real Sub20. --clip picks the one clip that filmstrip, seek and compress open (default
+// over the real Sub20. --clip picks the one clip that filmstrip, seek, preview and compress open (default
 // game.mp4 in --clips). The "compressing" sample is 20 s from the first percent shown, so a clip
-// that compresses faster than that gives an idle sample there.
+// that compresses faster than that gives an idle sample there. "preview" (P2-T8, not in the default
+// list) samples memory 20 s after the clip is shown, again after ten seeks, and checks it still plays.
 //
 // The window is reached over WebView2's DevTools port (WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS) with
 // playwright-core; nothing is clicked on screen and nothing is captured. CPU is the processes' total
@@ -157,7 +158,25 @@ for (const count of [30, 200]) {
   await close(run);
 }
 
-if (ONLY.includes("filmstrip") || ONLY.includes("seek") || ONLY.includes("compress")) {
+/** Ten far seeks across the shown clip, out of order, as a user's clicks on the timeline would be. */
+const seeks = (page) =>
+  page.evaluate(async () => {
+    const video = document.querySelector("main video");
+    if (!video) return "no video element (still frames)";
+    if (video.readyState < 1) await new Promise((r) => video.addEventListener("loadedmetadata", r, { once: true }));
+    const times = [];
+    for (const at of [0.08, 0.83, 0.2, 0.67, 0.02, 0.97, 0.5, 0.33, 0.75, 0.13]) {
+      const began = performance.now();
+      video.currentTime = at * video.duration;
+      await new Promise((r) => video.addEventListener("seeked", r, { once: true }));
+      if (video.readyState < 2) await new Promise((r) => video.addEventListener("loadeddata", r, { once: true }));
+      times.push(Math.round(performance.now() - began));
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    return { ms: times, median: sorted[5], max: sorted[9] };
+  });
+
+if (["filmstrip", "seek", "compress", "preview"].some((step) => ONLY.includes(step))) {
   const run = await launch([join(CLIPS, arg("clip", "game.mp4"))]);
   const page = run.page;
   await page.waitForSelector("main li", { timeout: 60_000 });
@@ -168,23 +187,33 @@ if (ONLY.includes("filmstrip") || ONLY.includes("seek") || ONLY.includes("compre
   }, null, { timeout: 120_000, polling: 50 });
   results.filmstrip = { coldSeconds: seconds(performance.now() - shown), frames: await page.locator(".strip img").count() };
 
-  if (ONLY.includes("seek")) {
-    results.seek = await page.evaluate(async () => {
+  if (ONLY.includes("seek")) results.seek = await seeks(page);
+
+  if (ONLY.includes("preview")) {
+    await sleep(3000);
+    const shownSample = await sample(run.app.pid, 20);
+    const seek = await seeks(page);
+    await sleep(3000);
+    const afterSeeks = await sample(run.app.pid, 20);
+    // Playback as before: it starts, and the playhead moves.
+    const plays = await page.evaluate(async () => {
       const video = document.querySelector("main video");
-      if (!video) return "no video element (still frames)";
-      if (video.readyState < 1) await new Promise((r) => video.addEventListener("loadedmetadata", r, { once: true }));
-      const times = [];
-      // Spread across the clip, out of order, as a user's clicks on the timeline would be.
-      for (const at of [0.08, 0.83, 0.2, 0.67, 0.02, 0.97, 0.5, 0.33, 0.75, 0.13]) {
-        const began = performance.now();
-        video.currentTime = at * video.duration;
-        await new Promise((r) => video.addEventListener("seeked", r, { once: true }));
-        if (video.readyState < 2) await new Promise((r) => video.addEventListener("loadeddata", r, { once: true }));
-        times.push(Math.round(performance.now() - began));
+      if (!video) return false;
+      // Muted, so the check makes no sound on the machine it runs on.
+      video.muted = true;
+      const from = video.currentTime;
+      try {
+        await video.play();
+        await new Promise((r) => setTimeout(r, 2000));
+        video.pause();
+        return video.currentTime - from > 1;
+      } catch (e) {
+        return String(e);
+      } finally {
+        video.muted = false;
       }
-      const sorted = [...times].sort((a, b) => a - b);
-      return { ms: times, median: sorted[5], max: sorted[9] };
     });
+    results.preview = { shown: shownSample, seek, afterSeeks, plays };
   }
 
   if (ONLY.includes("compress")) {

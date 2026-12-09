@@ -223,6 +223,22 @@ An earlier run (19:00–19:40, without the warm-up, so each clip's first job inc
 - **The compressing sample** spans `game.mp4`'s two NVENC tries and its fallback to libx264, so it mixes GPU and CPU encoding.
 - **Leftover process:** after the runs one FFmpeg was left over: the `libaom-av1` encoder test, at 0 CPU and with no parent. It was probably from a test copy that `window.mjs` closed with `taskkill /T /F` during its startup encoder test. It was stopped by hand. Whether the app itself can leave one isn't known.
 
+### The preview's preload (P2-T8, Windows 11, 9 December 2026)
+
+Two release test copies built from the same commit under `io.github.y4dd.sub20.test`, the only difference being both players' `preload` (`auto` before, `metadata` after). Each took `node scripts/perf/window.mjs --only preview` on `game.mp4` twice, alternating, on a machine kept quiet (no other builds or encodes). WebView2's private memory, summed over its processes, in a 20 s sample 3 s after the filmstrip was in, and again after ten far seeks:
+
+| | `preload="auto"` (two runs) | `preload="metadata"` (two runs) |
+| --- | --- | --- |
+| `game.mp4` shown | 616, 606 MB | 470, 478 MB |
+| After ten seeks | 732, 716 MB | 685, 696 MB |
+| Seek median / slowest | 262 / 724 ms, 264 / 734 ms | 204 / 472 ms, 198 / 457 ms |
+| Plays (muted, 2 s) | yes | yes |
+
+- **Memory:** about 135 MB less while a clip is shown and untouched, the usual case beside a game. After seeks the gap narrows to about 35 MB: each seek buffers around where it lands either way.
+- **Seeks:** faster with `metadata`, mostly the far ones (600 to 730 ms before, under 480 ms after), probably because nothing is still downloading ahead of the old position when a seek lands. Sub20's own process stayed at 6 to 7 MB.
+- **Against P1-T2's figures** (561 MB shown, 800 MB after seeks): this `auto` run read 610 MB shown and 725 MB after seeks, so the machine's state moves these numbers by about 50 to 75 MB between days. Compare within one table.
+- **Not tried:** unloading the video when it sits idle would release more, but it would put a reload in front of the next seek or play, which the task ruled out.
+
 ### First tries per encoder (side job for `performance.md` 4, Windows 11, 8 December 2026)
 
 What each encoder's first attempt weighs, as a share of the target, before any retry. Same machine and FFmpeg as P1-T2. Each figure is one encode: the engine's first-attempt command run as plain FFmpeg, through `perf --first-try`, at Sub20's default options. It runs no retries, so it measures the planner's bitrate against what each encoder makes of it. It matches P1-T2's engine runs to within 0.3 points where both exist (libx264 on The Finals 11.13 at 20 MB: 2.7% over here, 2.4% there), so the engine's own first attempt can differ slightly.

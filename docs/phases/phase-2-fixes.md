@@ -117,12 +117,14 @@ Pick item 15 (`ui.md` 6): Compress is 27 Tab presses away, and Ctrl+Enter shows 
 - after Delete, focus is on the next row.
 `window.spec.mts` now finds Compress by its accessible name, which leaves out the shortcut.
 
-### P2-T8: Preview memory with a game recording
+### P2-T8: Preview memory with a game recording [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Pick item 20 (`performance.md` 6): a selected game recording keeps WebView2 at 560–800 MB against 214 MB empty, which matters beside a game. Try `preload="metadata"` and anything else that releases decoded frames, measured on the installed-style build with P1-T2's script; keep seek and playback as they are. If nothing helps, record why and close.
 
 **Acceptance.** Measured: before and after in `record.md`. Automated: e2e still passes. Manual: none.
+
+**Built:** both players in `Stage.svelte` load with `preload="metadata"` in place of `auto`. With `game.mp4` shown, WebView2 holds about 474 MB in place of 611 MB, and after ten seeks about 690 MB in place of 725 MB. Seeks got faster too: the median went from 263 to 200 ms and the slowest from 730 to 465 ms. A muted two-second play still runs. The gain is mostly for a clip that is only shown: once seeks have spread the buffers, memory is close to what it was. Both players now seek on `loadedmetadata` even to 0, so WebKit (Lite in Safari, WebKitGTK on Linux), which may paint nothing on a metadata-only load, shows the first frame. Before, `seek` skipped a move to where the player already was. The numbers are in `record.md`, "The preview's preload". `scripts/perf/window.mjs` gained a `preview` step, not in its default list: memory after the clip is shown, ten seeks, memory again, and a muted two-second play. Releasing the frames of an idle video (unloading it) was left out, because the next seek or play would wait on a reload, which the task ruled out.
 
 ### P2-T9: The phase-end design audit
 **Depends on:** P2-T3, P2-T6, P2-T7. **Model:** Opus.

@@ -256,12 +256,12 @@
           class="picture"
           bind:this={resultVideo}
           src={resultSrc}
-          preload="auto"
+          preload="metadata"
           playsinline
           onclick={toggle}
           onplay={() => (playing = true)}
           onpause={() => (playing = false)}
-          onloadedmetadata={() => seek(playhead)}
+          onloadedmetadata={(event) => (event.currentTarget.currentTime = playhead)}
           onerror={() => {
             resultStills = true;
             loadStill(playhead, 0);
@@ -277,17 +277,19 @@
         <p class="caption">This format can't play here, so the preview shows single frames.</p>
       {/if}
     {:else if url}
+      <!-- preload="metadata": about 135 MB less WebView2 memory than "auto" with a game recording shown
+           (P2-T8). Both players seek on loadedmetadata, even to 0, so every engine paints a first frame. -->
       <!-- svelte-ignore a11y_media_has_caption -->
       <video
         class="picture"
         bind:this={video}
         src={url}
-        preload="auto"
+        preload="metadata"
         playsinline
         onclick={toggle}
         onplay={() => (playing = true)}
         onpause={() => (playing = false)}
-        onloadedmetadata={() => seek(playhead)}
+        onloadedmetadata={(event) => (event.currentTarget.currentTime = playhead)}
         onerror={() => {
           stills = true;
           loadStill(playhead, 0);
