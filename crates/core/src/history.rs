@@ -36,11 +36,18 @@ pub struct History {
 }
 
 impl History {
+    /// Loads the history, starting empty when the file is missing or damaged.
+    /// A damaged file is kept beside it as `history.broken.json`, as settings
+    /// do, so the next save doesn't write over what it held.
     pub fn open(path: PathBuf) -> History {
-        let entries = crate::settings::read_json(&path)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Vec<Entry>>(&text).ok())
-            .unwrap_or_default();
+        let entries = match crate::settings::read_json(&path) {
+            Ok(text) => serde_json::from_str::<Vec<Entry>>(&text).unwrap_or_else(|e| {
+                log::warn!("history file is damaged ({e}); starting empty");
+                let _ = std::fs::rename(&path, path.with_extension("broken.json"));
+                Vec::new()
+            }),
+            Err(_) => Vec::new(),
+        };
         History { path, entries: Mutex::new(entries) }
     }
 
@@ -224,12 +231,16 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_file_opens_empty_and_clear_is_saved() {
+    fn a_damaged_file_is_kept_aside_and_clear_is_saved() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.json");
-        std::fs::write(&path, "[{\"id\": broken").unwrap();
+        let damaged = "[{\"id\": broken";
+        std::fs::write(&path, damaged).unwrap();
         let history = History::open(path.clone());
         assert!(history.list().is_empty());
+        // Kept as it was, so a newer Sub20's history read by an older one isn't lost on the next save.
+        let broken = dir.path().join("history.broken.json");
+        assert_eq!(std::fs::read_to_string(&broken).unwrap(), damaged);
 
         history.add(entry("a", now())).unwrap();
         history.clear().unwrap();
