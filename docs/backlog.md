@@ -2,6 +2,13 @@
 
 Work found along the way that no phase holds yet: audit findings past a phase's three fix tasks, flaky tests, ideas. Each entry: **a bold title** (source, date), then what and why in a few lines. The next phase's planning reads this; check-free entries are what idle workers and nightly `/goal` runs take. Delete an entry in the commit that does it.
 
+**Unpicked from the Phase 1 pick list** (P1-T6, owner, 2026-12-09; numbers are `docs/critique/pick.md`'s).
+- **16. Filmstrips two at a time** (`performance.md` 5): a 200-video drop takes about two minutes. Settled: `THUMBS_AT_ONCE = 2`. S.
+- **17. SVT-AV1 lands at 60–69% on 2560×1600 clips** (`performance.md` 3, `record.md`): an upward retry would be a new rule; the strict loop only retries downward. M.
+- **18. No notice when a manual batch finishes** (`features.md` 7). S.
+- **19. The plan row and dock wrap badly at 900×620** (`ui.md` 9, 12). S.
+- **21. Write the as-built design differences into CLAUDE.md** (`ui.md`, "as built"): documentation only; the owner's call on each.
+
 **Plan 6, after 1.0** (archived `docs/plans/6-after-1.0.md`, 2026-12-08). Read there for detail; each becomes a task only when a phase takes it.
 - **Package managers** (6.1): winget, Scoop, Flathub, AUR, one at a time.
 - **Smaller things asked for or left over** (6.4).

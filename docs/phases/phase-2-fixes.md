@@ -15,7 +15,70 @@ Anything the owner didn't pick (it stays in `docs/backlog.md`).
 
 ## Tasks
 
-Briefs are written from P1-T6 when this phase starts. The last task is the phase-end `impeccable` audit (at most three fix tasks; the rest to the backlog).
+**Order:** wave 1: T1, T2, T3, T4. Wave 2: T5, T6, T8, then T7 once T3 has landed (both change the clip list and `App.svelte`). T2 changes the planner and its mock mirror (`mock.ts`), so no other task touches `mock.ts` while it builds. Check budget: about 15 of 30 minutes, plus the Discord step in the phase's Discord sitting. Picked by the owner on 2026-12-09: ranks 1–10 of the Main Agent's impact order over `docs/critique/pick.md` (items 4, 12, 14, 9, 13, 10, 8, 7, 6, 5, 11, 15, 20); items 1–3 were fixed ahead of the phase as a side job.
+
+### P2-T1: A Linux rename never overwrites another file
+**Depends on:** none. **Model:** Opus.
+
+Pick item 4 (`code.md` 4): on Linux, renaming a result can overwrite another file whose name differs only in case. Make `rename_result` and `output::place` refuse or pick a free name the same way on every system, with a test that fails without the fix on Linux CI.
+
+**Acceptance.** Automated: the test, on Ubuntu CI. Manual: none.
+
+### P2-T2: GPU encodes: a first aim per encoder, and a smaller picture before the CPU
+**Depends on:** none. **Model:** Opus.
+
+Pick items 12 and 9 (`performance.md` 2 and 1), both overturning a settled Engine decision (owner, 2026-12-09). (1) Aim each encoder's first try under the target by a margin set from `record.md`'s "First tries per encoder" (`hevc_nvenc` and `av1_nvenc` miss 20 and 19 of 26 today), so HEVC and AV1 on NVENC stop encoding twice; retries and the strict limit stay as they are. (2) When a hardware encoder is at its floor, try the next smaller picture on the GPU before moving to the CPU, keeping the CPU as the last resort; measure on P1-T2's clips that it lands and is faster. Mirror any planner change in `mock.ts` and keep `e2e/planner.spec.mts` passing. Update CLAUDE.md's Engine decisions text in the report for the Main Agent.
+
+**Acceptance.** Automated: unit tests for the margin table and the floor step; the e2e encodes; the planner spec. Measured: first-try misses and the floor case's time, before and after, in `record.md`. Manual: taste, 3 min, picture quality by eye on the floor case's smaller GPU result against the CPU one.
+
+### P2-T3: The clip list: rows that hold still, full names, refused clips said
+**Depends on:** none. **Model:** Opus.
+
+Pick items 14 and 8 (`ui.md` 7 and 4): the selected row grows while trimming and pushes the rows below; long names are cut at the end, where the date is; clips refused for the size drop out of the count without a word ("1 of 1 to compress" over three rows). Keep the row's height fixed, cut names in the middle, and say refused clips in the count. Specs through the browser driver.
+
+**Acceptance.** Automated: e2e specs for each. Manual: taste, 3 min, trimming a clip on the mock (`?clips`).
+
+### P2-T4: First-run FFmpeg: a stalled download recovers, the broken screen reads true
+**Depends on:** none. **Model:** Opus.
+
+Pick items 13 and 10 (`code.md` 5, `ui.md` 5): the FFmpeg download has no read timeout and refuses a retry until restart; the broken-FFmpeg screen says "FFmpeg is needed first", then "It found FFmpeg", and ends on a hex exit code. Add the timeout and let a retry run; make the screen say one thing with the cause and the fix (`advice::explain`'s style). Tests for the timeout (local server) and specs for `?noffmpeg=broken`.
+
+**Acceptance.** Automated: the tests and specs. Manual: none.
+
+### P2-T5: 1.0's reach: AMD's clip folder and Discord's tiers
+**Depends on:** none. **Model:** Sonnet.
+
+Pick items 7 and 6 (`features.md` 2 and 1). Offer AMD Adrenalin's `Videos\Radeon ReLive` in `watch::clip_folders` beside NVIDIA's and Xbox's, with a test. Prepare the Discord-tier check as a step in the phase's Discord sitting: the size picker's tiers and names against what Discord itself allows; only a Discord difference changes the names (owner's tier names, November 2026).
+
+**Acceptance.** Automated: the clip-folder test. Manual (Discord sitting): must-pass, 5 min, the tiers against Discord.
+
+### P2-T6: The light scheme: focus and the yellow progress show
+**Depends on:** none. **Model:** Opus.
+
+Pick items 5 and 11 (`ui.md` 1–3 and 8): in light, keyboard focus disappears over the video, on the From and To fields and on every toggle; the yellow progress (dock bar, row fill, bracket) nearly vanishes. Fix within `DESIGN.md`'s tokens (`--trim-mark`, `--trim-edge`); turn `e2e`'s focus-ring `todo` into a spec, and add a contrast check for the progress.
+
+**Acceptance.** Automated: the specs. Manual: taste, 3 min, both on the mock in light.
+
+### P2-T7: Compress within reach of the keyboard
+**Depends on:** P2-T3 (the clip list and `App.svelte`). **Model:** Opus.
+
+Pick item 15 (`ui.md` 6): Compress is 27 Tab presses away, and Ctrl+Enter shows only in a tooltip and the keys sheet. Make the clip list one Tab stop (arrow keys inside, as `Segmented` does) and show Ctrl+Enter on the button. Keep `vim()`, the keys sheet and the README in step (the consistency test checks).
+
+**Acceptance.** Automated: a spec counting Tab presses to Compress. Manual: none.
+
+### P2-T8: Preview memory with a game recording
+**Depends on:** none. **Model:** Opus.
+
+Pick item 20 (`performance.md` 6): a selected game recording keeps WebView2 at 560–800 MB against 214 MB empty, which matters beside a game. Try `preload="metadata"` and anything else that releases decoded frames, measured on the installed-style build with P1-T2's script; keep seek and playback as they are. If nothing helps, record why and close.
+
+**Acceptance.** Measured: before and after in `record.md`. Automated: e2e still passes. Manual: none.
+
+### P2-T9: The phase-end design audit
+**Depends on:** P2-T3, P2-T6, P2-T7. **Model:** Opus.
+
+One `impeccable` audit of the window after this phase's fixes, at most three fix tasks from it; the rest to `docs/backlog.md`.
+
+**Acceptance.** Automated: none beyond `check` and e2e. Manual: none.
 
 ---
 

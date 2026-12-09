@@ -93,7 +93,7 @@ A whole-repo audit (`ponytail:ponytail-audit` or equal): bugs, what loses a file
 
 **Built:** [`docs/critique/code.md`](../critique/code.md): eight findings ranked by how much a user would feel them, plus one on Lite kept outside the ranking. Fix first: the watch's "Delete them" deletes originals instead of binning them; quitting or updating mid-encode can leave `.part.` files (a fixed 600 ms wait); a canceled watched clip is recorded as failed and never compressed. Nothing found that saves over the limit or opens the shell's commands. Done with `ponytail:ponytail-audit`, by reading: no encode, build or test was run for it, and each finding says what was read and what is unverified (the launcher-kill ordering in `ffmpeg::run`). The file lists what wasn't opened.
 
-### P1-T6: The owner's pick [built 2026-12-08, manual check pending]
+### P1-T6: The owner's pick [done 2026-12-09]
 **Depends on:** P1-T2, P1-T3, P1-T4, P1-T5. **Model:** Opus.
 
 Merge the four files into one ranked list on one page, at most about 20 items, each with its size and the area. The owner picks up to 8 for Phase 2; the rest go to `docs/backlog.md` with their source.
@@ -105,6 +105,8 @@ Merge the four files into one ranked list on one page, at most about 20 items, e
 - **⚖ marks:** six items touch a settled CLAUDE.md decision, and each names the decision a pick would overturn: performance 1 to 3 and 5, Discord's tier names, and adopting the UI critique's as-built differences into CLAUDE.md. That last one is one item, since it is documentation only.
 - **Merged items:** the three focus-ring findings (`ui.md` 1 to 3) are one item, and so are the two 900×620 layout findings (`ui.md` 9 and 12).
 - **The backlog:** the findings left off the list went there now, in one entry with their sources. Features 9 and 10 are already in plan 6's entry, so they weren't added again. The list's unpicked items move there once the owner answers.
+
+**Result (owner, 2026-12-09):** the first 10 of the Main Agent's impact order: items 4, 12, 14, 9, 13, 10, 8, 7, 6, 5, 11, 15, 20, as Phase 2's eight tasks; 12 and 9 overturn their Engine decisions. Items 1–3 were fixed ahead of the phase. Unpicked: 16, 17, 18, 19, 21, now in the backlog.
 
 ---
 
