@@ -145,6 +145,20 @@ One `impeccable` audit of the window after this phase's fixes, at most three fix
 - **Backlog:** its other three P3s, and the drop ring (already there from P2-T6's review) until its task lands.
 - **Phase 2's fixes held:** the focus rings, the progress, the rows that hold still and the FFmpeg screen.
 
+### P2-T10: The status line speaks only when something changes
+**Depends on:** none. **Model:** Opus.
+
+The P2-T9 audit's finding 1 (`docs/critique/audit-phase-2.md`): the stage's `aria-live` status line announces every progress tick, about twice a second, and the whole plan on each handle step. The live region says only changes of state: waiting, started on which encoder, compressed again, the CPU took over, done with its size, failed with its cause. The figures leave it (the dock's `progressbar` carries the number), and the plan row is announced once when a drag ends. Use `impeccable` (`harden`). A spec counts the live region's changes during a mock compress and a handle nudge.
+
+**Acceptance.** Automated: the spec. Manual: none.
+
+### P2-T11: Theming drift: the drop ring, the colours over the video, the radii
+**Depends on:** P2-T10 (both change `Stage.svelte`). **Model:** Opus.
+
+The P2-T9 audit's findings 2 to 4. (1) The drop ring over a full list (`App.svelte`, `main.over:not(.empty)`) uses `--trim-mark`, since plain yellow is 1.35:1 in light; correct DESIGN.md's line on it. (2) Name the colours over the video beside `--ring-well` (e.g. `--on-well`, `--on-well-muted`, `--well-glass`), use them in `Stage.svelte`, the playhead and the title bar button, and list them in DESIGN.md. (3) Put the thin bars' radii on DESIGN.md's scale (a `bar` step) and document the bracket's 11px with its grips. Use `impeccable` (`polish`). Extend the light-scheme contrast spec to the drop ring.
+
+**Acceptance.** Automated: the spec; e2e passes. Manual: none.
+
 ---
 
 ## Open questions
