@@ -126,12 +126,24 @@ Pick item 20 (`performance.md` 6): a selected game recording keeps WebView2 at 5
 
 **Built:** both players in `Stage.svelte` load with `preload="metadata"` in place of `auto`. With `game.mp4` shown, WebView2 holds about 474 MB in place of 611 MB, and after ten seeks about 690 MB in place of 725 MB. Seeks got faster too: the median went from 263 to 200 ms and the slowest from 730 to 465 ms. A muted two-second play still runs. The gain is mostly for a clip that is only shown: once seeks have spread the buffers, memory is close to what it was. Both players now seek on `loadedmetadata` even to 0, so WebKit (Lite in Safari, WebKitGTK on Linux), which may paint nothing on a metadata-only load, shows the first frame. Before, `seek` skipped a move to where the player already was. The numbers are in `record.md`, "The preview's preload". `scripts/perf/window.mjs` gained a `preview` step, not in its default list: memory after the clip is shown, ten seeks, memory again, and a muted two-second play. Releasing the frames of an idle video (unloading it) was left out, because the next seek or play would wait on a reload, which the task ruled out.
 
-### P2-T9: The phase-end design audit
+### P2-T9: The phase-end design audit [done 2026-12-09]
 **Depends on:** P2-T3, P2-T6, P2-T7. **Model:** Opus.
 
 One `impeccable` audit of the window after this phase's fixes, at most three fix tasks from it; the rest to `docs/backlog.md`.
 
 **Acceptance.** Automated: none beyond `check` and e2e. Manual: none.
+
+**Built:**
+- **The audit** is [`docs/critique/audit-phase-2.md`](../critique/audit-phase-2.md): an `impeccable` audit on `main` after P2-T8, scoring 15/20 ("Good", 3 in each of five dimensions), with no P0 or P1.
+- **How it was run:**
+  - the detector on the window as drawn (clean) and on its source (14 drifts);
+  - every flow's screenshots in both schemes at both sizes;
+  - axe's ten states;
+  - target sizes and overflow measured in five states;
+  - the live region watched during a compress.
+- **Fix tasks proposed:** two, in the report to the Main Agent: the live status (finding 1), and the theming drift (findings 2–4: the drop ring in light, the over-video colours named, the radii on the scale).
+- **Backlog:** its other three P3s, and the drop ring (already there from P2-T6's review) until its task lands.
+- **Phase 2's fixes held:** the focus rings, the progress, the rows that hold still and the FFmpeg screen.
 
 ---
 
