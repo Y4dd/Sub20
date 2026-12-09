@@ -1013,10 +1013,7 @@ async fn install(app: &AppHandle) -> CommandResult<()> {
     }
     #[cfg(windows)]
     tray::refresh(app);
-    if state.engine.active() > 0 {
-        state.engine.cancel_all();
-        tokio::time::sleep(Duration::from_millis(600)).await;
-    }
+    state.engine.stop_all(sub20_core::engine::STOP_PATIENCE).await;
     if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
         // The installer may have failed to start after the record was
         // written: this version stays, so the record must not.
@@ -1464,10 +1461,7 @@ pub fn run() {
             // Stop FFmpeg before the process goes away, so nothing keeps
             // encoding in the background and no partial files are left.
             if let Some(state) = app.try_state::<AppState>() {
-                if state.engine.active() > 0 {
-                    state.engine.cancel_all();
-                    std::thread::sleep(Duration::from_millis(600));
-                }
+                tauri::async_runtime::block_on(state.engine.stop_all(sub20_core::engine::STOP_PATIENCE));
             }
         }
         _ => {}

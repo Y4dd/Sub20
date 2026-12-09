@@ -359,6 +359,22 @@ impl Engine {
         }
     }
 
+    /// Cancels every job and waits until each has stopped and removed its
+    /// partial file (a job leaves `active` only after its `Cleanup` ran),
+    /// for at most `patience`. Quitting and updating call it, so no
+    /// `.part.` file is left beside the user's videos. Says whether all stopped.
+    pub async fn stop_all(&self, patience: std::time::Duration) -> bool {
+        self.cancel_all();
+        let deadline = Instant::now() + patience;
+        while self.active() > 0 {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        true
+    }
+
     fn record(&self, id: &str, spec: &JobSpec, result: &JobResult) {
         let settings = self.inner.settings.get();
         if !settings.history_enabled {
@@ -734,6 +750,10 @@ impl Drop for Cleanup {
         }
     }
 }
+
+/// How long quitting or updating waits for jobs to stop: the kill, then
+/// `Cleanup`'s two removals at about five seconds each at worst.
+pub const STOP_PATIENCE: std::time::Duration = std::time::Duration::from_secs(12);
 
 /// Runs a removal, trying again for about five seconds while the file is in
 /// use, backing off from 25 ms to 400 ms between tries. On Windows a killed

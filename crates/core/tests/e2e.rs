@@ -311,6 +311,36 @@ async fn cancel_stops_the_encode_and_cleans_up() {
     assert!(b.engine.history().list().is_empty());
 }
 
+/// Quitting and updating stop every job through `stop_all`: once it
+/// returns, no partial file is left beside the source, without waiting on
+/// any job's outcome first (it waited a fixed 600 ms before, code.md 2).
+#[tokio::test(flavor = "multi_thread")]
+async fn stopping_everything_waits_until_no_partial_file_is_left() {
+    let Some(b) = bench().await else { return };
+    let input = b.root.join("slow.mp4");
+    make_source(&b.tools, &input, 30, "1920x1080").await;
+    b.engine.settings().update(|s| s.parallel_jobs = 1).unwrap();
+    let options = EncodeOptions { target_mb: 20.0, effort: Effort::P7, auto_resolution: false, ..Default::default() };
+    let _running = b.engine.submit(spec(&input, options.clone()));
+    let _waiting = b.engine.submit(JobSpec { origin: Origin::Watch, ..spec(&input, options) });
+    let partial_there =
+        || std::fs::read_dir(&b.root).unwrap().flatten().any(|e| e.file_name().to_string_lossy().contains(".part."));
+    for _ in 0..400 {
+        if partial_there()
+            && b.events.all().iter().any(|e| matches!(e, JobEvent::Progress { percent, .. } if *percent > 0.0))
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(partial_there(), "the encode never started writing");
+
+    assert!(b.engine.stop_all(sub20_core::engine::STOP_PATIENCE).await, "every job stopped in time");
+    assert_eq!(b.engine.active(), 0);
+    no_leftovers(&b.root);
+    assert!(!b.root.join("slow-20mb.mp4").exists());
+}
+
 /// Every running FFmpeg (a launcher and the FFmpeg it starts both count,
 /// FFprobe doesn't), in one look: its priority, Windows's base priority (8
 /// normal, 6 below normal) or Linux's nice value, and its command line.
