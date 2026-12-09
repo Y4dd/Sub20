@@ -56,7 +56,7 @@ Hold one lock across the choice and the rename, in `place` and in `rename`: a `s
   - Without the lock it failed 3 runs of 3 on the first round here; with it, it passes.
 - **The backlog line** is deleted. The review found the same race in `watch::put_away` moving originals into `processed/`, outside this brief; it is a new backlog line.
 
-### P3-T2: Real clips: the kinds the engine hasn't seen [built 2026-12-09, manual check pending]
+### P3-T2: Real clips: the kinds the engine hasn't seen [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
@@ -100,6 +100,8 @@ Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
   - The frame-rate mode compares FFprobe's base and average rates (`shortcut:` noted in the script); unknown is "?", never "variable".
   - Its formatting has unit tests, and it was run on generated clips of each kind.
 - **Manual step 3** (an MP4 cut on a phone) uses a generated clip with the time drawn on it, so it needs none of the owner's clips and can go in the next Discord sitting on its own.
+
+**Result (owner, 2026-12-09):** `P3-T2 passes`. Step 3, the MP4 cut on the phone, passed, so Discord's phone app honours the edit list (CLAUDE.md's loose end closed). The owner gave no clip files to the agent, so `record-clips` has no real rows in `record.md`; OBS, Game Bar, Steam, Medal, iPhone and Android stay "unverified" there until files come.
 
 ### P3-T3: A long recording: memory, the estimate, Page Up and Page Down [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.

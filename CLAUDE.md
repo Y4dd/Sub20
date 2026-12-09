@@ -287,4 +287,4 @@ Unverified, so check these first on a new machine:
 ## Loose ends
 
 - The quit question and Copy diagnostics have been tried on Windows only; the crash log has only been built and type-checked.
-- Cutting a result has run in the real window on Windows (owner, 15 November 2026). Unverified: whether WebView2 or WebKitGTK shows the uncut file from cache after a cut keeps its name, and whether Discord's phone apps honour an MP4 cut's edit list.
+- Cutting a result has run in the real window on Windows (owner, 15 November 2026). Unverified: whether WebView2 or WebKitGTK shows the uncut file from cache after a cut keeps its name, (Discord's phone app honours an MP4 cut's edit list: owner, 2026-12-09, P3-T2).
