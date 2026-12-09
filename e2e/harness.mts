@@ -44,8 +44,9 @@ export async function open(
   size = { width: 1180, height: 780 },
   colorScheme: "dark" | "light" = "dark",
   setup?: (page: Page) => Promise<unknown>,
+  scale = 1,
 ): Promise<Opened> {
-  const page = await browser!.newPage({ viewport: size, colorScheme, deviceScaleFactor: 1 });
+  const page = await browser!.newPage({ viewport: size, colorScheme, deviceScaleFactor: scale });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
