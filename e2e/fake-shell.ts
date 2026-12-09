@@ -6,8 +6,6 @@
 import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { mockBackend } from "../src/lib/mock";
 import type { BenchClip, JobEvent, Trim } from "../src/lib/types";
-// shortcut: this file is outside tsconfig's include, so Vite strips its types unchecked and a new JobEvent
-// or JobResult field shows only at run time; include e2e/ once the tests get type-checking (backlog).
 
 export interface Setup {
   /** The saved bench `bootstrap` returns. */

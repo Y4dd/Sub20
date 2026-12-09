@@ -25,7 +25,7 @@
         [["h", "l", "←", "→"], "Back or forward 0.1 s"],
         [["b", "w", "H", "L"], "Back or forward 1 s"],
         [["0", "$"], "Start or end of the kept part"],
-        [["i", "o"], "Set the start or end at the playhead"],
+        [["i", "o", "[", "]"], "Set the start or end at the playhead"],
         [["PgUp", "PgDn"], "With a trim handle focused, move it a twentieth of the video"],
       ],
     },
@@ -35,6 +35,10 @@
         [[`${mod}+Enter`], "Compress"],
         [["y", `${mod}+C`], "Copy the finished video, ready to paste"],
       ],
+    },
+    {
+      title: "Help",
+      keys: [[["?"], "Show this list"]],
     },
   ];
 </script>

@@ -1,9 +1,10 @@
 {
-  // What runs in Node: the tests (type-stripped by Node), the e2e specs and
-  // Vite's config. Node's types are here only, so window code can't use them.
+  // The tests and their helpers (type-stripped by Node, or by Vite for the
+  // e2e page's fake shell) and Vite's config. Node's types are here only, so
+  // window code can't use them.
   "extends": "./tsconfig.json",
   // allowJs types the .mjs scripts the tests import, without checking them.
   "compilerOptions": { "types": ["node"], "allowJs": true },
-  "include": ["src/**/*.test.ts", "e2e/**/*.mts", "scripts/**/*.test.mts", "vite.config.ts"],
+  "include": ["src/**/*.test.ts", "e2e/**/*.mts", "e2e/**/*.ts", "scripts/**/*.test.mts", "vite.config.ts"],
   "exclude": []
 }

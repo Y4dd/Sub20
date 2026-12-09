@@ -202,7 +202,7 @@ repeats one (`5l`, `3j`, `2G`). Press `?` in the app for this list.
 | `x`, `dd`, Delete | Remove the video from the list |
 | `y`, Ctrl/⌘ + C | Copy the finished video, ready to paste into Discord |
 | Ctrl/⌘ + Enter | Compress |
-| `?` | Show the keys |
+| `?` | Show this list |
 
 With a trim handle focused, the arrow keys move it a tenth of a second
 (a second with Shift), Page Up and Page Down a twentieth of the video, and
