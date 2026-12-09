@@ -198,7 +198,7 @@ Plan 5's 5.7 and 5.8. The drafts go in `docs/launch/`, one file each, written as
 - **Calendar:** day 0 a Monday, 17 days, weekends empty, one community a day, an empty line under each for what happened.
 - **Unverified, flagged in the files:** the claim in the compare page that HandBrake has no setting for a file size (check its current version before posting; it is a claim about someone else's tool).
 
-### P4-T4: The routine afterwards, and what to watch
+### P4-T4: The routine afterwards, and what to watch [built 2026-12-09, the Project waits for the owner]
 **Depends on:** none. **Model:** Sonnet.
 
 Plan 5's 5.9 and 5.10.
@@ -221,6 +221,12 @@ It makes one set of calls per run and never polls, because of the API limit the 
 **Acceptance.**
 - **Automated:** the script's test.
 - **Manual:** none.
+
+**Built:** 2026-12-09. The owner's answers (2026-12-09): issues answered within two days for the first month, a public Project, five `good first issue`s, no release cadence.
+- `CONTRIBUTING.md` has "What to expect": the two-day answers and the five issues. The roadmap line is left out until the Project exists, so nothing public points at a page that isn't there; the line is ready in `docs/launch/routine.md`, and the README's mention waits for P4-T5.
+- `docs/launch/routine.md` holds the five issue texts (opened as Y4dd/Sub20 issues 1 to 5 before the push, so CONTRIBUTING never promises what is not there), the roadmap as a Project draft (not created: the owner's word) and how to read the stats. The five issues are picked from `docs/backlog.md` and the critique files for being small and needing no hardware: tests for the time helpers and for the number and path helpers in `format.ts`; the plan row's dangling divider at 900×620 (ui.md 9, still there on the mock); `snapStart` moved into a plain module and tested against the Rust cases; the empty bracket's drag-over by transform (audit 5).
+- `npm run stats` (`scripts/stats.mts`): three calls (repository, releases, issues since a date), a fourth for discussions only with a token (`GITHUB_TOKEN`, else `gh auth token`; GitHub serves discussions only over GraphQL). A refused call stops the run with the reset time and retries nothing. Downloads are shown in all and as installers (without `latest.json`, the `.sig` files and the checksums, which the update check and the update itself read). Its test sums a saved response (`scripts/fixtures/releases.json`, the real one from 2026-12-09: 351 in all, 182 installers over 8 releases) and checks the call count and the refusal. shortcut: the first 100 releases and issues only; page them if a repository ever has more.
+
 
 ### P4-T5: The demo, cut for the site and the README
 **Depends on:** none. **Model:** Opus.

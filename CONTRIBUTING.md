@@ -26,6 +26,16 @@ that need hardware or know-how we don't have.
 By contributing, you agree that your work is published under the
 [MIT licence](LICENSE), like the rest of Sub20.
 
+## What to expect
+
+- **Answers.** For the first month after 1.0, every new issue gets
+  an answer from the maintainer within two days. After
+  that it is one person working in spare time, so it may take longer.
+- **Easy places to start.** At least five issues labelled
+  [`good first issue`](https://github.com/Y4dd/Sub20/labels/good%20first%20issue)
+  are open at any time. Each says where to look and what done means. If
+  you pick one, say so in a comment so two people don't do the same work.
+
 ## Building
 
 You need [Rust](https://rustup.rs) 1.80 or newer, Node.js 20 or newer,

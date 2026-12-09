@@ -16,6 +16,7 @@
     "set-version": "node scripts/set-version.mjs",
     "build:web": "node scripts/build-plan-wasm.mjs && vite build --mode web",
     "status": "node scripts/status.mts",
+    "stats": "node scripts/stats.mts",
     "task": "node scripts/task.mts",
     "prepare": "git config core.hooksPath .githooks || true"
   },
