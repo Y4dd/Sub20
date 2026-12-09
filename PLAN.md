@@ -26,8 +26,8 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 |---|---|---|
 | 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | done |
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
-| 2 | The critique's fixes (the owner's picks, at most 8) | in progress (T1, T4, T7, T8, T9 done; T2, T3, T5, T6 checks waiting; the audit's T10, then T11, building) |
-| 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | not started |
+| 2 | The critique's fixes (the owner's picks, at most 8) | built (T2, T3, T5, T6 checks waiting) |
+| 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | in progress (wave 1: T1, T4, T5) |
 | 4 | 1.0 and the launch (plan 5) | not started |
 | 5 | Lite past its gate (plan 4) | not started |
 
@@ -42,6 +42,7 @@ Calendar-bound, so they start beside Phase 0 rather than wait for Phase 3:
 
 ## Decisions log
 Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md).
+- 2026-12-09: **Phase 2 built; Phase 3 planned** (8 tasks, from plans 3 and 7, the backlog and no GitHub issues). **Phase 3 skips its design round:** it changes almost no interface (T5's focus and `inert`), and Phase 2's audit (P2-T9) just ran.
 
 ---
 

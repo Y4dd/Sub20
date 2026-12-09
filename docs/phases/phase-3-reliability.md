@@ -21,9 +21,192 @@ New features; launch copy.
 
 ## Tasks
 
-Written when this phase starts.
+**Order:**
+- **Wave 1:** T1, T4 and T5. T4 changes `src-tauri/src/lib.rs` and T5 changes `App.svelte`, so no two of them share a `hot_spots` file.
+- **Wave 2:** T2, T3 and T8. T8's wiring needs nothing from SignPath, but its last step does.
+- **Wave 3:** T6 once T4 has landed (both may touch `lib.rs`), then T7 as reports come in. T7 also stands open through the phase.
+- **Shared files:** T2 and T3 both add to `crates/core/tests/e2e.rs` and `docs/plans/record.md`, which are not hot spots; whichever lands second rebases. Only T7 edits `CHANGELOG.md` beyond its own line.
+- **Check budget:** about 24 of 30 minutes.
+  - **One hardware sitting (T6):** about 15 minutes. Its Windows half is the release test copy; its Arch half is the owner's machine.
+  - **One Discord sitting (T2):** about 6 minutes.
+  - **One taste step (T2):** about 3 minutes.
+- **Sources:**
+  - the In scope list above;
+  - plan 3's open 3.2–3.6 and 3.8, and its "By hand" list;
+  - plan 7, which is closed: its last line, the update from the tray, moved to Phase 4;
+  - `docs/backlog.md`'s reliability items;
+  - GitHub issues: none open or closed on 2026-12-09.
+
+### P3-T1: Two results finishing at once never take one name
+**Depends on:** none. **Model:** Opus.
+
+The backlog's line from P2-T1's review. `output::free_name` checks `exists()`, then `place` renames over whatever is there, with nothing held between the two. Two jobs finishing together can pick one name and the second replaces the first. For example, `clip.mp4` and `clip.mkv` at one size both become `clip-20mb.mp4` in one folder, which loses a result.
+
+Hold one lock across the choice and the rename, in `place` and in `rename`: a `static Mutex`, since one process does all the placing. Write a test that races two `place` calls on one stem through a barrier, and fails without the lock. Delete the backlog line in the same commit.
+
+**Acceptance.** Automated: the race test, many rounds, on both CI systems. Manual: none.
+
+### P3-T2: Real clips: the kinds the engine hasn't seen
+**Depends on:** none. **Model:** Opus.
+
+Plan 3's 3.2. **Needs the owner:** recordings they or friends give:
+- an OBS MKV with the microphone on its own track;
+- Xbox Game Bar;
+- a Steam export;
+- Medal;
+- an iPhone video (HEVC, HDR, rotated);
+- an Android video (variable frame rate).
+
+**Built before they arrive:**
+- **Generated e2e cases** for the kinds no test covers yet:
+  - a rotated clip (display matrix 90°): the result is upright with its sides the right way round;
+  - a variable-frame-rate clip: it lands under the limit, and sound and picture end together;
+  - a 10-bit HLG HEVC clip that is also rotated.
+- **A script** that runs `cargo run -p sub20-core --example compress` over a folder and prints one `record.md` row per file:
+  - kind and length;
+  - size against the limit;
+  - encoder and attempts;
+  - HDR, sound tracks, rotation and frame-rate mode.
+
+**When the files arrive:**
+- Run the script and record each kind in `record.md`.
+- Each failure becomes a generated test first, then a fix.
+- Any kind the owner can't get stays "unverified" in the record.
+
+**Acceptance.**
+- **Automated:** the generated cases on both CI systems; the script's output in `record.md` for every kind given.
+- **Manual, Discord sitting, must-pass, about 6 minutes:**
+  - the iPhone and Android results pasted into Discord play on the desktop and on a phone;
+  - an MP4 cut result plays from its cut start on a phone (CLAUDE.md, "Loose ends").
+- **Manual, taste, about 3 minutes:** the iPhone HDR result's colour against its source, by eye.
+
+### P3-T3: A long recording: memory, the estimate, Page Up and Page Down
+**Depends on:** none. **Model:** Opus.
+
+Plan 3's 3.3, measured by an agent instead of in the owner's sitting.
+- **Memory and time:**
+  - generate an hour-long 1080p60 file with two sound tracks with the machine's own FFmpeg;
+  - in a release test copy with its own identifier, measure Sub20's and WebView2's memory while it loads, while its filmstrip fills, and through a compress;
+  - time the compress against the window's estimate.
+- **Page Up and Page Down:** a spec on the mock's 30-minute demo clip checks that each moves a handle by a page and stops at the other handle and at the ends. No mock change is needed.
+- **If a number grows without bound or the estimate is off by more than a third:** reproduce it as a test, then fix it.
+
+**Needs the owner:** nothing. Their own hour-long file is welcome but not waited for.
+
+**Acceptance.**
+- **Automated:** the Page Up and Page Down spec.
+- **Measured:** memory at each stage and the estimate against the real time, in `record.md`.
+- **Manual:** none.
+
+### P3-T4: Plan 3's "By hand", shell half, as tests
+**Depends on:** none. **Model:** Opus.
+
+The lines of plan 3's "By hand" list that the simulated input can check:
+- **The crash log:** a panic through `log_crashes` appends to `crash.log` and restarts it past 256 KB. `diagnostics::report` includes the log's end. CLAUDE.md says the crash log has only been built and type-checked.
+- **The quit question:**
+  - draw the decision out of `may_quit` as a pure function of the jobs: manual, watched, queued or running, and the tray;
+  - test it as a table.
+  - The native dialog stays untested.
+- **Copy diagnostics on Linux:** `diagnostics::report`'s test runs on Ubuntu CI. It checks that the home folder is written as `~` and that FFmpeg and the encoders are named.
+- **Explorer's batch:** `videos_opened_together_arrive_once_each_in_name_order` covers the order. Add the gathering, where launches within `OPENED_QUIET` become one batch, if it isn't covered.
+
+Tick these lines in the record as checked by test, not by hand.
+
+**Acceptance.** Automated: the tests, on both CI systems. Manual: none.
+
+### P3-T5: Plan 3's "By hand", window half: a screen reader's path as specs
+**Depends on:** none. **Model:** Opus.
+
+Use `impeccable` (`harden`). The screen-reader line, as far as specs reach:
+- **Sheets:**
+  - every sheet traps Tab, closes on Escape and gives focus back to its opener (today only the keys sheet has a spec);
+  - the window behind an open sheet is `inert`. This is backlog audit 7: `aria-modal` alone is unverified in WebKitGTK.
+- **Keyboard:** the size picker and every `Segmented` work by keyboard alone.
+- **axe:** runs on each sheet open, in both schemes.
+
+**Acceptance.** Automated: the specs. Manual: none; NVDA itself is an open question below.
+
+### P3-T6: The hardware sitting: a release copy on Windows, the AppImage on Arch
+**Depends on:** T4. **Model:** Opus.
+
+Plan 3's 3.4 and 3.5, and the Linux line of "By hand", cut to what only hardware can show.
+
+**Built first:**
+- Any part of the Arch list that a test can check goes into one, if it isn't covered already: the loopback server refuses an unregistered file and a wrong token (`ranges` covers ranges), and an AppImage asks for its own update key.
+- Then prepare the Windows half: a release test copy with its own identifier, built and launched by the agent, with the exe under a `\target\debug` folder so notices show.
+
+**The script** has at most six must-pass steps. **Windows half:**
+1. A watch notice clicked while on screen opens its clip on the bench (3.4).
+2. A cut result that keeps its name plays the cut file in the window, not the uncut one from cache (CLAUDE.md, "Loose ends").
+
+**Arch half (AppImage, NVIDIA):**
+3. 0.9.3 updates itself to the latest and comes back as an AppImage (3.5). No new release is needed.
+4. Copy then paste into Discord, and drag-out.
+5. The preview plays, and Copy diagnostics names NVENC.
+6. Opening a video from the file manager works, and the window isn't blank. If it is, say whether `WEBKIT_DISABLE_DMABUF_RENDERER=1` fixes it.
+
+**Needs the owner:** the Arch machine. The Windows half needs only clicks.
+
+**Acceptance.**
+- **Automated:** the new shell tests.
+- **Manual:** the script, about 15 minutes.
+- **Blocks:** T6 itself only. A failure in step 6 becomes a task that sets the variable at start.
+
+### P3-T7: The beta's reports, and the testers' sheet after Phase 2
+**Depends on:** none. **Model:** Opus.
+
+Plan 3's 3.6.
+
+**Needs testers' reports.** There are no GitHub issues on 2026-12-09.
+
+**Built before they come:** `docs/testing.md` is read against the window after Phase 2 and changed where a step or label no longer matches. The changes to check:
+- the clip list's checkboxes and single tab stop;
+- the broken-FFmpeg screen;
+- the status line;
+- the AMD folder;
+- the tier names.
+
+**As reports come:**
+- Each report becomes a GitHub issue.
+- A bug that loses a file, saves over the limit or crashes is fixed first, as a test first.
+- Fixes go out as 0.9.x when the owner tags one.
+- Feature requests go to `docs/backlog.md`.
+
+**Closes:** at the phase's end, with the reports so far. Any open by then are listed for Phase 4.
+
+**Acceptance.**
+- **Automated:** each fix's test.
+- **Manual:** none. A fix that only hardware can show joins T6's sitting, or the next phase's if T6's has passed.
+
+### P3-T8: Sign the Windows installer
+**Depends on:** none. **Model:** Opus.
+
+Plan 3's 3.8. **Needs SignPath's answer.** The policy page (`site/src/pages/code-signing/`) exists.
+
+**Built before the answer:**
+- **Wiring in `release.yml`:**
+  - signing of `sub20.exe` and both NSIS installers, through SignPath's action;
+  - run only when its secrets are present, with a log line saying it was skipped otherwise;
+  - Authenticode before the updater's `.sig`, through `bundle.windows.signCommand` or by signing again after.
+- **A script test** checks that order in the workflow, so a later edit can't put the `.sig` first.
+
+**After it is granted:**
+- the required credit on the policy and download pages;
+- the SmartScreen steps in the README, the site and `docs/testing.md` changed to what a signed installer shows.
+
+A release tag stays the owner's.
+
+**Acceptance.**
+- **Automated:** the order test; a run of `release.yml` by hand that builds without the secrets and skips signing.
+- **After the grant:** the owner tags a 0.9.x. Its installer shows SignPath Foundation as publisher, and a 0.9.x install updates to it. This is a step in Phase 4's release sitting.
+- **Manual:** none in this phase.
 
 ---
 
 ## Open questions
-- Have SignPath answered (3.8)?
+- **SignPath (3.8):** have they answered? Until then T8 builds the wiring with signing switched off.
+- **Real clips (T2):** which of OBS, Game Bar, Steam, Medal, iPhone and Android can you get, and when? Each kind not given stays "unverified".
+- **Two machines, one sitting:** can T6's Arch half be the same day as its Windows half, or should it be a second sitting? Either way it is about 15 minutes.
+- **NVDA:** a screen-reader pass with NVDA isn't in `human_checks`, and specs only reach the markup (T5). Add it to the hardware sitting, or leave screen readers to what the specs check?
+- **Testers:** is the beta post (`docs/launch/beta-post.md`, on your machine and not committed) posted, and has anyone started?
+- **Intel and AMD:** with no tester on either, Quick Sync and AMF stay "unverified", and the CPU fallback covers them. Is that still fine for 1.0?
