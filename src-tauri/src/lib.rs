@@ -969,13 +969,19 @@ fn has_bundled_ffmpeg(dir: &Path) -> bool {
 /// package it came in. The updater installs a deb with dpkg and an rpm with
 /// rpm, and refuses anything else, so a deb install must be sent a deb.
 fn update_target() -> String {
-    use tauri::utils::{config::BundleType, platform::bundle_type};
-    let package = match bundle_type() {
+    let package = package_part(tauri::utils::platform::bundle_type());
+    update_key(std::env::consts::OS, std::env::consts::ARCH, package, bundled())
+}
+
+/// The package part of the update key: only a deb or an rpm has one, so an
+/// AppImage asks for the plain key, which `latest.json` gives the AppImage.
+fn package_part(bundle: Option<tauri::utils::config::BundleType>) -> Option<&'static str> {
+    use tauri::utils::config::BundleType;
+    match bundle {
         Some(BundleType::Deb) => Some("deb"),
         Some(BundleType::Rpm) => Some("rpm"),
         _ => None,
-    };
-    update_key(std::env::consts::OS, std::env::consts::ARCH, package, bundled())
+    }
 }
 
 /// `linux-x86_64-deb-lean` and the like; the keys `scripts/collect-release.mjs`
@@ -1675,6 +1681,19 @@ mod tests {
         assert_eq!(update_key("linux", "x86_64", None, true), "linux-x86_64");
         assert_eq!(update_key("linux", "x86_64", Some("deb"), true), "linux-x86_64-deb");
         assert_eq!(update_key("linux", "x86_64", Some("rpm"), false), "linux-x86_64-rpm-lean");
+    }
+
+    #[test]
+    fn only_a_deb_or_an_rpm_adds_a_package_to_the_update_key() {
+        use tauri::utils::config::BundleType;
+        // An AppImage has no package part, so it asks for the plain key
+        // (`linux-x86_64` in the table above), which the feed gives the AppImage.
+        assert_eq!(package_part(Some(BundleType::AppImage)), None);
+        assert_eq!(package_part(Some(BundleType::Deb)), Some("deb"));
+        assert_eq!(package_part(Some(BundleType::Rpm)), Some("rpm"));
+        assert_eq!(package_part(Some(BundleType::Nsis)), None);
+        // No package stamp at all asks as an AppImage would.
+        assert_eq!(package_part(None), None);
     }
 
     #[test]
