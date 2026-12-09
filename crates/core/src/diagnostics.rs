@@ -161,6 +161,47 @@ mod tests {
     }
 
     #[test]
+    fn a_linux_report_hides_the_home_folder_names_ffmpeg_and_ends_with_the_crash_log() {
+        let tested = Report {
+            encoders: vec![status("h264_vaapi", State::Works, None), status("libx264", State::Works, None)],
+            ffmpeg_version: Some("ffmpeg version 6.1.1-3ubuntu5".into()),
+            checked_at: 0,
+            tone_map: false,
+        };
+        let home = PathBuf::from("/home/sam");
+        let folder = PathBuf::from("/home/sam/.local/share/io.github.y4dd.sub20/ffmpeg");
+        // A crash log longer than the part the report takes.
+        let dir = tempfile::tempdir().unwrap();
+        let crash_log = dir.path().join("crash.log");
+        let lines: Vec<String> =
+            (1..=50).map(|n| format!("[{n}] Sub20 crash number {n} in /home/sam/clip.mp4")).collect();
+        std::fs::write(&crash_log, lines.join("\n")).unwrap();
+        let crashes = tail_of(&crash_log, 40);
+        let log = vec!["Input #0, mov, from '/home/sam/Videos/clip.mp4':".to_string()];
+        let text = report(&Facts {
+            app_version: "0.9.6",
+            build: "FFmpeg included",
+            system: "Arch Linux (x86_64)",
+            ffmpeg: Some(("ffmpeg version 6.1.1-3ubuntu5", &folder)),
+            ffmpeg_problem: None,
+            report: Some(&tested),
+            settings: &Settings::default(),
+            crashes: crashes.as_deref(),
+            job_log: &log,
+            home: Some(&home),
+        });
+
+        assert!(text.contains("ffmpeg version 6.1.1-3ubuntu5"), "{text}");
+        assert!(text.contains("in ~/.local/share/io.github.y4dd.sub20/ffmpeg"), "{text}");
+        assert!(text.contains("- h264_vaapi: works"), "{text}");
+        assert!(text.contains("- libx264: works"), "{text}");
+        assert!(text.contains("from '~/Videos/clip.mp4'"), "{text}");
+        assert!(text.contains("crash number 50 in ~/clip.mp4"), "the newest crash is in: {text}");
+        assert!(!text.contains("crash number 10 "), "only the log's end: {text}");
+        assert!(!text.contains("sam"), "the user's name never appears: {text}");
+    }
+
+    #[test]
     fn a_missing_ffmpeg_and_empty_logs_are_said_plainly() {
         let text = report(&Facts {
             app_version: "0.2.0",

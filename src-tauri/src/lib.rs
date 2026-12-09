@@ -898,6 +898,20 @@ fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
+/// Waits until no video has joined `waiting` for a whole `quiet`, then
+/// hands it back still locked, so nothing joins between the look and the take.
+fn settled(waiting: &Mutex<Vec<PathBuf>>, quiet: Duration) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
+    let mut counted = usize::MAX;
+    loop {
+        std::thread::sleep(quiet);
+        let waiting = waiting.lock().unwrap_or_else(|e| e.into_inner());
+        if waiting.len() == counted {
+            return waiting;
+        }
+        counted = waiting.len();
+    }
+}
+
 /// The videos among command-line arguments, made absolute against the folder
 /// they were given in.
 fn opened_paths<P: Into<PathBuf>>(args: impl IntoIterator<Item = P>, cwd: &Path) -> Vec<PathBuf> {
@@ -922,24 +936,15 @@ fn hand_over(app: &AppHandle, paths: Vec<PathBuf>) {
     if WINDOW_READY.load(Ordering::SeqCst) && !GATHERING.swap(true, Ordering::SeqCst) {
         let app = app.clone();
         std::thread::spawn(move || {
-            let mut counted = usize::MAX;
-            loop {
-                std::thread::sleep(OPENED_QUIET);
-                let mut waiting = OPENED.lock().unwrap_or_else(|e| e.into_inner());
-                if waiting.len() == counted {
-                    GATHERING.store(false, Ordering::SeqCst);
-                    // The window closed while they gathered: they wait for
-                    // the next one.
-                    if !WINDOW_READY.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    let batch = in_name_order(std::mem::take(&mut *waiting));
-                    drop(waiting);
-                    let _ = app.emit("opened", batch);
-                    return;
-                }
-                counted = waiting.len();
+            let mut waiting = settled(&OPENED, OPENED_QUIET);
+            GATHERING.store(false, Ordering::SeqCst);
+            // The window closed while they gathered: they wait for the next one.
+            if !WINDOW_READY.load(Ordering::SeqCst) {
+                return;
             }
+            let batch = in_name_order(std::mem::take(&mut *waiting));
+            drop(waiting);
+            let _ = app.emit("opened", batch);
         });
     }
 }
@@ -1171,19 +1176,17 @@ fn how_to_start(tray_arg: bool, comeback: Option<Comeback>, signs_in: bool, in_t
 /// running, so it asks about the others alone.
 fn may_quit(app: &AppHandle, manual_only: bool) -> bool {
     let Some(state) = app.try_state::<AppState>() else { return true };
-    let running = if manual_only { state.engine.active_manual() } else { state.engine.active() };
-    if running == 0 || state.quitting.load(Ordering::SeqCst) {
-        return true;
-    }
+    let asked = quit_question(
+        state.engine.active(),
+        state.engine.active_manual(),
+        manual_only,
+        state.quitting.load(Ordering::SeqCst),
+    );
+    let Some(message) = asked else { return true };
     // One dialog at a time: closing the window again while it is up does nothing.
     if state.asking.swap(true, Ordering::SeqCst) {
         return false;
     }
-    let message = if running == 1 {
-        "A video is still compressing. Quitting stops it and deletes the unfinished file.".to_string()
-    } else {
-        format!("{running} videos are still compressing. Quitting stops them and deletes the unfinished files.")
-    };
     let handle = app.clone();
     app.dialog()
         .message(message)
@@ -1199,6 +1202,23 @@ fn may_quit(app: &AppHandle, manual_only: bool) -> bool {
             }
         });
     false
+}
+
+/// What quitting asks first, or nothing when it may go ahead. `active` counts
+/// the jobs queued or running, `manual` those of them the user asked for (the
+/// rest are the watch's). Closing into the tray (`into_tray`) leaves the
+/// watch's running, so it asks about the user's alone; `quitting` is set once
+/// the user has said "Stop and quit".
+fn quit_question(active: usize, manual: usize, into_tray: bool, quitting: bool) -> Option<String> {
+    let running = if into_tray { manual } else { active };
+    if running == 0 || quitting {
+        return None;
+    }
+    Some(if running == 1 {
+        "A video is still compressing. Quitting stops it and deletes the unfinished file.".to_string()
+    } else {
+        format!("{running} videos are still compressing. Quitting stops them and deletes the unfinished files.")
+    })
 }
 
 /// "FFmpeg included" or "without FFmpeg", as `update_target` decides.
@@ -1221,14 +1241,22 @@ fn log_crashes(path: PathBuf) {
         let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
         let entry =
             format!("[{when}] Sub20 {} ({}), thread {thread}: {info}\n", env!("CARGO_PKG_VERSION"), build_kind());
-        // Start over once the file gets large; the newest crash matters most.
-        let fresh = std::fs::metadata(&path).map(|m| m.len() > 256 * 1024).unwrap_or(false);
-        let file = std::fs::OpenOptions::new().create(true).append(!fresh).write(true).truncate(fresh).open(&path);
-        if let Ok(mut file) = file {
-            use std::io::Write as _;
-            let _ = file.write_all(entry.as_bytes());
-        }
+        append_crash(&path, &entry);
     }));
+}
+
+/// How large `crash.log` grows before it starts over.
+const CRASH_LOG_MOST: u64 = 256 * 1024;
+
+/// Adds one crash to the log, starting it over once it is past
+/// `CRASH_LOG_MOST`: the newest crash matters most.
+fn append_crash(path: &Path, entry: &str) {
+    let fresh = std::fs::metadata(path).map(|m| m.len() > CRASH_LOG_MOST).unwrap_or(false);
+    let file = std::fs::OpenOptions::new().create(true).append(!fresh).write(true).truncate(fresh).open(path);
+    if let Ok(mut file) = file {
+        use std::io::Write as _;
+        let _ = file.write_all(entry.as_bytes());
+    }
 }
 
 /// Puts what a bug report needs on the clipboard, ready to paste. `log` is
@@ -1660,6 +1688,99 @@ mod tests {
             natural("valorant 2026.11.12 - 21.03.44.02.mp4", "valorant 2026.11.12 - 9.10.00.01.mp4"),
             std::cmp::Ordering::Greater
         );
+    }
+
+    #[test]
+    fn videos_opened_within_the_quiet_time_go_to_the_window_as_one_batch() {
+        // Explorer starts Sub20 once per selected video, a few milliseconds
+        // apart; a gap shorter than the quiet time keeps the batch open.
+        let waiting = Arc::new(Mutex::new(vec![PathBuf::from("clip1.mp4")]));
+        // The launches run on past one quiet time, so a look in the middle
+        // finds more than the last and waits again.
+        let quiet = Duration::from_millis(120);
+        let gap = Duration::from_millis(30);
+        let launches = {
+            let waiting = Arc::clone(&waiting);
+            std::thread::spawn(move || {
+                for n in 2..=9 {
+                    std::thread::sleep(gap);
+                    waiting.lock().unwrap().push(PathBuf::from(format!("clip{n}.mp4")));
+                }
+            })
+        };
+        let began = std::time::Instant::now();
+        let batch = std::mem::take(&mut *settled(&waiting, quiet));
+        launches.join().unwrap();
+        assert_eq!(batch.len(), 9, "every launch is in the one batch: {batch:?}");
+        assert!(began.elapsed() >= gap * 8 + quiet, "it waited for a quiet time after the last one");
+        // One that comes after the batch has gone waits for the next.
+        waiting.lock().unwrap().push(PathBuf::from("late.mp4"));
+        assert_eq!(*settled(&waiting, Duration::from_millis(20)), [PathBuf::from("late.mp4")]);
+    }
+
+    #[test]
+    fn quitting_asks_only_while_the_jobs_it_would_stop_are_there() {
+        let one = Some("A video is still compressing. Quitting stops it and deletes the unfinished file.");
+        let two = Some("2 videos are still compressing. Quitting stops them and deletes the unfinished files.");
+        // (queued or running, of them the user's, closing into the tray, "Stop and quit" said) → the question
+        let table = [
+            ((0, 0, false, false), None),
+            ((1, 1, false, false), one),
+            ((2, 2, false, false), two),
+            // The watch's jobs count for a real quit...
+            ((2, 0, false, false), two),
+            (
+                (3, 1, false, false),
+                Some("3 videos are still compressing. Quitting stops them and deletes the unfinished files."),
+            ),
+            // ...but not for a close into the tray, which leaves them running.
+            ((2, 0, true, false), None),
+            ((3, 1, true, false), one),
+            ((2, 2, true, false), two),
+            // Once the user has said "Stop and quit", nothing asks again.
+            ((2, 2, false, true), None),
+            ((1, 1, true, true), None),
+        ];
+        for ((active, manual, into_tray, quitting), asked) in table {
+            assert_eq!(
+                quit_question(active, manual, into_tray, quitting).as_deref(),
+                asked,
+                "{active} jobs, {manual} manual, into the tray {into_tray}, quitting {quitting}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_crash_is_added_to_the_log_which_starts_over_past_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("crash.log");
+        append_crash(&log, "first\n");
+        append_crash(&log, "second\n");
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "first\nsecond\n");
+        std::fs::write(&log, "x".repeat(CRASH_LOG_MOST as usize + 1)).unwrap();
+        append_crash(&log, "newest\n");
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "newest\n", "past its size the log starts over");
+    }
+
+    #[test]
+    fn a_panic_is_written_to_the_crash_log_and_copy_diagnostics_reads_its_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("crash.log");
+        log_crashes(log.clone());
+        let crashed = std::thread::Builder::new()
+            .name("crashing".into())
+            .spawn(|| panic!("the test's own crash"))
+            .unwrap()
+            .join();
+        // Back to the default hook, so later panics in this process leave the file alone.
+        let _ = std::panic::take_hook();
+        assert!(crashed.is_err());
+        let written = std::fs::read_to_string(&log).unwrap();
+        assert!(written.contains("thread crashing"), "{written}");
+        assert!(written.contains("the test's own crash"), "{written}");
+        assert!(written.contains(env!("CARGO_PKG_VERSION")), "{written}");
+        let tail = sub20_core::diagnostics::tail_of(&log, 40).unwrap();
+        assert!(tail.contains("the test's own crash"), "{tail}");
     }
 
     const NOT_OURS: &str = "Only videos Sub20 made can be used here.";

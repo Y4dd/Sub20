@@ -108,7 +108,7 @@ Plan 3's 3.3, measured by an agent instead of in the owner's sitting.
 - **Measured:** memory at each stage and the estimate against the real time, in `record.md`.
 - **Manual:** none.
 
-### P3-T4: Plan 3's "By hand", shell half, as tests
+### P3-T4: Plan 3's "By hand", shell half, as tests [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 The lines of plan 3's "By hand" list that the simulated input can check:
@@ -123,6 +123,15 @@ The lines of plan 3's "By hand" list that the simulated input can check:
 Tick these lines in the record as checked by test, not by hand.
 
 **Acceptance.** Automated: the tests, on both CI systems. Manual: none.
+
+**Built:** three decisions came out of `src-tauri/src/lib.rs` as plain functions, each with tests.
+- **`quit_question`:** whether quitting asks, and what, from the jobs queued or running, the user's among them, a close into the tray and "Stop and quit" already said. `may_quit` calls it and keeps the dialog and its one-at-a-time guard. It is tested as a table.
+- **`append_crash`:** the crash log's write, starting over past `CRASH_LOG_MOST` (256 KB). One test covers the write directly. Another installs `log_crashes`, panics in a named thread, checks the file and `diagnostics::tail_of`, then puts the default hook back.
+- **`settled`:** the wait until no video has joined for `OPENED_QUIET`, handing back the list still locked. It is tested with launches spread over more than one quiet time, and one that comes late.
+
+In the core, a report test with Linux paths reads its crash log's end through `tail_of`, the way the shell does. It checks `~` for the home folder, FFmpeg and the encoders named, and only the log's last lines included.
+
+Plan 3's record ticks "Quit, diagnostics, crash" as checked by test, and adds the batch to "Opening videos from the system", which stays open for Linux. Still untried: the native dialog, and the copy to the clipboard on Linux.
 
 ### P3-T5: Plan 3's "By hand", window half: a screen reader's path as specs
 **Depends on:** none. **Model:** Opus.

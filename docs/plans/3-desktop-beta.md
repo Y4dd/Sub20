@@ -356,9 +356,21 @@ Each line is ticked with who tried it, on what, and when.
       order); a video opened while Sub20 is running; a file manager on
       Linux.
       Windows Open with: works (the owner, 15 November 2026). Left: Linux.
-- [ ] **Quit, diagnostics, crash:** the quit question while compressing and
+      Checked by test, not by hand (P3-T4, December 2026): launches within
+      `OPENED_QUIET` gather into one batch, in name order, each once
+      (`videos_opened_within_the_quiet_time_go_to_the_window_as_one_batch`,
+      `videos_opened_together_arrive_once_each_in_name_order`).
+- [x] **Quit, diagnostics, crash:** the quit question while compressing and
       Copy diagnostics on Linux (Windows: done 13 November 2026);
       a crash leaves `crash.log` and the diagnostics include it.
+      Checked by test, not by hand (P3-T4, December 2026), on both CI
+      systems: when quitting asks, as a table over the jobs and the tray
+      (`quit_question`; the native dialog itself is untested); a panic
+      written to `crash.log` through `log_crashes`, which starts over past
+      256 KB; a Linux report with the home folder as `~`, FFmpeg and the
+      encoders named, ending with the crash log's last lines. That is the
+      report's text: putting it on the clipboard on Linux (`clipboard-rs`
+      on X11 or Wayland) is still untried.
 - [ ] **A screen reader:** NVDA on Windows reaches and names everything
       (Orca on Linux if a tester uses it); focus stays inside an open sheet; the size picker
       and the segmented choices work by keyboard.
