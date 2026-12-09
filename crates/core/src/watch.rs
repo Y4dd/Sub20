@@ -172,8 +172,8 @@ struct Shared {
     in_flight: Mutex<HashSet<String>>,
     /// Clips whose job was canceled this session (Cancel all, a quit, an
     /// update), in the state they were in. Never saved, so the next start
-    /// compresses them; left alone until then, so a Cancel all sticks.
-    // shortcut: kept until Sub20 restarts, a resume doesn't clear it; clear it there if resumes should retry.
+    /// compresses them; left alone until then, so a Cancel all sticks. A
+    /// resume counts as a start and clears it.
     canceled: Mutex<HashMap<String, Fingerprint>>,
     /// The pile held at launch (keys), while the question is open.
     held: Mutex<Option<HashSet<String>>>,
@@ -233,6 +233,8 @@ impl Watcher {
     pub fn resume(&self) {
         if self.paused.swap(false, Ordering::SeqCst) {
             self.launched.store(true, Ordering::SeqCst);
+            // Canceled clips are new again, as at a start: in a pile, they are asked about.
+            self.shared.canceled.lock().expect("canceled lock").clear();
             self.reload();
         }
     }

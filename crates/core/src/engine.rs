@@ -364,15 +364,20 @@ impl Engine {
     /// for at most `patience`. Quitting and updating call it, so no
     /// `.part.` file is left beside the user's videos. Says whether all stopped.
     pub async fn stop_all(&self, patience: std::time::Duration) -> bool {
-        self.cancel_all();
         let deadline = Instant::now() + patience;
-        while self.active() > 0 {
+        loop {
+            // Again on every look: the watch may start a job meanwhile.
+            self.cancel_all();
+            let left = self.active();
+            if left == 0 {
+                return true;
+            }
             if Instant::now() >= deadline {
+                log::warn!("{left} job(s) still stopping after {} s; a partial file may be left", patience.as_secs());
                 return false;
             }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
-        true
     }
 
     fn record(&self, id: &str, spec: &JobSpec, result: &JobResult) {
@@ -754,9 +759,9 @@ impl Drop for Cleanup {
 /// What a waiter hears for a canceled job (`Engine::submit_and_wait`).
 pub const CANCELED: &str = "canceled";
 
-/// How long quitting or updating waits for jobs to stop: the kill, then
-/// `Cleanup`'s two removals at about five seconds each at worst.
-pub const STOP_PATIENCE: std::time::Duration = std::time::Duration::from_secs(12);
+/// How long quitting or updating waits for jobs to stop: the kill (`taskkill`
+/// gets five seconds), then `Cleanup`'s two removals at about five each at worst.
+pub const STOP_PATIENCE: std::time::Duration = std::time::Duration::from_secs(16);
 
 /// Runs a removal, trying again for about five seconds while the file is in
 /// use, backing off from 25 ms to 400 ms between tries. On Windows a killed

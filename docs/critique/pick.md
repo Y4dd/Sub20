@@ -26,9 +26,9 @@ The four Phase 1 critiques merged into one ranked list, 2026-12-08. **Pick up to
 
 | # | What | Area | Size | Marks | Source |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **The watch's "Delete them" deletes originals for good** instead of sending them to the Recycle Bin. | Engine (watch) | S | ⛔ | C1 |
-| 2 | **Quitting or updating mid-encode can leave `.part.` files** beside the user's videos, because of a fixed 600 ms wait; the quit dialog promises otherwise. | Shell, engine | S | ⛔ | C2 |
-| 3 | **A watched clip whose encode was canceled is never compressed:** it is recorded as failed and skipped from then on. Its optional half, Cancel all stopping only manual jobs, is a behaviour change for you to choose. | Engine (watch) | S | ⛔ | C3 |
+| 1 | [done 2026-12-08] **The watch's "Delete them" deletes originals for good** instead of sending them to the Recycle Bin. | Engine (watch) | S | ⛔ | C1 |
+| 2 | [done 2026-12-08] **Quitting or updating mid-encode can leave `.part.` files** beside the user's videos, because of a fixed 600 ms wait; the quit dialog promises otherwise. | Shell, engine | S | ⛔ | C2 |
+| 3 | [done 2026-12-08] **A watched clip whose encode was canceled is never compressed:** it is recorded as failed and skipped from then on. Its optional half, Cancel all stopping only manual jobs, is a behaviour change for you to choose; it is not done. | Engine (watch) | S | ⛔ | C3 |
 | 4 | **On Linux, renaming a result can overwrite another file** whose name differs only in case. | Engine | S | ⛔ (Linux only, narrow) | C4 |
 | 5 | **In light, keyboard focus disappears** over the video, on the From and To time fields, and on every toggle. | Window | S | | U1–3 |
 | 6 | **Check Discord's size tiers against Discord** in the Discord sitting. Third-party sources disagree on Nitro and server boosts. | Window, site | S, plus a sitting step | ⚖ only if Discord differs: the tier names you set in November 2026 · 1.0 | F1 |

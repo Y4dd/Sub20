@@ -1013,8 +1013,17 @@ async fn install(app: &AppHandle) -> CommandResult<()> {
     }
     #[cfg(windows)]
     tray::refresh(app);
-    state.engine.stop_all(sub20_core::engine::STOP_PATIENCE).await;
-    if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
+    // Download first: a failed download stops nothing, and on Windows the
+    // installer exits the process without `RunEvent::Exit`, so jobs must be
+    // stopped right before it, not before a download the watch can start one in.
+    let installed = match update.download(|_, _| {}, || {}).await {
+        Ok(bytes) => {
+            state.engine.stop_all(sub20_core::engine::STOP_PATIENCE).await;
+            update.install(bytes)
+        }
+        Err(e) => Err(e),
+    };
+    if let Err(e) = installed {
         // The installer may have failed to start after the record was
         // written: this version stays, so the record must not.
         let _ = std::fs::remove_file(&state.tray_record);
