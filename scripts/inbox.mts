@@ -30,7 +30,7 @@ export interface Event {
 }
 
 /** The one acknowledgement agents may post as the owner (CLAUDE.md's `github_replies`). It doesn't answer a thread, so `waiting` ignores it. */
-export const ACK = "Thanks for the report, I'll take a look."
+export const ACK = "Thanks! I'll take a look."
 const PAGE = 100
 
 type User = { login: string } | null

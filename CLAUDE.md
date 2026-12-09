@@ -35,6 +35,7 @@ design_skill: impeccable
 real_use: none                                # no telemetry, by rule; Copy diagnostics and History are the owner's own, read only when they paste them
 inbox: npm run inbox (what other people did on GitHub since the last look, then moves its cursor); npm run inbox -- --waiting (open threads over a day without the owner's word)
 github_replies: post as the owner without asking only labels, assigning a volunteer, and one acknowledgement per thread, word for word `ACK` in `scripts/inbox.mts` (so `--waiting` still counts the thread); every answer, review, close or merge is drafted for the owner (owner, 2026-12-09)
+github_events: the cloud scheduled task trig_01Hk53d3Qx8EhMmioSR9p6QS (claude.ai/code/routines) labels and acknowledges each new issue and pull request from others within minutes; discussions and comments wait for the inbox
 test_safety: never touch the owner's real Sub20 settings, history, bench or watch memory (test copies use their own identifier); never download or run third-party FFmpeg binaries on this machine (CI fetches them); never capture the owner's screen; never print the updater key; cargo always through `node scripts/cargo.mjs` (the shared target outside OneDrive, with a lock)
 ```
 
