@@ -2,10 +2,16 @@
   // The list of videos on the bench.
   import { untrack } from "svelte";
   import { app, type Clip } from "../app.svelte";
-  import { megabytes, span } from "../format";
+  import { clock, megabytes, nameParts, span } from "../format";
   import Icon from "./Icon.svelte";
 
+  // The size refusal is the common one; other refusals (no video, a bad
+  // trim) are named in full on the stage and in the row's title.
+  const refusal = (clip: Clip) => (/too small/.test(clip.planError ?? "") ? "Too long" : "Can't compress");
+
   function line(clip: Clip): string {
+    // Refused for the size or the options: said before an earlier failure.
+    if (clip.planError && (clip.status === "failed" || clip.status === "canceled")) return refusal(clip);
     switch (clip.status) {
       case "queued":
         return "Waiting";
@@ -16,9 +22,10 @@
       case "failed":
         return "Did not work";
       default:
-        if (clip.planError) return "Too long for this size";
+        // Short, so the row keeps one height while a handle moves (the stage says it in full).
+        if (clip.planError) return refusal(clip);
         if (clip.leftOut) return "Left out";
-        return clip.trimmed ? `${span(clip.kept)} of ${span(clip.duration)}` : span(clip.duration);
+        return clip.trimmed ? `${clock(clip.kept, false)} of ${clock(clip.duration, false)}` : span(clip.duration);
     }
   }
 
@@ -32,6 +39,12 @@
   const ticked = $derived(app.pending.length);
   const choosable = $derived(app.compressible.length);
   const all = $derived(ticked === choosable);
+  // Clips the size refuses have no box; the count still says they are there.
+  const refused = $derived(app.clips.filter((clip) => clip.planError && !clip.busy && clip.status !== "done"));
+  // Short when every refusal is the size's, so the line keeps to one row.
+  const cannot = $derived(
+    !refused.length ? "" : `, ${refused.length} ${refused.every((clip) => refusal(clip) === "Too long") ? "too long" : "can't be compressed"}`,
+  );
   const mixed = $derived(ticked > 0 && !all);
 
   // What the name field holds while renaming; filled when it opens.
@@ -57,7 +70,7 @@
     <label class="all" title={all ? "Leave every video out" : "Compress every video"}>
       <input
         type="checkbox"
-        aria-label="Compress every video, {ticked} of {choosable} chosen"
+        aria-label="Compress every video, {ticked} of {choosable} chosen{cannot}"
         checked={all}
         {@attach (node: HTMLInputElement) => {
           node.indeterminate = mixed;
@@ -65,7 +78,7 @@
         onchange={() => app.includeAll(!all)}
       />
       {@render box(all, mixed)}
-      <span class="count">{ticked} of {choosable} to compress</span>
+      <span class="count">{ticked} of {choosable} to compress{cannot}</span>
     </label>
   {/if}
   <ul>
@@ -100,11 +113,21 @@
           </span>
           <span class="words">
             {#if app.renaming !== clip}
-              <span class="name" title="{clip.name}, double-click to rename the result">{named(clip)}</span>
+              {@const [head, tail] = nameParts(named(clip))}
+              <!-- Cut in the middle, so the date at the end still shows. -->
+              <span class="name" title="{clip.name}, double-click to rename the result"
+                ><span class="whole">{named(clip)}</span><span class="head" aria-hidden="true">{head}</span><span class="tail" aria-hidden="true"
+                  >{tail}</span
+                ></span
+              >
             {/if}
-            <span class="line" class:warn={clip.status === "failed" || (clip.planError && !clip.busy && clip.status !== "done")}>
+            <span
+              class="line"
+              class:warn={clip.status === "failed" || (clip.planError && !clip.busy && clip.status !== "done")}
+              title={clip.planError && clip.status !== "done" ? clip.planError : undefined}
+            >
               {#if clip.status === "done"}<Icon name="check" size={14} />{/if}
-              {line(clip)}
+              <span class="said">{line(clip)}</span>
             </span>
           </span>
         </button>
@@ -236,18 +259,49 @@
   }
 
   .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: flex;
+    min-width: 0;
     white-space: nowrap;
     font-weight: 550;
   }
 
+  /* The head gives way, down to its ellipsis in the narrow selected row
+     (the stage names the clip in full), and the tail always shows whole. */
+  .head {
+    min-width: 1.2em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tail {
+    flex: none;
+  }
+
+  /* The name in one piece for screen readers, which would read the two
+     parts above as two words. */
+  .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* One line, always: the row keeps its height while a handle moves. */
   .line {
     display: flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
     color: var(--muted);
     font-size: var(--step--1);
+    white-space: nowrap;
+  }
+
+  .said {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .done .line {

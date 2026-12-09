@@ -100,6 +100,81 @@ describe("a clip from bench to Discord", () => {
   });
 });
 
+describe("the clip list", () => {
+  /** Each row's top and height, in list order. */
+  const boxes = (page: Page) =>
+    page.locator("aside li").evaluateAll((rows) => rows.map((li) => [Math.round(li.getBoundingClientRect().top), Math.round(li.getBoundingClientRect().height)]));
+
+  for (const size of [{ width: 1180, height: 780 }, { width: 900, height: 620 }]) {
+    test(`rows hold still while a handle moves, at ${size.width}×${size.height}`, async () => {
+      const { page, errors } = await open("?clips", size);
+      await page.getByLabel("Start time").waitFor();
+      const before = await boxes(page);
+      const end = page.getByRole("slider", { name: "End of the part to keep" });
+      const box = (await end.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step++) {
+        await page.mouse.move(box.x - step * 40, box.y + box.height / 2);
+        assert.deepEqual(await boxes(page), before, `a row moved at step ${step}`);
+      }
+      await page.mouse.up();
+      assert.match(await page.locator("aside li.selected .line").innerText(), /^0:\d\d of 1:12$/);
+      assert.deepEqual(await boxes(page), before);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+
+  test("a long name is cut in the middle, so its end still shows", async () => {
+    const { page, errors } = await open("?clips", { width: 900, height: 620 });
+    await page.getByLabel("Start time").waitFor();
+    const rows = await page.locator("aside li").evaluateAll((items) =>
+      items.map((li) => {
+        const head = li.querySelector(".head")!;
+        const tail = li.querySelector(".tail")!;
+        const buttons = li.querySelector(".actions")!.getBoundingClientRect();
+        return {
+          text: li.querySelector(".name .whole")!.textContent,
+          selected: li.classList.contains("selected"),
+          headCut: head.scrollWidth > head.clientWidth,
+          headWidth: head.getBoundingClientRect().width,
+          tailWhole: tail.scrollWidth <= tail.clientWidth,
+          // The selected row shows its buttons; its name ends before them.
+          clear: !li.classList.contains("selected") || tail.getBoundingClientRect().right <= buttons.left,
+        };
+      }),
+    );
+    assert.equal(rows[0].text, "harbour-drone-take3.mov", "the whole name is in the row, for screen readers and search");
+    assert.ok(rows[0].selected && rows[0].headCut, "at 900 wide the selected row's name is too long to show whole");
+    for (const row of rows) {
+      assert.ok(row.tailWhole, `the end of ${row.text}, with its extension, shows whole`);
+      assert.ok(row.clear, `${row.text} runs under the buttons`);
+      if (!row.selected) assert.ok(row.headWidth >= 40, `the start of ${row.text} shows`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("clips refused for the size are said in the count", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.locator('button[aria-haspopup="dialog"]').click();
+    await page.getByLabel("Another size in MB").fill("0.2");
+    await page.keyboard.press("Enter");
+    await page.getByText(/too small/).waitFor();
+    await page.keyboard.press("Escape");
+    const count = page.locator("aside .count");
+    await count.filter({ hasText: "too long" }).waitFor();
+    assert.equal(await count.innerText(), "1 of 1 to compress, 2 too long");
+    assert.equal(await page.locator("aside .all").evaluate((el) => el.getBoundingClientRect().height < 40), true, "the count fits one line");
+    assert.deepEqual(await page.locator("aside li .line.warn").allInnerTexts(), ["Too long", "Too long"]);
+    assert.equal(await page.getByRole("button", { name: /^harbour-drone-take3.mov/ }).count(), 1, "a screen reader hears the name in one piece");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
 describe("results the window lets go", () => {
   // Lite holds each result in memory or on disk until `forget`; the mock records the calls instead.
   test("Compress again, Remove and Clear finished forget a result, and only once it isn't shown", { timeout: 60_000 }, async () => {
@@ -117,8 +192,9 @@ describe("results the window lets go", () => {
     await page.getByRole("button", { name: "Clear finished" }).waitFor({ timeout: 40_000 });
     const names = await page.getByRole("button", { name: /^Remove / }).evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!.slice(7)));
     assert.equal(names.length, 3);
-    await page.getByText(names[1], { exact: true }).first().click(); // another clip shown: nothing is let go
-    await page.getByText(names[0], { exact: true }).first().click();
+    const row = (name: string) => page.locator("aside li", { hasText: name }).locator("button.pick");
+    await row(names[1]).click(); // another clip shown: nothing is let go
+    await row(names[0]).click();
     assert.deepEqual(await forgot(), []);
 
     await page.getByRole("button", { name: "Compress again" }).click();

@@ -37,6 +37,19 @@ export function span(seconds: number): string {
   return s > 0 ? `${m} min ${s} s` : `${m} min`;
 }
 
+/** How much of a file name always shows when it is cut short: the
+ *  extension and what comes just before it, where recorders put the time.
+ *  The clip list's selected row holds about a dozen characters. */
+export const NAME_TAIL = 7;
+
+/** A file name in two parts for cutting in the middle: the head may end in
+ *  an ellipsis, the tail always shows. Short names keep everything in the head. */
+export function nameParts(name: string): [string, string] {
+  const chars = Array.from(name); // by character, so an emoji isn't split in two
+  const tail = Math.min(NAME_TAIL, Math.floor(chars.length / 2));
+  return [chars.slice(0, chars.length - tail).join(""), chars.slice(chars.length - tail).join("")];
+}
+
 /** Time left, rounded the way a person would say it. */
 export function remaining(seconds: number): string {
   if (seconds < 5) return "a few seconds left";

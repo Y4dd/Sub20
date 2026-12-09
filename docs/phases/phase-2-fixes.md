@@ -53,12 +53,14 @@ Pick items 12 and 9 (`performance.md` 2 and 1), both overturning a settled Engin
   - The H.264 floor case: 24.7 s on libx264 at 1080p, now 18.2 s on `h264_nvenc` at 720p.
 - **Tools:** the `compress` example gained `--short-side`, and plans for the codec of the encoder it is given. `perf` gained `--encoder` and applies the aim.
 
-### P2-T3: The clip list: rows that hold still, full names, refused clips said
+### P2-T3: The clip list: rows that hold still, full names, refused clips said [built 2026-12-08, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Pick items 14 and 8 (`ui.md` 7 and 4): the selected row grows while trimming and pushes the rows below; long names are cut at the end, where the date is; clips refused for the size drop out of the count without a word ("1 of 1 to compress" over three rows). Keep the row's height fixed, cut names in the middle, and say refused clips in the count. Specs through the browser driver.
 
 **Acceptance.** Automated: e2e specs for each. Manual: taste, 3 min, trimming a clip on the mock (`?clips`).
+
+**Built:** in `ClipRail.svelte`, a row's second line no longer wraps: a trim reads "0:51 of 1:12" (`clock` without tenths, against "51.1 s of 1 min 12 s"), a clip refused for the size "Too long", other refusals "Can't compress" (the refusal in full as the line's title, and on the stage). Names are cut in the middle by `nameParts` in `format.ts`: the head ends in an ellipsis, the tail (`NAME_TAIL`, the last 7 characters: the extension and what recorders put just before it) always shows whole. 7, not more, because the selected row, narrowed by its two buttons, has about 68px for the name at 900 wide: there the head keeps little more than its ellipsis ("h…ke3.mov"), since the stage names the clip in full; a right-to-left clip of a longer tail was tried and cut letters in half. The count says the refused clips: "1 of 1 to compress, 2 too long" ("can't be compressed" when a refusal isn't the size's). The name is also in the row whole, visually hidden, for screen readers (the two parts are hidden from them). Specs in `e2e/flows.spec.mts` ("the clip list"): every row's box unchanged at each step of a handle drag at 1180×780 and 900×620, the name cut with its end whole and clear of the buttons, and the count. Taste check: `docs/manual-tests/P2-T3.md`.
 
 ### P2-T4: First-run FFmpeg: a stalled download recovers, the broken screen reads true
 **Depends on:** none. **Model:** Opus.
