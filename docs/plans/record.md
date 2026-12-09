@@ -153,6 +153,76 @@ with `WM_CLOSE`, 6 s open each time.
   file and registry writes can be virtualized; that doesn't change what a
   process uses.
 
+### Performance (P1-T2, Windows 11, 8 December 2026)
+
+The owner's machine: RTX 5070 Ti laptop GPU, FFmpeg 9.0.2 from Scoop (a shim). The window ran as a release test copy under `io.github.y4dd.sub20.test`, with update checks off and history off. Each number is one run unless it says otherwise. The findings and their ranking are in [`docs/critique/performance.md`](../critique/performance.md).
+
+**How to rerun:**
+
+- **Clips:** `node scripts/perf/clips.mjs` makes them in `%LOCALAPPDATA%\sub20-perf\clips`:
+  - `game.mp4`: 60 s, 1080p60, moving noise and a tone, 491 MB;
+  - `one.mp4`: 10 s, 720p30;
+  - 200 copies of `one.mp4` for the drops.
+- **Engine:** `node scripts/cargo.mjs run --release -p sub20-core --example perf -- [--mb 20] [--runs 3] FILE`. It times the encoder test, then for each working encoder one plain FFmpeg run of the engine's first-attempt command and one engine job.
+- **Window:** `node scripts/perf/window.mjs [--clips DIR] [--clip NAME] [--only …]`. Its header gives the test copy's build recipe.
+
+**Engine against plain FFmpeg, 20 MB** (run 20:03–20:14 with nothing else encoding; `perf.rs` warms the engine's encoder test first, as the app does at startup). "Planned" is the planner's picture and video bitrate. "Plain" is FFmpeg alone with the engine's first-attempt flags, run just before the engine's job. "Sub20" is the whole job: probe, plan, retries, saving. "Over" is each attempt's miss before a retry, and "retried at" the bitrate it retried with.
+
+| Clip | Encoder | Planned | Plain | Sub20 | Tries | Result | Over, retried at |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The Finals (1728×1080, 60 fps, 30 s, 218 MB, about 60 Mbps) | `h264_nvenc` | 1728×1080, 5258 kbps | 3.27 s | 3.30 s | 1 | 19.79 MB | |
+| | `libx264` | same | 5.68 s | 11.61 s | 2 | 19.43 MB | 2.4%, 4980 kbps |
+| | `hevc_nvenc` | same | 3.38 s | 6.71 s | 2 | 19.71 MB | 3.9%, 4909 kbps |
+| | `libx265` | same | 16.93 s | 33.22 s | 2 | 19.44 MB | 6.4%, 4794 kbps |
+| | `av1_nvenc` | same | 3.51 s | 6.87 s | 2 | 19.74 MB | 3.8%, 4914 kbps |
+| | `libsvtav1` | same | 8.89 s | 9.04 s | 1 | 19.14 MB | |
+| Wukong (2560×1600, 30 fps, 2 min 20 s, 740 MB) | `h264_nvenc` | 1728×1080, 1041 kbps | 6.73 s | 7.03 s | 1 | 18.89 MB | |
+| | `libx264` | same | 15.53 s | 15.87 s | 1 | 19.19 MB | |
+| | `hevc_nvenc` | same | 7.40 s | 21.98 s | 3 | 19.45 MB | 5.9%, 952; 0.1%, 922 kbps |
+| | `libx265` | same | 32.42 s | 32.81 s | 1 | 19.78 MB | |
+| | `av1_nvenc` | 2304×1440, 1041 kbps | 12.56 s | 54.85 s | 3, the last on `libsvtav1` | 13.80 MB | 6.6%, 941 kbps; 6.4%, then the CPU |
+| | `libsvtav1` | 2304×1440, 1041 kbps | 30.51 s | 30.67 s | 1 | 13.79 MB | |
+| `game.mp4` | `h264_nvenc` | 1920×1080, 2603 kbps | 5.98 s | 22.23 s | 3, the last on `libx264` | 19.45 MB | 1.5%, 2488 kbps; 1.5%, then the CPU |
+| | `libx264` | same | 10.60 s | 10.87 s | 1 | 19.48 MB | |
+| | `hevc_nvenc` | same | 6.87 s | 13.65 s | 2 | 19.37 MB | 6.8%, 2363 kbps |
+| | `libx265` | same | 15.95 s | 16.88 s | 1 | 19.71 MB | |
+| | `av1_nvenc` | same | 6.63 s | 13.14 s | 2 | 19.31 MB | 7.0%, 2358 kbps |
+| | `libsvtav1` | same | 15.52 s | 16.13 s | 1 | 19.45 MB | |
+
+An earlier run (19:00–19:40, without the warm-up, so each clip's first job included the 2 s encoder test) gave the same tries, sizes and misses, and GPU times within a few percent. CPU encoding was 7 to 25% slower then (libx265 on The Finals: 20.91 and 41.65 s), for a reason not known.
+
+- **Encoder test:** `hardware::detect` took 1.83 to 2.11 s (six runs). It found these encoders working: `h264_nvenc`, `libx264`, `hevc_nvenc`, `libx265`, `av1_nvenc`, `libsvtav1` and `libaom-av1`.
+- **Floor test, with the `compress` example:**
+  - `av1_nvenc` on Wukong at 10 MB (1152×720): 8.0% over at 457 kbps, then 397 kbps gave a file 11% smaller, 96.0% of the limit, in 15.3 s.
+  - The same at 40 MB (2304×1440): 4.9% over, then 98.9%, in 27.1 s.
+  - `h264_nvenc` on `game.mp4` at 10 MB (720p): 95.9% on the first try, in 6.7 s.
+  - So the stuck retries at 20 MB were floors at the planned picture size, not an encoder ignoring its bitrate.
+
+**The window (release test copy).** CPU is a share of one core and memory is private bytes, both summed per group. WebView2 is 7 processes; Sub20 is its own process.
+
+| State | Sub20 | WebView2 | FFmpeg |
+| --- | --- | --- | --- |
+| Launch to a usable window, three runs (WebView2's DevTools attached at 0.46 to 0.73 s) | 0.70, 1.05, 1.27 s | | |
+| Idle, empty bench, 30 s from 8 s after the window was usable | 0%, 7 MB | 0.41%, 214 MB | |
+| 30 clips (10 s, 720p) as arguments: listed / all filmstrips (two runs) | 3.5, 4.0 s / 22.6, 19.6 s after launch | | |
+| Settled, 30 s, with 30 clips (two runs) | 0%, 8 MB | 0.15%, 323–330 MB | |
+| 200 clips: listed / all filmstrips | 16.6 s / 126.7 s after launch | | |
+| Settled, 30 s, with 200 clips | 0%, 11 MB | 0%, 332 MB | |
+| One clip shown, 20 s: `one.mp4` | 0%, 7 MB | 0.23%, 397 MB | |
+| One clip shown, 20 s: The Finals 11.13 recording | 0.15%, 7 MB | 1.21%, 609 MB | |
+| One clip shown, 20 s: `game.mp4` | 0.23%, 7 MB | 0.83%, 561 MB | |
+| One clip shown, 20 s: `game.mp4` after ten seeks | 0%, 7 MB | 0.38%, 800 MB | |
+| Compressing `game.mp4`, 20 s from the first percent (two runs) | 0.07–0.15%, 7 MB | 25–29%, 591–735 MB | 597%, 1,277 MB |
+
+- **What "listed" and "all filmstrips" mean:** "listed" is every clip's row in the list. "All filmstrips" is every row's picture in, which is its filmstrip's middle frame, so the last strips' other frames can come a little later. The first run's counts also took in the stage's plan rows, so its "listed" could fire a few rows early. The second run counts the list's rows only.
+- **Filmstrips:** one cold filmstrip took 1.23 s for `one.mp4` (12 frames), 1.47 s for The Finals (14 frames) and 1.60 to 1.93 s for `game.mp4` (12 frames, three runs).
+- **Preview seeks:** ten far seeks across `game.mp4`, which has a keyframe every 2 s, out of order.
+  - First run, at fixed seconds: 10 to 571 ms, median 267 ms.
+  - Second run, at fractions of its length: 26 to 729 ms, median 312 ms.
+  - The upper of the two middle values is given as the median.
+- **The compressing sample** spans `game.mp4`'s two NVENC tries and its fallback to libx264, so it mixes GPU and CPU encoding.
+- **Leftover process:** after the runs one FFmpeg was left over: the `libaom-av1` encoder test, at 0 CPU and with no parent. It was probably from a test copy that `window.mjs` closed with `taskkill /T /F` during its startup encoder test. It was stopped by hand. Whether the app itself can leave one isn't known.
+
 ## Releases and CI
 
 - **CI** runs fmt, clippy with warnings as errors, the tests with FFmpeg

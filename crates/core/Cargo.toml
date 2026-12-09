@@ -38,3 +38,7 @@ required-features = ["engine"]
 [[example]]
 name = "compress"
 required-features = ["engine"]
+
+[[example]]
+name = "perf"
+required-features = ["engine"]

@@ -41,12 +41,20 @@ Record the app's design system as it is, with the `impeccable` skill's documente
   - the toggle's focus ring stays yellow, `Toggle.svelte:82`;
   - yellow fills without `--trim-edge`: `DropStage.svelte:199`, `Timeline.svelte:385`, the progress fills.
 
-### P1-T2: Performance
+### P1-T2: Performance [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 Measure, on this machine, with numbers in `docs/plans/record.md`: launch to usable window; window CPU idle and while compressing; memory with a 30- and a 200-video drop; filmstrip time; preview seek; encode time per encoder against plain FFmpeg with the same flags; detection time at startup. Rank what a user would feel. Never touch the owner's real settings (a test copy with its own identifier).
 
 **Acceptance.** Automated: the measuring scripts are committed and rerunnable. Manual: none.
+
+**Built:** [`docs/critique/performance.md`](../critique/performance.md) has seven findings ranked by what a user would feel, three of them marked as touching settled Engine decisions. The numbers are in `docs/plans/record.md` under "Performance (P1-T2)". The scripts are rerunnable:
+
+- `crates/core/examples/perf.rs` times the encoder test, then each working encoder as plain FFmpeg against the engine with the same first-attempt flags, and lists retries and fallbacks. It warms the engine first, because the app tests encoders at startup.
+- `scripts/perf/clips.mjs` generates the clips.
+- `scripts/perf/window.mjs` drives a release test copy (`io.github.y4dd.sub20.test`) over WebView2's DevTools port with playwright-core. It resets only that copy's data and turns update checks off, and it samples CPU and private memory per process group with PowerShell.
+
+The engine was measured on two of the owner's NVIDIA app recordings plus a generated noise clip. A floor test at 10 and 40 MB showed the 20 MB fallbacks were GPU floors at the planned picture size, not encoders ignoring their bitrate; that is finding 1. The engine table was run twice; the record keeps the second, clean run, made with nothing else encoding. The reviewer's fixes: a guard that refuses any exe not built under the test identifier, counting only the clip list's rows, waiting before closing a copy, and seeks spread over the clip's own length.
 
 ### P1-T3: Usability, UI and UX [done 2026-12-08]
 **Depends on:** P1-T1. **Model:** Opus.
