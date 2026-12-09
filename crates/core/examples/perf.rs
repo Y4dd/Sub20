@@ -4,7 +4,10 @@
 //! The difference is the engine's own cost (probing, planning, retries,
 //! reading progress, saving the result).
 //!
-//! node scripts/cargo.mjs run --release -p sub20-core --example perf -- [--mb 20] [--runs 3] FILE
+//! node scripts/cargo.mjs run --release -p sub20-core --example perf -- [--mb 20] [--runs 3] [--first-try] FILE
+//!
+//! `--first-try` skips the engine's jobs and prints the plain run's size,
+//! the size of the engine's first attempt, as a share of the target.
 //!
 //! Its settings, history and results stay in a scratch folder of its own;
 //! the app's are never read.
@@ -24,17 +27,19 @@ use sub20_core::{plan, probe, Engine};
 async fn main() {
     let mut options = EncodeOptions::default();
     let mut runs = 3;
+    let mut first_try = false;
     let mut file = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--mb" => options.target_mb = args.next().and_then(|v| v.parse().ok()).expect("--mb needs a number"),
             "--runs" => runs = args.next().and_then(|v| v.parse().ok()).expect("--runs needs a number"),
+            "--first-try" => first_try = true,
             _ => file = Some(PathBuf::from(arg)),
         }
     }
     let Some(file) = file else {
-        eprintln!("usage: perf [--mb 20] [--runs 3] FILE");
+        eprintln!("usage: perf [--mb 20] [--runs 3] [--first-try] FILE");
         std::process::exit(2);
     };
 
@@ -78,7 +83,9 @@ async fn main() {
     engine.settings().update(|s| s.history_enabled = false).expect("settings");
     // The app tests the encoders at startup, so its first job doesn't wait
     // for them; warm this engine the same way before timing it.
-    engine.hardware(false).await.expect("encoder test");
+    if !first_try {
+        engine.hardware(false).await.expect("encoder test");
+    }
     let info = probe::probe(&tools, &file).await.expect("probe");
     println!(
         "clip: {}x{} {:.1} fps, {:.1}s, {:.1} MB, target {} MB",
@@ -89,7 +96,9 @@ async fn main() {
         info.size_bytes as f64 / 1048576.0,
         options.target_mb
     );
-    println!("encoder | planned | plain FFmpeg s | engine s | engine attempts | MB | finished on");
+    if !first_try {
+        println!("encoder | planned | plain FFmpeg s | engine s | engine attempts | MB | finished on");
+    }
 
     for name in working {
         // libaom-av1 is never automatic and takes minutes; leave it out.
@@ -117,6 +126,16 @@ async fn main() {
             tone_map: info.hdr.is_some() && report.tone_map,
         });
         let plain = time_ffmpeg(&tools, &argv, &scratch).await;
+        if first_try && plain.starts_with("failed") {
+            println!("first try | {name} | {planned_at} | {plain}");
+            continue;
+        }
+        if first_try {
+            let bytes = std::fs::metadata(&plain_out).map(|m| m.len()).unwrap_or(0);
+            let share = bytes as f64 / (options.target_mb * 1048576.0) * 100.0;
+            println!("first try | {name} | {planned_at} | {plain} s | {bytes} bytes | {share:.1}% of the target");
+            continue;
+        }
 
         let (_, done) = engine.submit_and_wait(JobSpec {
             input: file.clone(),

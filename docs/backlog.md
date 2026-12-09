@@ -11,7 +11,7 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 **Gaps from the kickoff audit** (gap audit, 2026-12-08), not in Phase 0:
 
 **From the Phase 1 critique, not on the pick list** (P1-T6, 2026-12-08). Each line names its finding in `docs/critique/`, which has the evidence and the fix. The pick list's unpicked items join these once the owner answers.
-- **CPU encoders miss on the first try too** (`performance.md` 4): gather first-try misses per encoder on more clips before any margin. S to measure.
+- **CPU encoders miss on the first try too** (`performance.md` 4): measured (record.md, "First tries per encoder"): the CPU encoders miss rarely, mostly on one clip; NVENC's HEVC and AV1 miss most first tries; SVT-AV1 never misses but can land far under. Left: choose a first-try margin per encoder from those figures. S.
 - **A dragged handle seeks on every pointer move** (`performance.md` 7): far seeks take about 300 ms on a hard clip; show the filmstrip's frame while dragging. M, a taste round.
 - **Small window things** (`ui.md` 10, 13, 14, 15, 17): two percentages while compressing; no help entry on the main screen; "Try again." under a Try again button; the clip list's unnamed `<aside>` and the ungrouped profile radios; the size picker covering a handle, and an off-scale radius. S each.
 - **Cut as the primary action while the result's handles are moved** (`ui.md` 11). Settled: text links for actions. S.

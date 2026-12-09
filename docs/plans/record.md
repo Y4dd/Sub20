@@ -223,6 +223,78 @@ An earlier run (19:00–19:40, without the warm-up, so each clip's first job inc
 - **The compressing sample** spans `game.mp4`'s two NVENC tries and its fallback to libx264, so it mixes GPU and CPU encoding.
 - **Leftover process:** after the runs one FFmpeg was left over: the `libaom-av1` encoder test, at 0 CPU and with no parent. It was probably from a test copy that `window.mjs` closed with `taskkill /T /F` during its startup encoder test. It was stopped by hand. Whether the app itself can leave one isn't known.
 
+### First tries per encoder (side job for `performance.md` 4, Windows 11, 8 December 2026)
+
+What each encoder's first attempt weighs, as a share of the target, before any retry. Same machine and FFmpeg as P1-T2. Each figure is one encode: the engine's first-attempt command run as plain FFmpeg, through `perf --first-try`, at Sub20's default options. It runs no retries, so it measures the planner's bitrate against what each encoder makes of it. It matches P1-T2's engine runs to within 0.3 points where both exist (libx264 on The Finals 11.13 at 20 MB: 2.7% over here, 2.4% there), so the engine's own first attempt can differ slightly.
+
+**How to rerun:** `node scripts/cargo.mjs run --release -p sub20-core --example perf -- --mb 20 --runs 1 --first-try FILE`, for each clip at 10, 20 and 50 MB where the source is at least 1.5 times the target.
+
+**Clips:**
+- The owner's recordings, read only. P1-T2 used the first two:
+  - The Finals 11.13: 1728×1080, 60 fps, 30 s, 218 MB.
+  - Wukong: 2560×1600, 30 fps, 2 min 20 s, 740 MB.
+  - The Finals 11.11: 1728×1080, 60 fps, 30 s, 123 MB.
+  - How to Fish: 2560×1600, 30 fps, 2 min, 589 MB.
+  - Desktop recording: 1728×1080, 60 fps, 30 s, 218 MB.
+  - Slay the Spire 2: 1728×1080, 30 fps, 82 s, 89 MB.
+  - Aim trainer: 1706×1066, 30 fps, 59 s, 65 MB; 10 and 20 MB only.
+- Generated:
+  - `game.mp4` from `scripts/perf/clips.mjs`;
+  - `calm.mp4`, made by hand: `ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30:d=60 -f lavfi -i sine=frequency=440:duration=60 -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest calm.mp4`.
+- That makes 26 clip-and-size cases per encoder. `one.mp4` is under every target.
+
+**Summary, 26 first tries each.** Bold in the table below is over the target. A miss costs a second encode on that encoder, or a fall to the CPU.
+
+| Encoder | Over | Smallest | Quartiles (lower, median, upper) | Largest |
+| --- | --- | --- | --- | --- |
+| `h264_nvenc` | 5 of 26 | 88.0% | 93.9, 96.4, 99.7% | 106.6% |
+| `libx264` | 3 of 26 | 90.4% | 94.9, 96.0, 97.7% | 103.5% |
+| `hevc_nvenc` | 20 of 26 | 68.0% | 100.5, 102.5, 105.0% | 109.7% |
+| `libx265` | 5 of 26 | 89.9% | 96.0, 98.5, 99.7% | 106.6% |
+| `av1_nvenc` | 19 of 26 | 96.3% | 100.0, 101.8, 105.7% | 115.7% |
+| `libsvtav1` | 0 of 26 | 59.7% | 74.4, 94.8, 97.2% | 98.8% |
+
+- **The CPU encoders miss mostly on one clip, by 2.7 to 6.6%.**
+  - libx264's three misses are all on The Finals 11.13, at 102.7 to 103.5%.
+  - libx265 misses that clip at every size (106.2 to 106.6%). Its two other misses are 100.1%.
+  - That clip is over on four or five of the six encoders at each size. Its sibling, The Finals 11.11, lands at 88 to 99% on all six.
+- **NVENC's HEVC and AV1 miss most of the time, by 0.2 to 9.7%,** with How to Fish's 2304×1440 plan on `av1_nvenc` at 115.7%. Once `hevc_nvenc` landed far under instead: 68.0% on the aim trainer at 20 MB.
+- **H.264 on NVENC misses 5 times in 26.** The misses are spread over clips: up to 3% over, and 6.6% on the calm generated clip at 10 MB.
+- **SVT-AV1 never misses, but sometimes lands far under:**
+  - 66 to 69% on the two 2560×1600 recordings at 20 and 50 MB, planned at 2304×1440 and 2560×1600;
+  - 60 to 69% on the aim trainer at both sizes and on `game.mp4` at 10 MB.
+  - That is quality given away, not a retry.
+- **The "Picture" column is the H.264 plan.** HEVC and AV1 sometimes plan a larger picture at the same bitrate, for example 2304×1440 against 1728×1080 on How to Fish at 20 MB.
+
+| Clip | MB | Picture (H.264) | `h264_nvenc` | `libx264` | `hevc_nvenc` | `libx265` | `av1_nvenc` | `libsvtav1` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Finals 11.13 | 10 | 1728x1080 | **101.5** | **103.5** | **105.0** | **106.2** | **106.0** | 91.7 |
+| The Finals 11.13 | 20 | 1728x1080 | 99.0 | **102.7** | **103.9** | **106.4** | **103.8** | 96.4 |
+| The Finals 11.13 | 50 | 1728x1080 | **103.0** | **102.7** | **103.5** | **106.6** | **103.0** | 96.9 |
+| Wukong | 10 | 1152x720 | 96.8 | 97.8 | **106.7** | **100.1** | **108.0** | 97.2 |
+| Wukong | 20 | 1728x1080 | 94.4 | 95.9 | **105.9** | 98.9 | **106.6** | 68.9 |
+| Wukong | 50 | 2560x1600 | 92.7 | 95.7 | **104.9** | 98.1 | **104.9** | 67.6 |
+| The Finals 11.11 | 10 | 1728x1080 | 88.0 | 90.4 | 97.9 | 90.2 | 98.0 | 93.0 |
+| The Finals 11.11 | 20 | 1728x1080 | 98.2 | 91.6 | 99.0 | 89.9 | 98.8 | 92.0 |
+| The Finals 11.11 | 50 | 1728x1080 | 95.6 | 92.6 | 96.8 | 90.3 | 96.3 | 91.7 |
+| How to Fish | 10 | 1152x720 | 95.0 | 95.1 | **102.2** | 95.8 | **103.2** | 93.8 |
+| How to Fish | 20 | 1728x1080 | 93.2 | 92.4 | **107.7** | 93.1 | **115.7** | 68.8 |
+| How to Fish | 50 | 2560x1600 | 90.3 | 91.8 | **100.5** | 90.9 | 99.6 | 65.7 |
+| Desktop recording | 10 | 1728x1080 | 93.0 | 95.3 | **102.3** | 96.2 | **101.1** | 97.1 |
+| Desktop recording | 20 | 1728x1080 | 95.6 | 96.0 | **100.8** | 96.0 | 100.0 | 96.1 |
+| Desktop recording | 50 | 1728x1080 | 99.5 | 96.8 | 99.7 | 95.9 | 99.2 | 95.9 |
+| Slay the Spire 2 | 10 | 1152x720 | 96.1 | 96.0 | **103.6** | **100.1** | **100.7** | 98.8 |
+| Slay the Spire 2 | 20 | 1728x1080 | 99.8 | 94.3 | **104.3** | 99.7 | **103.5** | 98.1 |
+| Slay the Spire 2 | 50 | 1728x1080 | **101.3** | 94.8 | **101.6** | 99.6 | **100.7** | 90.9 |
+| Aim trainer | 10 | 1706x1066 | 93.7 | 98.2 | 91.3 | 99.9 | 98.9 | 68.8 |
+| Aim trainer | 20 | 1706x1066 | 88.8 | 97.4 | 68.0 | 99.0 | **100.7** | 59.7 |
+| `game.mp4` | 10 | 1280x720 | 95.9 | 98.2 | **109.7** | 99.1 | **109.5** | 68.4 |
+| `game.mp4` | 20 | 1920x1080 | **101.5** | 97.4 | **106.8** | 98.5 | **107.0** | 97.2 |
+| `game.mp4` | 50 | 1920x1080 | 97.8 | 97.9 | **101.6** | 98.3 | **101.3** | 97.7 |
+| `calm.mp4` | 10 | 1920x1080 | **106.6** | 95.7 | **106.9** | 99.0 | **106.2** | 97.8 |
+| `calm.mp4` | 20 | 1920x1080 | 97.9 | 96.3 | **102.7** | 98.4 | **102.3** | 97.3 |
+| `calm.mp4` | 50 | 1920x1080 | 99.8 | 96.8 | **100.5** | 98.3 | **100.2** | 97.9 |
+
 ## Releases and CI
 
 - **CI** runs fmt, clippy with warnings as errors, the tests with FFmpeg
