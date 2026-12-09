@@ -37,7 +37,7 @@ New features; launch copy.
   - `docs/backlog.md`'s reliability items;
   - GitHub issues: none open or closed on 2026-12-09.
 
-### P3-T1: Two results finishing at once never take one name
+### P3-T1: Two results finishing at once never take one name [done 2026-12-09]
 **Depends on:** none. **Model:** Opus.
 
 The backlog's line from P2-T1's review. `output::free_name` checks `exists()`, then `place` renames over whatever is there, with nothing held between the two. Two jobs finishing together can pick one name and the second replaces the first. For example, `clip.mp4` and `clip.mkv` at one size both become `clip-20mb.mp4` in one folder, which loses a result.
@@ -45,6 +45,16 @@ The backlog's line from P2-T1's review. `output::free_name` checks `exists()`, t
 Hold one lock across the choice and the rename, in `place` and in `rename`: a `static Mutex`, since one process does all the placing. Write a test that races two `place` calls on one stem through a barrier, and fails without the lock. Delete the backlog line in the same commit.
 
 **Acceptance.** Automated: the race test, many rounds, on both CI systems. Manual: none.
+
+**Built:**
+- **The lock:** `output::NAMING`, a `static Mutex`, is held in `place` from `free_name` until the partial file has taken the name, and again around the last rename to the original's name when replacing.
+  - It is released while the original goes to the bin, which can take a while, so other jobs aren't held up.
+  - `rename` holds it from its `exists()` check to the rename.
+  - A poisoned lock is taken anyway: it guards no data.
+- **`shortcut:`** it guards this process only. Another program writing that name in the same instant still loses to the rename; a no-replace rename (`renameat2`, `MoveFileEx` without `REPLACE_EXISTING`) is the upgrade if that is ever seen.
+- **The test:** `results_finishing_at_once_never_take_one_name` places eight partial files on one stem at once through a barrier, for 50 rounds. It checks for eight names and that every file's contents were kept.
+  - Without the lock it failed 3 runs of 3 on the first round here; with it, it passes.
+- **The backlog line** is deleted. The review found the same race in `watch::put_away` moving originals into `processed/`, outside this brief; it is a new backlog line.
 
 ### P3-T2: Real clips: the kinds the engine hasn't seen
 **Depends on:** none. **Model:** Opus.

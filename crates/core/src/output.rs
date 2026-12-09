@@ -3,6 +3,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use crate::error::{Error, IoContext, Result};
 
@@ -43,6 +44,16 @@ pub fn free_name(dir: &Path, stem: &str, extension: &str) -> PathBuf {
     (2..).map(|n| dir.join(format!("{stem}-{n}.{extension}"))).find(|p| !p.exists()).expect("a free name")
 }
 
+/// Held from choosing a free name until a file has taken it, so two jobs
+/// finishing at once can't both pick one name and the second replace the first
+/// (`rename` replaces whatever is there).
+// shortcut: guards this process only; another program writing the same name in that instant still loses to the rename; use a no-replace rename (renameat2, MoveFileEx without REPLACE_EXISTING) if that is ever seen.
+static NAMING: Mutex<()> = Mutex::new(());
+
+fn naming() -> MutexGuard<'static, ()> {
+    NAMING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// Where a finished file ended up.
 #[derive(Debug, PartialEq)]
 pub struct Placed {
@@ -68,8 +79,12 @@ pub fn place(
     original: Option<&Path>,
     to_bin: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<Placed> {
-    let saved = free_name(dir, stem, extension);
-    std::fs::rename(partial, &saved).ctx(format!("could not save {}", saved.display()))?;
+    let saved = {
+        let _naming = naming();
+        let saved = free_name(dir, stem, extension);
+        std::fs::rename(partial, &saved).ctx(format!("could not save {}", saved.display()))?;
+        saved
+    };
     let Some(original) = original else {
         return Ok(Placed { path: saved, replaced: false, note: None });
     };
@@ -81,6 +96,7 @@ pub fn place(
         });
     }
     let wanted = dir.join(format!("{stem}.{extension}"));
+    let _naming = naming();
     if saved != wanted && !wanted.exists() && std::fs::rename(&saved, &wanted).is_ok() {
         return Ok(Placed { path: wanted, replaced: true, note: None });
     }
@@ -97,6 +113,7 @@ pub fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
     if target == path {
         return Ok(target);
     }
+    let _naming = naming();
     // A change of case alone names the same file where the folder ignores
     // case (Windows), but another file where it doesn't (Linux).
     if target.exists() && !same_file(&target, path) {
@@ -244,5 +261,42 @@ mod tests {
         std::os::unix::fs::symlink(&real, &link).unwrap();
         assert!(rename(&link, "real").unwrap_err().to_string().contains("already a file"));
         assert_eq!(std::fs::read(&real).unwrap(), b"video");
+    }
+
+    #[test]
+    fn results_finishing_at_once_never_take_one_name() {
+        const AT_ONCE: usize = 8;
+        for round in 0..50 {
+            let dir = tempfile::tempdir().unwrap();
+            // Written before the threads start, so a failed write fails the test instead of leaving the others at the barrier.
+            let partials: Vec<PathBuf> = (0..AT_ONCE)
+                .map(|n| {
+                    let partial = dir.path().join(format!(".clip.{n}.part.mp4"));
+                    std::fs::write(&partial, n.to_string()).unwrap();
+                    partial
+                })
+                .collect();
+            let start = std::sync::Barrier::new(AT_ONCE);
+            let placed: Vec<PathBuf> = std::thread::scope(|scope| {
+                let workers: Vec<_> = partials
+                    .iter()
+                    .map(|partial| {
+                        let (dir, start) = (dir.path(), &start);
+                        scope.spawn(move || {
+                            start.wait();
+                            place(partial, dir, "clip-20mb", "mp4", None, |_| Ok(())).unwrap().path
+                        })
+                    })
+                    .collect();
+                workers.into_iter().map(|w| w.join().unwrap()).collect()
+            });
+            let mut names: Vec<_> = placed.iter().collect();
+            names.sort();
+            names.dedup();
+            assert_eq!(names.len(), AT_ONCE, "round {round}: two results took one name: {placed:?}");
+            let mut kept: Vec<String> = placed.iter().map(|p| std::fs::read_to_string(p).unwrap()).collect();
+            kept.sort();
+            assert_eq!(kept, (0..AT_ONCE).map(|n| n.to_string()).collect::<Vec<_>>(), "round {round}");
+        }
     }
 }
