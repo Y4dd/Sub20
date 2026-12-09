@@ -97,9 +97,9 @@ pub fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
     if target == path {
         return Ok(target);
     }
-    // A change of case alone is the same file on Windows.
-    let same_file = target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
-    if target.exists() && !same_file {
+    // A change of case alone names the same file where the folder ignores
+    // case (Windows), but another file where it doesn't (Linux).
+    if target.exists() && !same_file(&target, path) {
         return Err(Error::Invalid(format!(
             "There is already a file called {} there.",
             target.file_name().unwrap_or_default().to_string_lossy()
@@ -110,6 +110,18 @@ pub fn rename(path: &Path, typed: &str) -> Result<PathBuf> {
     }
     std::fs::rename(path, &target).ctx(format!("could not rename {}", path.display()))?;
     Ok(target)
+}
+
+/// Whether two paths are one file: both resolve to the same full path. On
+/// Windows that path has the stored case, so `Clip.mp4` and `clip.mp4` in an
+/// ordinary folder are one file; in a case-sensitive one, and on Linux, two.
+/// A symlink is never the same file: renaming a link onto the file it points
+/// to would replace the file with the link.
+// shortcut: anything unsure says "not the same file", so the rename is refused, never an overwrite: a case-only rename where canonicalize fails, or on a Linux mount that ignores case (Linux's realpath keeps the case it is given); compare (dev, ino) on Unix if users hit it.
+fn same_file(a: &Path, b: &Path) -> bool {
+    !a.is_symlink()
+        && !b.is_symlink()
+        && matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
 }
 
 #[cfg(test)]
@@ -195,5 +207,42 @@ mod tests {
         assert!(rename(&renamed, "taken").unwrap_err().to_string().contains("already a file"));
         assert!(rename(&renamed, "  ").is_err());
         assert_eq!(rename(&renamed, "For Discord").unwrap(), dir.path().join("For Discord.mp4"));
+    }
+
+    /// Linux keeps `clip.mp4` and `Clip.mp4` apart: renaming one to the
+    /// other's name must not replace it (code.md 4). Windows can't hold both,
+    /// so there the test checks nothing; CI's Ubuntu runs it.
+    #[test]
+    fn a_name_differing_only_in_case_never_replaces_another_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = dir.path().join("clip.mp4");
+        let other = dir.path().join("Clip.mp4");
+        std::fs::write(&result, b"result").unwrap();
+        if other.exists() {
+            // CI's Ubuntu is where this test counts: a skip there would pass unseen.
+            if cfg!(target_os = "linux") {
+                panic!("the temporary folder ignores case on Linux");
+            }
+            eprintln!("skipped: this file system ignores case");
+            return;
+        }
+        std::fs::write(&other, b"someone else's").unwrap();
+        assert!(rename(&result, "Clip").unwrap_err().to_string().contains("already a file"));
+        assert_eq!(std::fs::read(&other).unwrap(), b"someone else's");
+        assert_eq!(std::fs::read(&result).unwrap(), b"result");
+    }
+
+    /// A result swapped for a link to another file is never renamed onto
+    /// that file, which would replace it with the link.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_never_renamed_onto_the_file_it_points_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real.mp4");
+        let link = dir.path().join("link.mp4");
+        std::fs::write(&real, b"video").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(rename(&link, "real").unwrap_err().to_string().contains("already a file"));
+        assert_eq!(std::fs::read(&real).unwrap(), b"video");
     }
 }

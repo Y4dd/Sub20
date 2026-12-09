@@ -17,12 +17,14 @@ Anything the owner didn't pick (it stays in `docs/backlog.md`).
 
 **Order:** wave 1: T1, T2, T3, T4. Wave 2: T5, T6, T8, then T7 once T3 has landed (both change the clip list and `App.svelte`). T2 changes the planner and its mock mirror (`mock.ts`), so no other task touches `mock.ts` while it builds. Check budget: about 15 of 30 minutes, plus the Discord step in the phase's Discord sitting. Picked by the owner on 2026-12-09: ranks 1–10 of the Main Agent's impact order over `docs/critique/pick.md` (items 4, 12, 14, 9, 13, 10, 8, 7, 6, 5, 11, 15, 20); items 1–3 were fixed ahead of the phase as a side job.
 
-### P2-T1: A Linux rename never overwrites another file
+### P2-T1: A Linux rename never overwrites another file [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 Pick item 4 (`code.md` 4): on Linux, renaming a result can overwrite another file whose name differs only in case. Make `rename_result` and `output::place` refuse or pick a free name the same way on every system, with a test that fails without the fix on Linux CI.
 
 **Acceptance.** Automated: the test, on Ubuntu CI. Manual: none.
+
+**Built:** `output::rename` now asks whether the old and new names are one file by comparing their canonical paths (`same_file`), in place of a case-blind comparison on every system. Canonical paths carry the name as the file system stores it, so a case-only rename is still one file on Windows and two on Linux; chosen over code.md's `cfg!(windows)` because Windows folders can be case-sensitive too (`fsutil file setCaseSensitiveInfo`). Anything unsure counts as another file, so the rename is refused rather than overwriting: a symlink (renaming a link onto its target would replace the file with the link, the review's catch), a path `canonicalize` can't resolve, and, by reading `realpath` (not run), a case-only rename on a Linux mount that ignores case. `output::place` needed no change: it finds a free name with `exists()`, which asks the file system on every system. The test `a_name_differing_only_in_case_never_replaces_another_file` skips where the folder ignores case, except on Linux, where it fails rather than skip, and runs on Ubuntu CI; it was also run here with TMP in a case-sensitive NTFS folder, where it failed with the old comparison and passed with the new.
 
 ### P2-T2: GPU encodes: a first aim per encoder, and a smaller picture before the CPU
 **Depends on:** none. **Model:** Opus.
