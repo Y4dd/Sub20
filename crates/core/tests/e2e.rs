@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sub20_core::encoders::Codec;
 use sub20_core::ffmpeg::{self, Tools};
@@ -311,10 +311,10 @@ async fn cancel_stops_the_encode_and_cleans_up() {
     assert!(b.engine.history().list().is_empty());
 }
 
-/// The priority of every running FFmpeg whose command line names `marker`
-/// (a launcher and the FFmpeg it starts both count, FFprobe doesn't):
-/// Windows's base priority (8 normal, 6 below normal), or Linux's nice value.
-async fn priorities(marker: &str) -> Vec<i32> {
+/// Every running FFmpeg (a launcher and the FFmpeg it starts both count,
+/// FFprobe doesn't), in one look: its priority, Windows's base priority (8
+/// normal, 6 below normal) or Linux's nice value, and its command line.
+async fn running_ffmpegs() -> Vec<(i32, String)> {
     #[cfg(windows)]
     {
         let mut cmd = tokio::process::Command::new("powershell");
@@ -322,11 +322,22 @@ async fn priorities(marker: &str) -> Vec<i32> {
             "Get-CimInstance Win32_Process -Filter \"Name='ffmpeg.exe'\" | \
              ForEach-Object { \"$($_.Priority)`t$($_.CommandLine)\" }",
         );
-        let out = cmd.output().await.expect("powershell runs");
+        cmd.kill_on_drop(true);
+        let Ok(out) = tokio::time::timeout(Duration::from_secs(30), cmd.output()).await else {
+            eprintln!("the process query took over 30 s");
+            return Vec::new();
+        };
+        let out = out.expect("powershell runs");
+        let errors = String::from_utf8_lossy(&out.stderr);
+        if !errors.trim().is_empty() {
+            eprintln!("the process query said: {}", errors.trim());
+        }
         String::from_utf8_lossy(&out.stdout)
             .lines()
-            .filter(|line| line.contains(marker))
-            .filter_map(|line| line.split('\t').next()?.trim().parse().ok())
+            .filter_map(|line| {
+                let (priority, command) = line.split_once('\t')?;
+                Some((priority.trim().parse().ok()?, command.to_string()))
+            })
             .collect()
     }
     #[cfg(not(windows))]
@@ -334,18 +345,20 @@ async fn priorities(marker: &str) -> Vec<i32> {
         let mut found = Vec::new();
         for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
             let cmdline = std::fs::read(entry.path().join("cmdline")).unwrap_or_default();
-            if !String::from_utf8_lossy(&cmdline).contains(marker) {
-                continue;
-            }
             let stat = std::fs::read_to_string(entry.path().join("stat")).unwrap_or_default();
             if let Some((name, nice)) = name_and_nice(&stat) {
                 if name.starts_with("ffmpeg") {
-                    found.push(nice);
+                    found.push((nice, String::from_utf8_lossy(&cmdline).into_owned()));
                 }
             }
         }
         found
     }
+}
+
+/// Whether `id` has finished one way or another.
+fn ended(event: &JobEvent, id: &str) -> bool {
+    event.id() == id && matches!(event, JobEvent::Done { .. } | JobEvent::Failed { .. } | JobEvent::Canceled { .. })
 }
 
 /// The name and nice value in a Linux `/proc/…/stat` line: the name is in
@@ -407,22 +420,57 @@ async fn a_watched_clip_is_encoded_below_normal_priority() {
         b.engine.submit_and_wait(JobSpec { origin: Origin::Watch, ..spec(&watched, options.clone()) });
     let (manual_id, manual_done) = b.engine.submit_and_wait(spec(&manual, options));
 
-    let (mut seen_watched, mut seen_manual) = (Vec::new(), Vec::new());
-    for _ in 0..200 {
-        seen_watched = priorities("watched-priority").await;
-        seen_manual = priorities("manual-priority").await;
-        if !seen_watched.is_empty() && !seen_manual.is_empty() {
-            break;
+    // Look at the processes from each job's start until both have been
+    // seen; they needn't be seen at the same time. Under load the watched
+    // one is starved, as it should be, so the manual one may finish first.
+    // One more look once both are seen, since a launcher (Chocolatey's shim)
+    // can be seen before the FFmpeg it starts. A job that ends unseen fails
+    // at once, saying how.
+    let jobs = [(watch_id.as_str(), "watched-priority"), (manual_id.as_str(), "manual-priority")];
+    let started =
+        |events: &[JobEvent], id: &str| events.iter().any(|e| matches!(e, JobEvent::Started { id: i, .. } if i == id));
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let mut seen = [Vec::new(), Vec::new()];
+    let (mut looks, mut once_more) = (0, false);
+    let why = loop {
+        if once_more {
+            break String::new();
+        }
+        once_more = seen.iter().all(|s| !s.is_empty());
+        let events = b.events.all();
+        if let Some((id, marker)) = jobs
+            .iter()
+            .zip(&seen)
+            .find_map(|(job, s)| (s.is_empty() && events.iter().any(|e| ended(e, job.0))).then_some(job))
+        {
+            break format!("job {id} ({marker}) ended before it was seen running");
+        }
+        if Instant::now() > deadline {
+            break format!("not both seen running in 180 s, after {looks} looks at the processes");
+        }
+        if !once_more && !jobs.iter().zip(&seen).any(|((id, _), s)| s.is_empty() && started(&events, id)) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            continue;
+        }
+        looks += 1;
+        for (priority, command) in running_ffmpegs().await {
+            if let Some(n) = jobs.iter().position(|(_, marker)| command.contains(marker)) {
+                seen[n].push(priority);
+            }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    };
     b.engine.cancel(&watch_id);
     b.engine.cancel(&manual_id);
     let _ = (watch_done.await, manual_done.await);
 
-    assert!(!seen_watched.is_empty() && !seen_manual.is_empty(), "both encodes were seen running");
-    assert!(seen_watched.iter().all(|p| *p == lowered), "watched: {seen_watched:?}, wanted {lowered}");
-    assert!(seen_manual.iter().all(|p| *p == normal), "manual: {seen_manual:?}, wanted {normal}");
+    if !why.is_empty() {
+        let told: Vec<_> = b.events.all().into_iter().filter(|e| !matches!(e, JobEvent::Progress { .. })).collect();
+        panic!("{why}; seen watched {:?}, manual {:?}; events: {told:#?}", seen[0], seen[1]);
+    }
+    let [watched, manual] = seen;
+    assert!(watched.iter().all(|p| *p == lowered), "watched: {watched:?}, wanted {lowered}");
+    assert!(manual.iter().all(|p| *p == normal), "manual: {manual:?}, wanted {normal}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
