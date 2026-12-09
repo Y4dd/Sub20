@@ -57,12 +57,24 @@ An `impeccable` critique of the window on the mock, through the browser driver: 
 
 **Built:** [`docs/critique/ui.md`](../critique/ui.md): 17 findings ranked as must (3), should (6) and nice to have (8), plus a ranking of P1-T1's "as built" differences (2 to fix, the rest for CLAUDE.md to adopt). It scores 30/40 on Nielsen's heuristics. The critique followed the skill's dual-agent method, with design review and detector as separate agents, and every claim the review made was checked against a screenshot or the source before it went in. The crops are in `docs/critique/ui/`. The flows run as `e2e/flows.spec.mts`, which saves screenshots under `E2E_SHOTS=1` through a new `snap()` helper in the harness (both schemes, 1180×780 and 900×620). The accessibility pass is `e2e/a11y.spec.mts`. It uses IBM's `accessibility-checker-engine` (Apache-2.0, a dev dependency) in place of axe-core, which is MPL-2.0 and waits on the owner's licence decision; this was the Main Agent's fallback, (b). It checks WCAG 2.2 A and AA over ten states in both schemes. Known violations are listed with their finding, so only new ones fail; removing the History button's label failed every state. It waits for entrance animations before scanning, because the empty bracket's fade-in read as a contrast failure. The time fields' missing focus ring is a `todo` spec until Phase 2 fixes finding 2. `npm run e2e` is now 48 specs and one todo.
 
-### P1-T4: Feature completeness
+### P1-T4: Feature completeness [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
 
 What someone sending clips to Discord needs that Sub20 doesn't do, or does halfway: clip sources (OBS, Medal, Steam, phones), Discord's flows, `docs/backlog.md` (plan 6), Lite's gaps, what similar tools offer, from their public feature descriptions only: never another project's source, and no mention of the project that inspired Sub20. Rank by how many users it would reach, and mark what 1.0 needs versus what can follow.
 
 **Acceptance.** Automated: none. Manual: none.
+
+**Built:** [`docs/critique/features.md`](../critique/features.md) has 11 findings. Two are for 1.0:
+- check Discord's size tiers against Discord in the owner's Discord sitting;
+- offer AMD Adrenalin's `Videos\Radeon ReLive` as a clip folder.
+
+The rest can follow: crop and 9:16, per-clip sound tracks, several ranges and joining clips, paste to add, a notice when a manual batch finishes, Steam (Settled), reach (package managers, translations, the Linux tray), Lite's gaps, and smaller things. Plan 6's items are ranked in among them rather than listed again.
+
+How it was researched and judged:
+- **Sources:** each outside claim carries its URL and is tagged as the vendor's own page or a third party (unconfirmed). They were read through web search, since Discord's File Attachments FAQ refused a direct fetch (403).
+- **Reach** is a judgement: there is no telemetry and there was one tester by 15 November 2026.
+- **Where other tools differ by decision** (hosted links, recording, HandBrake's size presets set by clip length) is listed under "Settled".
+- **Credit:** a grep for the inspiring project's name finds nothing.
 
 ### P1-T5: Code quality and reliability [done 2026-12-08]
 **Depends on:** none. **Model:** Opus.
