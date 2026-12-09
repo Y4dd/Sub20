@@ -223,7 +223,12 @@ pub async fn run(cmd: &mut Command, limit: Duration) -> Result<Output> {
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let child = cmd.spawn().map_err(|e| Error::io("could not start FFmpeg", e))?;
     let pid = child.id();
-    match tokio::time::timeout(limit, child.wait_with_output()).await {
+    // Pinned, so on a timeout the launcher is still alive while `end_tree`
+    // walks down from it; dropping the wait first would kill the launcher
+    // (`kill_on_drop`) and leave what it started running.
+    let wait = child.wait_with_output();
+    tokio::pin!(wait);
+    match tokio::time::timeout(limit, &mut wait).await {
         Ok(Ok(out)) => Ok(Output {
             ok: out.status.success(),
             code: out.status.code(),
@@ -231,8 +236,8 @@ pub async fn run(cmd: &mut Command, limit: Duration) -> Result<Output> {
             stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
         }),
         Ok(Err(e)) => Err(Error::io("FFmpeg did not finish", e)),
-        // `kill_on_drop` stops the process itself when the future is dropped
-        // here; `end_tree` stops whatever a launcher started.
+        // `end_tree` stops the launcher and what it started; `kill_on_drop`
+        // then stops the process itself, if it is still there, as `wait` goes.
         Err(_) => {
             end_tree(pid).await;
             Err(Error::Encode(format!("timed out after {}s", limit.as_secs())))
@@ -245,7 +250,10 @@ pub async fn run_bytes(cmd: &mut Command, limit: Duration) -> Result<(bool, Vec<
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let child = cmd.spawn().map_err(|e| Error::io("could not start FFmpeg", e))?;
     let pid = child.id();
-    match tokio::time::timeout(limit, child.wait_with_output()).await {
+    // Pinned for the same reason as in [`run`].
+    let wait = child.wait_with_output();
+    tokio::pin!(wait);
+    match tokio::time::timeout(limit, &mut wait).await {
         Ok(Ok(out)) => Ok((out.status.success(), out.stdout, String::from_utf8_lossy(&out.stderr).into_owned())),
         Ok(Err(e)) => Err(Error::io("FFmpeg did not finish", e)),
         Err(_) => {

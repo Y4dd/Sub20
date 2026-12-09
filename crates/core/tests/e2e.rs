@@ -356,6 +356,53 @@ async fn running_ffmpegs() -> Vec<(i32, String)> {
     }
 }
 
+/// The FFmpegs whose command line carries `marker`, looked for until none is left or 5 s pass.
+async fn left_running(marker: &str) -> Vec<String> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let left: Vec<String> =
+            running_ffmpegs().await.into_iter().map(|(_, command)| command).filter(|c| c.contains(marker)).collect();
+        if left.is_empty() || Instant::now() > deadline {
+            return left;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
+/// A helper run (probe, thumbnail, keyframes, encoder test) that times out
+/// stops FFmpeg, also where `ffmpeg.exe` is a launcher that starts the real
+/// one, as Chocolatey's shims do: killing a launcher alone leaves its child
+/// running. On Windows `cmd /c` stands in for one, whatever FFmpeg is installed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_timed_out_helper_leaves_no_ffmpeg_behind() {
+    let Some(tools) = tools() else { return };
+    // 20 s of frames at their own pace: far past the limit, short enough to end by itself if left behind.
+    let args = |marker: &str| {
+        ["-hide_banner", "-nostdin", "-re", "-f", "lavfi", "-i", "nullsrc=s=64x64:r=10:d=20", "-metadata"]
+            .map(String::from)
+            .into_iter()
+            .chain([format!("comment={marker}"), "-f".into(), "null".into(), "-".into()])
+            .collect::<Vec<_>>()
+    };
+    let mut runs = vec![("plain", tools.ffmpeg().as_std().get_program().to_owned(), Vec::new())];
+    if cfg!(windows) {
+        let launcher = std::ffi::OsString::from("cmd");
+        runs.push(("launcher", launcher, vec!["/c".into(), tools.ffmpeg.clone().into_os_string()]));
+    }
+    for (how, program, before) in runs {
+        let marker = format!("sub20-timeout-{how}-{}", std::process::id());
+        let mut cmd = tokio::process::Command::new(program);
+        cmd.args(before).args(args(&marker)).stdin(std::process::Stdio::null()).kill_on_drop(true);
+        let out = ffmpeg::run(&mut cmd, Duration::from_secs(2)).await;
+        assert!(
+            matches!(&out, Err(sub20_core::Error::Encode(e)) if e.contains("timed out")),
+            "{how}: the run should time out"
+        );
+        let left = left_running(&marker).await;
+        assert!(left.is_empty(), "{how}: FFmpeg still running after the timeout: {left:?}");
+    }
+}
+
 /// Whether `id` has finished one way or another.
 fn ended(event: &JobEvent, id: &str) -> bool {
     event.id() == id && matches!(event, JobEvent::Done { .. } | JobEvent::Failed { .. } | JobEvent::Canceled { .. })
