@@ -228,7 +228,7 @@ It makes one set of calls per run and never polls, because of the API limit the 
 - `npm run stats` (`scripts/stats.mts`): three calls (repository, releases, issues since a date), a fourth for discussions only with a token (`GITHUB_TOKEN`, else `gh auth token`; GitHub serves discussions only over GraphQL). A refused call stops the run with the reset time and retries nothing. Downloads are shown in all and as installers (without `latest.json`, the `.sig` files and the checksums, which the update check and the update itself read). Its test sums a saved response (`scripts/fixtures/releases.json`, the real one from 2026-12-09: 351 in all, 182 installers over 8 releases) and checks the call count and the refusal. shortcut: the first 100 releases and issues only; page them if a repository ever has more.
 
 
-### P4-T5: The demo, cut for the site and the README
+### P4-T5: The demo, cut for the site and the README [built 2026-12-09, manual check pending]
 **Depends on:** none. **Model:** Opus.
 
 Plan 5's 5.1.
@@ -251,6 +251,17 @@ Plan 5's 5.1.
   - Lighthouse on a phone at 95 or more;
   - a check that reduced motion plays nothing.
 - **Manual:** one taste step, about 3 minutes: the hero's candidates on a computer and a phone, and the demo's picture by eye.
+
+**Built:** `scripts/demo/`: `capture.mts` drives the mock through the story with the e2e harness (the game clip alone, start handle in by 17%, end handle back by 21%, Compress, the result's filmstrip, Copy) and draws the chat with `chat.html`; `cut.mts` composes the three candidates at 30 fps and compresses each with the `compress` example on `h264_nvenc` (wide 1920×720 under 1.2 MB, 964 KiB; narrow 700×750 under 0.7 MB, 644 KiB; 15.1 s each); `check-hero.mts` is the reduced-motion check. Decisions:
+- **Frames:** Playwright's fake clock, stepped 1/30 s with a 2× screenshot after each step, so the mock's encode, the pointer and the frames keep one pace however long a screenshot takes (499 frames a layout, about a minute). The CDP screencast and `Page.captureScreenshot` from a session of our own came back at 1× whatever the device scale, and virtual time hung once a second session set the scale.
+- **The pointer** is drawn in the page (an SVG arrow following the mouse's events), since a headless browser draws none, and glides off Compress once it is clicked, so it doesn't rest on Cancel all.
+- **The chat** is the site's own: `chat.html` links the site's CSS and fonts, reads the palette from `Base.astro`'s inline `:root`, and draws the `payoff__chat` markup with the result's real name, size and thumbnail. Its arrival runs on the page's clock too.
+- **Phones get a narrow cut** (560×600, the narrow screenshot's layout), chosen by the same 639px the hero's `Shot` uses; a phone fetches only it (644 KiB). Across 639px (a phone turned) the other cut takes over, the screenshot showing until it plays. On a phone the video gets the screenshot's second mask too, so the clip strip stays hidden where the frame cuts the window.
+- **The video joins after `load` and 700 ms**, the hero's entrance, never under reduced motion or Save-Data, fades in once it plays, stops off screen, and its pause button (the kit's `.loop-pause`) is added once it plays. The button sits in the drawn dock's gap, not the kit's corner, where it lay on the drawn Compress (checked on every frame of all three candidates and at 1440×900, 1280×720, 768×1024 and 390×844).
+- **The README gets a GIF** (`docs/demo.gif`, 880px, 15 fps, 128 colours, 1.9 MB) made from Sub20's MP4: GitHub's renderer (`gh api markdown`) strips `<video>` and draws a repository `.mp4` as a broken image, and marks a GIF as an animated image with its own pause.
+- **Candidates 2 and 3** are served from `site/public/demo-candidates/` under `astro dev` only (git-ignored); `?demo=N` is read only in a dev build.
+- **Screenshots:** `window.webp` and `window-narrow.webp` are now the game clip alone (the video's first frame, so the switch is invisible); `watch.webp` and `watch-narrow.webp` were retaken for History's new Pause link, and `phone.webp` for the clip list's checkboxes, at their old sizes. `size`, `mix`, `running`, `done` and `plan` match the window and stay. `share.jpg` still shows the drone window; it isn't wrong, so it stays.
+- **Checks** (`BASE=/` build): `check-hero.mts` 16 of 16 (no video added or fetched under reduced motion on a computer or a phone; the right cut plays, the screenshot stays the largest paint, the pause button stops it, the other cut plays across 639px); `perf.mjs` 0 FAIL, the same 3 WARN as before, 1256 KiB on a computer and 910 KiB on a phone; copy-lint 0 FAIL; `consistency.mjs --quick` the same FAILs as the build before it at all five widths (13 at 1440, the waived and the known `#download` grid ones), one new WARN at 820×1180 (the hero 38% empty, the portrait-tablet layout); the gate is off (no taste build active since the owner set it aside, November 2026); Lighthouse on a phone 96 on four runs out of four (95 or more), LCP 2.63 s, still the narrow screenshot; `npm run e2e` 73 of 73 and `npm run check` pass.
 
 ### P4-T6: Real numbers, quotes and visits on the site
 **Depends on:** P3-T7, P4-T5. **Model:** Opus.
@@ -331,6 +342,15 @@ CLAUDE.md's one design round per phase. Phase 4 doesn't change the window, so th
 **Acceptance.**
 - **Automated:** the gate.
 - **Manual:** none. A fix task with a taste result adds one taste step, about 3 minutes.
+
+### P4-T9: Issue #2: the number and path helpers' tests [done 2026-12-09]
+**Depends on:** none. **Model:** Sonnet.
+
+GitHub issue #2 (a `good first issue`), taken into the plan by the owner (2026-12-09) after forsakenhug's comment. Add tests to `src/lib/format.test.ts` for `plain`, `sizeParts`, `sizeName`, `megabytes`, `bitrate`, `resolution`, `plural`, `baseName`, `folderOf` and `engineOf`, as the issue lists, and pin today's behaviour where it reads oddly instead of changing it: `sizeParts` shows GB only at whole multiples of 1024 MB while `megabytes` switches at 1000 MB, and `folderOf('clip.mp4')` returns the name itself (no caller passes a bare name; a `shortcut:` comment says so). Credit forsakenhug's findings in the commit body, and close the issue with `Closes #2`. If a pull request for #2 arrives first, review it against this brief instead.
+
+**Acceptance.** Automated: the tests, under `npm run check`. Manual: none.
+
+**Built:** 2026-12-09. 16 tests in `src/lib/format.test.ts` for the ten helpers; each pins today's behaviour and none changes a function. Pinned oddities: `sizeParts` says GB only at whole multiples of 1024 MB while `megabytes` says GB from 1000 MB; `folderOf` returns a bare name or a root file unchanged; `bitrate(999.6)` reads "1000 kbps"; `baseName` of a path ending in a slash is empty. `folderOf` has no caller today (the review's grep), so its `shortcut:` comment says nothing calls it rather than that callers pass absolute paths. No pull request for #2 arrived first, and nothing was posted on the issue.
 
 ---
 

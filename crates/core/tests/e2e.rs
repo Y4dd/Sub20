@@ -62,7 +62,7 @@ async fn make_source(tools: &Tools, path: &Path, seconds: u32, size: &str) {
         .args(["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p"])
         .args(["-c:a", "aac", "-b:a", "128k", "-shortest"])
         .arg(path);
-    let out = ffmpeg::run(&mut cmd, Duration::from_secs(120)).await.unwrap();
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(300)).await.unwrap();
     assert!(out.ok, "could not make the test video: {}", out.stderr);
 }
 
@@ -525,7 +525,12 @@ async fn own_priority() -> i32 {
 async fn a_watched_clip_is_encoded_below_normal_priority() {
     let Some(b) = bench().await else { return };
     let watched = b.root.join("watched-priority.mp4");
-    make_source(&b.tools, &watched, 30, "1920x1080").await;
+    // Long, so that a slow look can't straddle a whole encode. A look at the processes is a PowerShell
+    // query on Windows; at 30 s the manual encode ended after 24 s unseen (run 48297305086), probably
+    // because a look took most of that with the other tests' encodes running (a guess: the failure
+    // message now says how many looks were taken and how long the slowest was). Both are cancelled
+    // once seen, so the length costs only making the source.
+    make_source(&b.tools, &watched, 90, "1920x1080").await;
     let manual = b.root.join("manual-priority.mp4");
     std::fs::copy(&watched, &manual).unwrap();
     b.engine.settings().update(|s| s.parallel_jobs = 2).unwrap();
@@ -559,7 +564,7 @@ async fn a_watched_clip_is_encoded_below_normal_priority() {
         |events: &[JobEvent], id: &str| events.iter().any(|e| matches!(e, JobEvent::Started { id: i, .. } if i == id));
     let deadline = Instant::now() + Duration::from_secs(180);
     let mut seen = [Vec::new(), Vec::new()];
-    let (mut looks, mut once_more) = (0, false);
+    let (mut looks, mut once_more, mut slowest) = (0, false, Duration::ZERO);
     let why = loop {
         if once_more {
             break String::new();
@@ -571,17 +576,22 @@ async fn a_watched_clip_is_encoded_below_normal_priority() {
             .zip(&seen)
             .find_map(|(job, s)| (s.is_empty() && events.iter().any(|e| ended(e, job.0))).then_some(job))
         {
-            break format!("job {id} ({marker}) ended before it was seen running");
+            break format!("job {id} ({marker}) ended before it was seen running, after {looks} looks at the processes, the slowest {slowest:?}");
         }
         if Instant::now() > deadline {
-            break format!("not both seen running in 180 s, after {looks} looks at the processes");
+            break format!(
+                "not both seen running in 180 s, after {looks} looks at the processes, the slowest {slowest:?}"
+            );
         }
         if !once_more && !jobs.iter().zip(&seen).any(|((id, _), s)| s.is_empty() && started(&events, id)) {
             tokio::time::sleep(Duration::from_millis(50)).await;
             continue;
         }
         looks += 1;
-        for (priority, command) in running_ffmpegs().await {
+        let look = Instant::now();
+        let found = running_ffmpegs().await;
+        slowest = slowest.max(look.elapsed());
+        for (priority, command) in found {
             if let Some(n) = jobs.iter().position(|(_, marker)| command.contains(marker)) {
                 seen[n].push(priority);
             }

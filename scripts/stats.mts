@@ -107,7 +107,7 @@ export type Call = (url: string, body?: unknown) => Promise<Reply>
 
 export class Refused extends Error {}
 
-async function ask<T>(call: Call, url: string, body?: unknown): Promise<T> {
+export async function ask<T>(call: Call, url: string, body?: unknown): Promise<T> {
   const r = await call(url, body)
   if (r.status === 403 || r.status === 429) {
     const when = r.reset ? ` It resets at ${new Date(r.reset * 1000).toISOString()}.` : ''
@@ -135,7 +135,7 @@ export async function collect(call: Call, repo: string, since: string, token: bo
   return { repo, stars: info.stargazers_count, releases, issues: issuesSince(issues, since), discussions: discussions && discussionsSince(discussions, since), since }
 }
 
-function token(): string | undefined {
+export function token(): string | undefined {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN
   try {
     return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined

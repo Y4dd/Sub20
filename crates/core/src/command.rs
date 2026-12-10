@@ -195,10 +195,13 @@ fn effort_flags(encoder: Encoder, options: &EncodeOptions) -> Vec<String> {
 }
 
 /// Average bitrate with a 1.2× peak and a two-second buffer. SVT-AV1 does not
-/// accept a peak without CRF, so it gets the average alone.
+/// accept a peak without CRF, so it gets the average alone, held to it from
+/// below by [`SVT_AV1_UNDERSHOOT`].
 fn rate_flags(encoder: Encoder, kbps: u32) -> Vec<String> {
     let mut flags = vec!["-b:v".to_string(), format!("{kbps}k")];
-    if encoder.name != "libsvtav1" {
+    if encoder.name == "libsvtav1" {
+        flags.extend(["-svtav1-params".to_string(), format!("undershoot-pct={SVT_AV1_UNDERSHOOT}")]);
+    } else {
         flags.extend([
             "-maxrate".to_string(),
             format!("{}k", (f64::from(kbps) * 1.2) as u32),
@@ -208,6 +211,16 @@ fn rate_flags(encoder: Encoder, kbps: u32) -> Vec<String> {
     }
     flags
 }
+
+/// How far under the bitrate SVT-AV1's rate control may land, in percent.
+/// Left at its default, it came out at 60 to 69% of the target on some
+/// clips (the 2560×1600 recordings, a noisy 1080p60 clip), giving quality
+/// away; at 5 those land at 90 to 93% and no case of 26 went over, the
+/// largest still 98.8% (`record.md`, "SVT-AV1 held to its bitrate"). The
+/// aim trainer recording still lands at 60%: it needs less than the plan
+/// even at CRF 10.
+// shortcut: measured on SVT-AV1 v4.2.0 at Sub20's default effort (preset 8) on one machine; other presets and older SVT-AV1 builds (a distribution's FFmpeg) are unmeasured, and the strict loop still catches a miss.
+const SVT_AV1_UNDERSHOOT: u32 = 5;
 
 /// Goes before every source's `-i`, and to FFprobe. FFmpeg reads an input
 /// as a URL, so a "path" such as `http://…` or `concat:a|b` would reach the
@@ -493,6 +506,7 @@ mod tests {
         };
         let cmd = render(&source(), None, &options, "libsvtav1", Pass::Single);
         assert!(!cmd.contains("-maxrate"), "{cmd}");
+        assert!(cmd.contains("-svtav1-params undershoot-pct=5"), "{cmd}");
         assert!(cmd.contains("-preset 8"), "{cmd}");
         assert!(cmd.contains("-c:a libopus"), "{cmd}");
         assert!(!cmd.contains("movflags"), "{cmd}");

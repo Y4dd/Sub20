@@ -8,6 +8,9 @@ import { GUIDES } from "../lib/guides";
 import GetSub20 from "../components/GetSub20.astro";
 import SmartScreenNote from "../components/SmartScreenNote.astro";
 import PayoffStory from "../components/PayoffStory.astro";
+// The demo over the hero's screenshot (src/scripts/hero-demo.ts), made by scripts/demo/ and compressed with Sub20.
+import demoWide from "../assets/demo/demo-wide.mp4?url";
+import demoNarrow from "../assets/demo/demo-narrow.mp4?url";
 
 const release = await latestRelease();
 // A size keeps its unit and "64-bit" its hyphen on one line.
@@ -65,8 +68,8 @@ const formats = ["MP4", "MOV", "MKV", "WebM", "AVI", "M4V", "WMV", "FLV", "MPEG"
       {/* The window's width as site.css draws it (measured from 640 to 2560px wide, 700 to 1440px tall): the column,
           100vw - 160px, up to 1120px; only where the frame's inside is 280 to 420px tall (a screen about 840 to 990px tall)
           is it the whole window at 880 to 1120px, said as 960px for the screens up to 930px tall. A phone has its own. */}
-      <div class="hero__window" role="img" aria-label="Sub20's window: a drone clip with the yellow trim bar over its frames, planned at 1080p and marked Should look good, and at the foot the size, 20 MB, and Compress 3 videos">
-        <div class="ly-piece"><Shot name="window" alt="" sizes="(min-width: 1024px) and (min-height: 840px) and (max-height: 930px) 960px, (min-width: 1280px) 1120px, calc(100vw - 160px)" phone={{ name: "window-narrow", sizes: "calc(100vw - 80px)" }} eager /></div>
+      <div class="hero__window">
+        <div class="ly-piece" data-demo={demoWide} data-demo-narrow={demoNarrow}><div class="hero__shot" role="img" aria-label="Sub20's window: a 41-second game clip of 248 MB with the yellow trim bar over its frames, planned at 1440p and marked Should look good, and at the foot the size, 20 MB, and Compress"><Shot name="window" alt="" sizes="(min-width: 1024px) and (min-height: 840px) and (max-height: 930px) 960px, (min-width: 1280px) 1120px, calc(100vw - 160px)" phone={{ name: "window-narrow", sizes: "calc(100vw - 80px)" }} eager /></div></div>
       </div>
     </div></div>
   </section>
@@ -99,7 +102,7 @@ const formats = ["MP4", "MOV", "MKV", "WebM", "AVI", "M4V", "WMV", "FLV", "MPEG"
           <article class="card card--row card--open span-6">
             <h3>Picks up new clips from your folders</h3>
             <p>In the desktop app, point Sub20 at the NVIDIA app's or Xbox Game Bar's folder and it picks up each new clip as it lands.</p>
-            <div class="panel shot shot--low"><Shot name="watch" alt="History: the watched folder C:\Users\demo\Videos\NVIDIA, 1 clip done, clutch-1v4-ranked-20mb.mp4, 248 MB to 19.4 MB, with Open and Copy" sizes="(min-width: 1280px) 480px, (min-width: 1024px) calc(50vw - 150px), 480px" phone={{ name: "watch-narrow", sizes: "calc(100vw - 72px)" }} /></div>
+            <div class="panel shot shot--low"><Shot name="watch" alt="History: the watched folder C:\Users\demo\Videos\NVIDIA, 1 clip done and a Pause link, clutch-1v4-ranked-20mb.mp4, 248 MB to 19.4 MB, with Open and Copy" sizes="(min-width: 1280px) 480px, (min-width: 1024px) calc(50vw - 150px), 480px" phone={{ name: "watch-narrow", sizes: "calc(100vw - 72px)" }} /></div>
           </article>
           <article class="card card--row card--open span-6">
             <h3>Keeps the microphone in every clip</h3>
@@ -204,7 +207,7 @@ const formats = ["MP4", "MOV", "MKV", "WebM", "AVI", "M4V", "WMV", "FLV", "MPEG"
             in, so the frame tells Lite's story instead: the clip from plan to Discord, handed on with Share or Download
             (the hero shows the window there already). */}
         <div class="frame frame--split frame--fill span-6 start-7 lite__frame if-app">
-          <Shot class="lite__phone" name="phone" alt="Sub20 Lite on a phone: the clip strip, the preview, the trim bar and Compress 3 videos at 20 MB" sizes="(min-width: 1024px) 304px, (min-width: 640px) 335px, 155px" />
+          <Shot class="lite__phone" name="phone" alt="Sub20 Lite on a phone: the clip strip with every clip ticked, the preview, the trim bar and Compress 3 videos at 20 MB" sizes="(min-width: 1024px) 304px, (min-width: 640px) 335px, 155px" />
         </div>
         <PayoffStory path="lite" class="span-6 start-7 if-lite" />
       </div>
@@ -240,4 +243,5 @@ const formats = ["MP4", "MOV", "MKV", "WebM", "AVI", "M4V", "WMV", "FLV", "MPEG"
       </div>
     </div>
   </section>
+  <script>import "../scripts/hero-demo";</script>
 </Base>

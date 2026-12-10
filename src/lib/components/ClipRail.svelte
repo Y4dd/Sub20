@@ -3,6 +3,7 @@
   import { tick, untrack } from "svelte";
   import { app, type Clip } from "../app.svelte";
   import { clock, megabytes, nameParts, span } from "../format";
+  import { fitHead } from "../fit-head";
   import Icon from "./Icon.svelte";
 
   // The size refusal is the common one; other refusals (no video, a bad
@@ -130,7 +131,7 @@
               {@const [head, tail] = nameParts(named(clip))}
               <!-- Cut in the middle, so the date at the end still shows. -->
               <span class="name" title="{clip.name}, double-click to rename the result"
-                ><span class="whole">{named(clip)}</span><span class="head" aria-hidden="true">{head}</span><span class="tail" aria-hidden="true"
+                ><span class="whole">{named(clip)}</span><span class="head" aria-hidden="true" {@attach fitHead(head, tail)}></span><span class="tail" aria-hidden="true"
                   >{tail}</span
                 ></span
               >
@@ -281,7 +282,10 @@
     transition: transform 300ms linear;
   }
 
+  /* The words fill the row, so the name's room is the row's, not its own
+     width: fitHead cuts the name to that room, and watches it. */
   .words {
+    flex: 1;
     display: grid;
     min-width: 0;
     padding-right: 8px;

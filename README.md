@@ -11,7 +11,7 @@ and Linux.
 [Guides](https://y4dd.github.io/Sub20/guides/) ·
 [Which file do I need?](#install)
 
-<p align="center"><img src="site/src/assets/img/window.webp" width="880" alt="Sub20's window: three clips in a list, a drone video with its yellow trim handles, 1080p planned at 20 MB, and Compress 3 videos"></p>
+<p align="center"><img src="docs/demo.gif" width="880" alt="Sub20 at work: a 248 MB game clip, its yellow trim handles dragged in from both ends, Compress, the result at 19.4 MB, Copy, and the clip arriving in a chat"></p>
 
 When Discord says your file is too large, you have to cut the clip and
 re-encode it smaller. I kept doing both by hand, so I made one app that does
