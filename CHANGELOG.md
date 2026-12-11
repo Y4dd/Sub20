@@ -6,6 +6,10 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tests for formatting, parsing and rounding the times shown next to clips.
+
 ### Changed
 
 - The size preset named Server boost is 100 MB, the most a boosted server
