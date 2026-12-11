@@ -32,3 +32,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **From the Phase 2 audit** (P2-T9, 2026-12-09; [`docs/critique/audit-phase-2.md`](critique/audit-phase-2.md)). Its P2 findings (1–3) and its radii (4) are proposed as two fix tasks; if one isn't taken, its findings come back here. These are its other P3s:
 - **The empty bracket animates its width on drag-over** (audit 5) → #5.
+
+**From outside pull requests:**
+- **`span` and `remaining` in `format.ts` give `NaN` for a non-finite or negative time** (found in PR #6, 2026-12-10; `clock` already shows zero). Make them do the same, with tests in `format.test.ts`. Check-free. S.
