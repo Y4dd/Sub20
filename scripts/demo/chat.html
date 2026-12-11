@@ -14,13 +14,8 @@
       html, body { margin: 0; height: 100%; overflow: hidden; background: #15171c; }
       body { display: grid; place-items: center; }
       .scene { position: fixed; inset: 0; display: grid; place-items: center; }
-      .scene__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
-      .over .scene__bg { display: block; }
       /* The arrival runs on the page's clock (arrive(), below), which capture.mts steps frame by frame. */
-      .over .scene::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #15171c; opacity: calc(var(--dim, 0) * .78); }
-      .demo-card { position: relative; z-index: 2; zoom: var(--zoom, 2); }
-      /* Over the window the chat needs a ground of its own: the frame's, as one panel. */
-      .over .payoff__chat { padding: 16px 20px 16px 16px; border-radius: 12px; background: var(--p-bg); box-shadow: 0 10px 40px -12px rgb(0 0 0 / .6); }
+      .demo-card { position: relative; zoom: var(--zoom, 2); }
       .payoff__chat { opacity: var(--in, 0); translate: 0 calc((1 - var(--rise, 0)) * 14px); }
       .thumb { width: 84px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; grid-row: 1 / span 2; }
       .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -29,7 +24,6 @@
   </head>
   <body>
     <div class="scene">
-      <img class="scene__bg" alt="" />
       <div class="demo-card">
         <div class="payoff__chat">
           <span class="payoff__avatar">Y</span>
@@ -49,7 +43,7 @@
       const { default: base } = await import("/site/src/layouts/Base.astro?raw");
       const palette = base.match(/<style is:inline>\s*(:root \{[\s\S]*?\})\s*<\/style>/)[1];
       document.head.append(Object.assign(document.createElement("style"), { textContent: palette }));
-      window.set = async ({ name, size, thumb }, over, layout) => {
+      window.set = async ({ name, size, thumb }, layout) => {
         document.querySelector(".payoff__name").textContent = name;
         document.querySelector(".payoff__size").textContent = size;
         const img = document.querySelector(".thumb img");
@@ -57,23 +51,15 @@
         await img.decode();
         document.documentElement.classList.toggle("narrow", layout === "narrow");
         document.querySelector(".demo-card").style.setProperty("--zoom", layout === "narrow" ? "1.7" : "2.1");
-        if (over) {
-          const bg = document.querySelector(".scene__bg");
-          bg.src = over;
-          await bg.decode();
-          document.documentElement.classList.add("over");
-        }
       };
-      // The message fades in and rises 14px; over the window, the window dims first.
+      // The message fades in and rises 14px.
       window.arrive = () => {
-        const over = document.documentElement.classList.contains("over");
         const root = document.documentElement.style;
         const began = performance.now();
         const out = (t) => 1 - (1 - t) ** 3;
         const clamp = (t) => Math.min(1, Math.max(0, t));
         const tick = () => {
-          const t = (performance.now() - began) / 1000 - (over ? 0.15 : 0);
-          root.setProperty("--dim", String(out(clamp(((performance.now() - began) / 1000) / 0.45))));
+          const t = (performance.now() - began) / 1000;
           root.setProperty("--in", String(out(clamp(t / 0.45))));
           root.setProperty("--rise", String(out(clamp(t / 0.55))));
           if (t < 0.6) requestAnimationFrame(tick);

@@ -10,9 +10,9 @@
 // writes OUT/<layout>/ for each layout (wide: the hero's 1440x540, narrow: the phone's 560x600):
 //   window/*.jpg and window.json   the story's frames, a frame every 1/30 s, with the moments it passes (beats)
 //   poster.png                     the first frame, as a still (the site's window.webp or window-narrow.webp)
-//   chat/*.jpg, chat-over/*.jpg    the chat beat on the site's ground, and over the window's last frame
-// cut.mts turns those into the candidates.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+//   chat/*.jpg and chat.json       the chat beat on the site's ground
+// cut.mts turns those into the demo.
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright-core";
 import { start, stop, open } from "../../e2e/harness.mts";
@@ -125,7 +125,7 @@ const filled = (page: Page) => page.evaluate(() => {
 });
 
 /** The story, recorded at one layout. */
-async function story(layout: Layout, out: string): Promise<{ recording: Recording; last: string }> {
+async function story(layout: Layout, out: string): Promise<Recording> {
   const size = LAYOUTS[layout];
   const { page, errors } = await open("?clips&frame=native", size, "dark", undefined, SCALE);
   await page.getByLabel("Start time").waitFor();
@@ -206,15 +206,13 @@ async function story(layout: Layout, out: string): Promise<{ recording: Recordin
     size: document.querySelector(".result .file .size strong")!.textContent!.trim(),
     thumb: (document.querySelector(".result .file .thumb img") as HTMLImageElement).src,
   }));
-  const last = join(out, "last.png");
-  await page.screenshot({ path: last });
   if (errors.length) throw new Error(`the window reported errors: ${errors.join("; ")}`);
   await page.close();
-  return { recording: { frames: rec.frames, beats, boxes, result, end: rec.now() }, last };
+  return { frames: rec.frames, beats, boxes, result, end: rec.now() };
 }
 
-/** The chat beat: the clip arriving as an attachment, drawn by chat.html. `over` is the window's last frame. */
-async function chat(layout: Layout, out: string, name: string, result: NonNullable<Recording["result"]>, over?: string): Promise<Recording> {
+/** The chat beat: the clip arriving as an attachment, drawn by chat.html. */
+async function chat(layout: Layout, out: string, result: NonNullable<Recording["result"]>): Promise<Recording> {
   const size = LAYOUTS[layout];
   const missing: string[] = [];
   const { page, errors } = await open("scripts/demo/chat.html", size, "dark", (p) => {
@@ -223,9 +221,8 @@ async function chat(layout: Layout, out: string, name: string, result: NonNullab
   }, SCALE);
   await page.waitForFunction(() => document.fonts.status === "loaded" && (window as { ready?: boolean }).ready === true);
   if (missing.length) throw new Error(`chat.html could not load ${missing.join(", ")}`);
-  const background = over ? `data:image/png;base64,${readFileSync(over).toString("base64")}` : null;
-  await page.evaluate(({ result, background, layout }) => (window as unknown as { set: (r: unknown, bg: string | null, l: string) => Promise<void> }).set(result, background, layout), { result, background, layout });
-  const rec = await recorder(page, join(out, name));
+  await page.evaluate(({ result, layout }) => (window as unknown as { set: (r: unknown, l: string) => Promise<void> }).set(result, layout), { result, layout });
+  const rec = await recorder(page, join(out, "chat"));
   await rec.hold(0.2);
   const beats = { arrive: rec.now() };
   await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
@@ -244,11 +241,9 @@ if (import.meta.main) {
       const out = join(root, layout);
       rmSync(out, { recursive: true, force: true });
       mkdirSync(out, { recursive: true });
-      const { recording, last } = await story(layout, out);
+      const recording = await story(layout, out);
       writeFileSync(join(out, "window.json"), JSON.stringify(recording, null, 1));
-      for (const [name, over] of [["chat", undefined], ["chat-over", last]] as const) {
-        writeFileSync(join(out, `${name}.json`), JSON.stringify(await chat(layout, out, name, recording.result!, over), null, 1));
-      }
+      writeFileSync(join(out, "chat.json"), JSON.stringify(await chat(layout, out, recording.result!), null, 1));
       console.log(`${layout}: ${recording.frames.length} frames, ${recording.end.toFixed(1)} s; the result ${recording.result!.name}, ${recording.result!.size}`);
     }
   } finally {

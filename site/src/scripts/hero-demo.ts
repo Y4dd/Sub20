@@ -4,8 +4,7 @@
 // come in, fades in once it plays, and is never added where motion is reduced or data is saved. A
 // phone gets the narrow cut, as it gets the narrow screenshot (Shot's 639px). The kit's pause button
 // (system.css's .loop-pause) stops it, as every loop over 5 s must (WCAG 2.2.2); it also stops while
-// the hero is off the screen. Under `astro dev`, ?demo=2 or ?demo=3 plays another candidate from
-// public/demo-candidates/ (git-ignored, written by scripts/demo/cut.mts).
+// the hero is off the screen.
 const piece = document.querySelector<HTMLElement>(".hero__window [data-demo]");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
@@ -16,12 +15,7 @@ const PLAY = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.2v9.6a
 const narrow = matchMedia("(max-width: 639px)");
 
 function source(piece: HTMLElement): string {
-  const layout = narrow.matches ? "narrow" : "wide";
-  if (import.meta.env.DEV) {
-    const n = new URLSearchParams(location.search).get("demo");
-    if (n && n !== "1") return `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}demo-candidates/demo-${n}-${layout}.mp4`;
-  }
-  return layout === "narrow" ? piece.dataset.demoNarrow! : piece.dataset.demo!;
+  return narrow.matches ? piece.dataset.demoNarrow! : piece.dataset.demo!;
 }
 
 function play(piece: HTMLElement) {

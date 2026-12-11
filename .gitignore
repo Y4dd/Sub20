@@ -21,5 +21,3 @@ site/dist/
 site/node_modules/
 site/.astro/
 site/.taste-skill/
-# The demo candidates scripts/demo/cut.mts writes for the taste step (?demo=2 and 3 under astro dev).
-site/public/demo-candidates/
