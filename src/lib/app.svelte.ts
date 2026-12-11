@@ -5,6 +5,7 @@ import { mockBackend } from "./mock";
 import { tauriBackend } from "./tauri";
 import { webBackend } from "./web/backend";
 import { baseName, plain } from "./format";
+import { snapStart } from "./keyframes";
 import type {
   Added, Backend, BenchClip, EncodeOptions, FfmpegOffer, FfmpegStatus, Fetching, JobEvent, JobResult, MediaInfo, Phase, Plan, Report, Settings, Trim,
   NoticeClick, ShellWatchedJob, UpdateInfo, WatchStatus,
@@ -122,15 +123,6 @@ export class Clip {
     this.keyframes = null;
     this.resultTrack = null;
   }
-}
-
-/** The keyframe at or before `time`, where a cut of a result can start; with
- *  none (an MP4, which starts anywhere, or sound only) the time stays. The
- *  engine snaps the same way
- *  (`sub20_core::cut::snap_start`): change them together. */
-export function snapStart(keyframes: number[], time: number): number {
-  if (!keyframes.length) return Math.max(0, time);
-  return keyframes.reduce((best, k) => (k <= time + 0.001 && k > best ? k : best), 0);
 }
 
 /** Tells the backend a clip's result is no longer shown, so Lite can let its file go. */
