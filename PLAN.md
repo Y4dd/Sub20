@@ -27,8 +27,8 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), Arch by
 | 0 | Harness: one `check` that passes, the hook, CI running it, the mock driven by a browser test, fixes the audit found blocking | done |
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
 | 2 | The critique's fixes (the owner's picks, at most 8) | done |
-| 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T2, T6 checks waiting; T7, T8 wait on reports and SignPath) |
-| 4 | 1.0 and the launch (plan 5) | in progress (wave 1: T2, T3, T4) |
+| 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T6 waits on its Arch half; T7, T8 wait on reports and SignPath) |
+| 4 | 1.0 and the launch (plan 5) | in progress (T1, T5, T9 done; T2, T3, T4 built; T6 waits on testers, T7 on P3-T6 and P3-T7, T8 after T6) |
 | 5 | Lite past its gate (plan 4) | not started |
 
 Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardware and Discord steps are batched, spread across phases to fit.
