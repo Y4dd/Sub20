@@ -65,6 +65,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-23: **P8-T5 starts, ahead of 0.9.8** (owner): P8-T2 found that trimming a `.ts` recording can lose the first seconds of its picture unsaid.
 - 2026-12-23: **Finish the plan and polish the site** (owner): everything that needs nobody runs now. P5-T1, P5-T2 and P8-T4 are taken, P4-T8 is kept and rewritten as the site's polish, and the check-free bugs in the backlog are side jobs. Features stay after 1.0; tags, posts and the site's deploy stay the owner's.
 - 2026-12-23: **Side jobs from the backlog went into 0.9.8** (within the owner's "finish the plan"): the watch's retries, the encoder report, Options' numbers and `h264_nvenc`'s aim on short clips. The rule that kept 1080p after a near miss was measured and left out: the smaller picture scored better in 7 of 11 cases.
+- 2026-12-23: **Two more side jobs, after 0.9.8** (the same goal; the owner can still say no): Replace keeps the original when picture is missing at the start or in the middle, which falls under "never lose a file"; then a lighter fix for a trim that begins in a still. If that one fails its review too, it waits until after 1.0.
 
 ---
 
@@ -75,5 +76,3 @@ From the critique of 2026-12-22 ([`docs/critique/before-1.0.md`](docs/critique/b
 3. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
 4. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
 5. **`lightningcss` (MPL-2.0) in the site's build?** It came with Vite already; since 2026-12-23 `site/astro.config.mjs` also calls it by name to minify the kit. It runs only at build time and is never shipped or edited. *Accept it, as with axe-core.*
-6. **A last Phase 8 task: Replace keeps the original when picture is missing at the start or in the middle?** P8-T2 compares only where tracks end, so three cases still send the original to the bin with nothing said, in every version so far: a trim that begins in a still, one that ends inside a gap in a damaged `.ts`, and a hole in an MKV or MP4 on FFmpeg 6.1.1 or 4.4.2 ("Sub20 without FFmpeg" on Ubuntu 24.04). *Yes, before 1.0: it falls under "never lose a file". 0.9.8 needn't wait.*
-7. **The lighter fix for a trim that begins in a still?** The first one failed its third review and isn't on `main` (`docs/backlog.md`). *After 1.0: question 6 makes the case safe, and this one makes it look right.*
