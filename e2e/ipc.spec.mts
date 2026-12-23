@@ -100,6 +100,54 @@ test("a setting is saved while the FFmpeg folder chosen before it is still being
   await page.close();
 });
 
+test("every menu and number in Settings keeps what is chosen", { timeout: 60_000 }, async () => {
+  const { page } = await openShell();
+  const sheet = page.getByRole("dialog", { name: "Settings" });
+  const openSettings = () => page.getByRole("button", { name: "Settings", exact: true }).click();
+  const sent = () => page.evaluate(() => (window as any).shell.calls.filter((c: any) => c.cmd === "save_settings").map((c: any) => c.args.settings));
+  // Whatever the sheet has, so a field added later is tried too.
+  const fields = sheet.locator("select, input[type=number]");
+  const values = () => fields.evaluateAll((all) => all.map((field) => [field.getAttribute("aria-label") ?? field.id, (field as HTMLInputElement).value]));
+
+  await openSettings();
+  await sheet.getByText("Watch a folder", { exact: false }).first().click();
+  await sheet.getByText("Compress new videos straight away").click();
+  await sheet.locator("#watch-originals").waitFor();
+  const before = await values();
+  // Real keys: what the browser gives a handler that reads its event too late depends on it.
+  for (const field of await fields.all()) {
+    await field.focus();
+    await page.keyboard.press((await field.evaluate((f) => f.tagName)) === "SELECT" ? "End" : "ArrowUp");
+    await page.keyboard.press("Tab");
+  }
+  const chosen = await values();
+  assert.equal(chosen.length, 8);
+  for (const [i, [name, value]] of chosen.entries()) assert.notEqual(value, before[i][1], `${name} was changed`);
+
+  await page.waitForTimeout(300);
+  const { parallelJobs, historyEnabled, watch } = (await sent()).at(-1);
+  assert.deepEqual(
+    { parallelJobs, historyEnabled, existing: watch.existing, stable: watch.stableSeconds, poll: watch.pollSeconds, profile: watch.profile, output: watch.outputMode, originals: watch.originals },
+    { parallelJobs: 8, historyEnabled: false, existing: "processExisting", stable: 6, poll: 6, profile: "Smallest (AV1)", output: "folder", originals: "delete" },
+  );
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await openSettings();
+  assert.deepEqual(await values(), chosen);
+
+  // Left empty, a number goes back to the saved one and nothing is sent.
+  const saved = (await sent()).length;
+  for (const field of await sheet.locator("input[type=number]").all()) {
+    await field.focus();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Tab");
+    assert.equal(await field.inputValue(), "6");
+  }
+  assert.equal((await sent()).length, saved);
+  await page.close();
+});
+
 test("closing the window before FFmpeg answers saves the bench first", { timeout: 60_000 }, async () => {
   const kept = { path: HARBOUR, trim: { start: 2, end: 10 }, outputName: "kept", leftOut: false };
   const { page } = await openShell({ bench: [kept], openedWith: [CANDLES], holdFfmpeg: 1 });

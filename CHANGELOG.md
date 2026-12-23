@@ -19,6 +19,9 @@ What changed in each release. The format follows
 - Videos waiting in the list from last time are kept when FFmpeg is missing
   or doesn't start, and come back once it works. They used to be gone for
   good.
+- Six choices in Settings are saved now. "Videos at once" and, for a watched
+  folder, "Already there", both waiting times, "Profile" and "Originals"
+  showed what you picked but never kept it.
 
 ## [0.9.8] - 2026-12-23
 

@@ -67,6 +67,15 @@
     if (folder) apply(folder);
   }
 
+  // A save runs its change later, when the event no longer knows its field: every field below reads
+  // its value first. One left empty or unreadable goes back to the saved number, and one out of
+  // range shows the nearest allowed, which is what was stored.
+  async function saveSeconds(field: HTMLInputElement, key: "stableSeconds" | "pollSeconds") {
+    const seconds = Math.round(field.valueAsNumber); // NaN when empty.
+    if (seconds > 0) await app.saveSettings((n) => (n.watch[key] = seconds));
+    field.value = String(app.settings!.watch[key]); // Not `s`: the sheet may have closed.
+  }
+
   const STATE_WORD = { works: "Works", failed: "Not working", missing: "Not in this FFmpeg", elsewhere: "" } as const;
 </script>
 
@@ -227,7 +236,10 @@
         </div>
         <div class="row">
           <label for="watch-existing">Already there</label>
-          <select id="watch-existing" class="field" value={s.watch.existing} onchange={(event) => app.saveSettings((n) => (n.watch.existing = event.currentTarget.value as "newOnly" | "processExisting"))}>
+          <select id="watch-existing" class="field" value={s.watch.existing} onchange={(event) => {
+            const existing = event.currentTarget.value as "newOnly" | "processExisting";
+            void app.saveSettings((n) => (n.watch.existing = existing));
+          }}>
             <option value="newOnly">Skip videos already in the folder</option>
             <option value="processExisting">{s.watch.compress ? "Compress those too" : "Put those on the bench too"}</option>
           </select>
@@ -237,12 +249,12 @@
           <div class="pair">
             <div class="suffix">
               <input id="watch-stable" class="field" type="number" min="2" max="60" value={s.watch.stableSeconds}
-                onchange={(event) => app.saveSettings((n) => (n.watch.stableSeconds = Number(event.currentTarget.value)))} />
+                onchange={(event) => saveSeconds(event.currentTarget, "stableSeconds")} />
               <span>s unchanged</span>
             </div>
             <div class="suffix">
               <input class="field" type="number" min="2" max="300" aria-label="Seconds between checks" value={s.watch.pollSeconds}
-                onchange={(event) => app.saveSettings((n) => (n.watch.pollSeconds = Number(event.currentTarget.value)))} />
+                onchange={(event) => saveSeconds(event.currentTarget, "pollSeconds")} />
               <span>s between checks</span>
             </div>
           </div>
@@ -259,7 +271,10 @@
         <div class="rows">
           <div class="row">
             <label for="watch-profile">Profile</label>
-            <select id="watch-profile" class="field" value={s.watch.profile ?? ""} onchange={(event) => app.saveSettings((n) => (n.watch.profile = event.currentTarget.value || null))}>
+            <select id="watch-profile" class="field" value={s.watch.profile ?? ""} onchange={(event) => {
+              const profile = event.currentTarget.value || null;
+              void app.saveSettings((n) => (n.watch.profile = profile));
+            }}>
               <option value="">The default profile</option>
               {#each s.profiles as profile (profile.name)}
                 <option value={profile.name}>{profile.name}</option>
@@ -287,7 +302,10 @@
           </div>
           <div class="row">
             <label for="watch-originals">Originals</label>
-            <select id="watch-originals" class="field" value={s.watch.originals} onchange={(event) => app.saveSettings((n) => (n.watch.originals = event.currentTarget.value as "keep" | "delete" | "move"))}>
+            <select id="watch-originals" class="field" value={s.watch.originals} onchange={(event) => {
+              const originals = event.currentTarget.value as "keep" | "delete" | "move";
+              void app.saveSettings((n) => (n.watch.originals = originals));
+            }}>
               <option value="keep">Leave them where they are</option>
               <option value="move">Move them into a "processed" folder</option>
               <option value="delete">Delete them once the result is saved</option>
@@ -341,7 +359,10 @@
     <div class="rows">
       <div class="row wide">
         <label for="set-parallel">Videos at once</label>
-        <select id="set-parallel" class="field" value={s.parallelJobs} onchange={(event) => app.saveSettings((n) => (n.parallelJobs = Number(event.currentTarget.value)))}>
+        <select id="set-parallel" class="field" value={s.parallelJobs} onchange={(event) => {
+          const count = Number(event.currentTarget.value);
+          void app.saveSettings((n) => (n.parallelJobs = count));
+        }}>
           <option value={0}>Decide for me</option>
           {#each [1, 2, 3, 4, 6, 8] as count (count)}
             <option value={count}>{count}</option>
