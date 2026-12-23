@@ -6,18 +6,6 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- The folder watch no longer takes videos it skipped for new ones when they
-  are renamed, alone or with their folder. The same goes for Sub20's own
-  results while the history is on. It asks first about more than five videos
-  that turn up when a folder or drive comes back, and about whatever a folder
-  already holds, however few videos that is, also when you go back to a folder
-  you watched before.
-- Originals in the watched folder go to the Recycle Bin only if "Originals"
-  still says so when the video is done, and only if nothing was added to them
-  since it started. One that grew stays, and is compressed again as a whole.
-
 ## [0.9.8] - 2026-12-23
 
 ### Fixed
@@ -43,20 +31,26 @@ What changed in each release. The format follows
   "Compress those too" or "Put those on the bench too" takes up the videos
   the watch had skipped. Sub20 asks before it compresses them, and choosing
   "Skip" again before you answer leaves them alone.
-- If a newly chosen folder has more than five videos to compress, Sub20 asks
-  first.
 - When the folder watch is switched off and on, more than five new clips are
   asked about, as when Sub20 starts. They used to start at once, even if
   Sub20 was still asking about them.
 - Switching on "Look inside subfolders too" for a watched folder no longer
   starts the videos already in the subfolders. They count as already there, so
-  "Already there" decides: skipped, put on the bench, or compressed, with the
-  same question first when there are more than five. The same goes for videos
-  in a results folder inside the watched one when you choose another place for
-  the results.
+  "Already there" decides: skipped, put on the bench, or compressed once you
+  say yes. The same goes for videos in a results folder inside the watched one
+  when you choose another place for the results.
 - "Skip them" holds when the watched folder can't be reached at that moment,
   such as an unplugged drive. Those videos used to start once the folder was
   back.
+- The folder watch no longer takes videos it skipped for new ones when they
+  are renamed, alone or with their folder. The same goes for Sub20's own
+  results while the history is on. It asks first about more than five videos
+  that turn up when a folder or drive comes back, and about whatever a folder
+  already holds, however few videos that is, also when you go back to a folder
+  you watched before.
+- Originals in the watched folder go to the Recycle Bin only if "Originals"
+  still says so when the video is done, and only if nothing was added to them
+  since it started. One that grew stays, and is compressed again as a whole.
 - The window no longer stays empty while FFmpeg is slow to start, which could
   last ten seconds or more. It opens at once, and videos added meanwhile are
   read as soon as FFmpeg answers.
