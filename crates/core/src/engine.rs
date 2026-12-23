@@ -563,11 +563,19 @@ impl Engine {
         let mut attempts = 0u32;
         let mut size_retries = 0u32;
         let mut previous_size: Option<u64> = None;
-        let lead = match info.mpeg_clock.filter(|_| plan.trimmed && plan.start > 0.0) {
+        let mut lead = match info.mpeg_clock.filter(|_| plan.trimmed && plan.start > 0.0) {
             // Sound needs no keyframe, only the clock.
-            Some(clock) if spec.options.audio_only => Some(Lead { seconds: plan.start.min(0.5), clock }),
+            Some(clock) if spec.options.audio_only => {
+                Some(Lead { seconds: plan.start.min(0.5), clock: Some(clock), hold: None })
+            }
             Some(clock) => tokio::select! {
-                lead = probe::lead(&tools, &input, plan.start) => lead.or(Some(Lead { seconds: plan.start, clock })),
+                lead = probe::lead(&tools, &input, plan.start) => {
+                    lead.or(Some(Lead { seconds: plan.start, clock: Some(clock), hold: None }))
+                }
+                _ = canceled(&mut cancel) => return Err(Error::Canceled),
+            },
+            None if plan.trimmed && plan.start > 0.0 && !spec.options.audio_only => tokio::select! {
+                still = probe::still(&tools, &input, &info, plan.start, plan.duration) => still,
                 _ = canceled(&mut cancel) => return Err(Error::Canceled),
             },
             None => None,
@@ -620,6 +628,11 @@ impl Engine {
                     &crate::advice::Situation { input: &input, out_dir: &out_dir },
                 ) {
                     return Err(error);
+                }
+                if lead.is_some_and(|lead| lead.hold.is_some()) {
+                    lead = None;
+                    self.log(id, format!("Encoding failed ({error}). Trying without the still the trim begins in."));
+                    continue;
                 }
                 if hardware_decode {
                     hardware_decode = false;
@@ -724,10 +737,11 @@ impl Engine {
             }
         };
 
+        let held = lead.is_some_and(|lead| lead.hold.is_some());
         // FFmpeg reports success on a source that gives out early (a copy or a download that
         // stopped, a picture that dies under its sound).
         let Measured { reached, lost, stopped } = tokio::select! {
-            measured = measure(&tools, &input, &partial, &info, &plan, &spec.options, reached) => measured,
+            measured = measure(&tools, &input, &partial, &info, &plan, &spec.options, held, reached) => measured,
             _ = canceled(&mut cancel) => return Err(Error::Canceled),
         };
         if reached <= 0.0 {
@@ -1017,7 +1031,9 @@ struct Measured {
 /// every time (under 0.1 s at 20 MB): FFmpeg's own count, `out_time`, is the
 /// longest track's, runs seconds behind on a slow clip, and can end at zero on
 /// one of a few frames. It stands in for the length if the file can't be
-/// asked; nothing is then known to have been kept.
+/// asked; nothing is then known to have been kept. `held` is for a result that
+/// begins with the still its trim begins in, which was found readable.
+#[allow(clippy::too_many_arguments)]
 async fn measure(
     tools: &Tools,
     input: &Path,
@@ -1025,18 +1041,20 @@ async fn measure(
     info: &MediaInfo,
     plan: &Plan,
     options: &EncodeOptions,
+    held: bool,
     out_time: f64,
 ) -> Measured {
     let trimmed = !options.audio_only && plan.trimmed && plan.start > 0.0;
     // In whole milliseconds, as FFmpeg is given it: a frame from before that is dropped.
     let start = (plan.start * 1000.0).round() / 1000.0;
-    let (ends, empty) =
-        tokio::join!(probe::ends(tools, made), async { trimmed && !begins_with_a_frame(tools, input, start).await });
+    let (ends, empty) = tokio::join!(probe::ends(tools, made), async {
+        trimmed && !held && !begins_with_a_frame(tools, input, start).await
+    });
     let reached = ends.as_ref().map_or(out_time, |ends| ends.picture.max(ends.sound));
     let ends = ends.unwrap_or_default();
     // Frames that are listed and can't be read leave the result's picture late. FFmpeg can put
     // the first one a frame later than it is.
-    let late = ends.begins > 0.5 + 1.0 / info.fps.unwrap_or(1.0).max(1.0);
+    let late = ends.begins > probe::SOON + 1.0 / info.fps.unwrap_or(1.0).max(1.0);
     let opens = trimmed && (empty || late) && {
         let first = probe::frames(tools, input, 0.0, 1).await.and_then(|at| at.first().copied());
         first.map_or(true, |at| at < start)
@@ -1091,7 +1109,7 @@ async fn begins_with_a_frame(tools: &Tools, input: &Path, start: f64) -> bool {
 /// as good as. One from before it is dropped, however close; the rest is for
 /// rounding.
 fn comes_soon(at: f64) -> bool {
-    (-0.00001..=0.5).contains(&at)
+    (-0.00001..=probe::SOON).contains(&at)
 }
 
 /// Whether no frame comes soon after the start of a trim, by what lies around

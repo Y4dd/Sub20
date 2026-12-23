@@ -6,8 +6,8 @@ use std::{path::Path, time::Duration};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(feature = "engine")]
-use crate::command::Lead;
+#[cfg(any(feature = "engine", test))]
+use crate::command::{Hold, Lead};
 #[cfg(feature = "engine")]
 use crate::error::{Error, Result};
 #[cfg(feature = "engine")]
@@ -302,7 +302,7 @@ pub(crate) async fn lead(tools: &Tools, path: &Path, start: f64) -> Option<Lead>
             return found;
         };
         let (clock, seconds) = read_lead(&listed, start);
-        found = Some(Lead { seconds: seconds.unwrap_or(start), clock });
+        found = Some(Lead { seconds: seconds.unwrap_or(start), clock: Some(clock), hold: None });
         if seconds.is_some() || from == 0.0 {
             return found;
         }
@@ -329,6 +329,98 @@ fn read_lead(text: &str, start: f64) -> (f64, Option<f64>) {
     let keyframe = keyframes.len().checked_sub(2).map(|i| keyframes[i]);
     // Whole milliseconds, as FFmpeg is given them, so both seeks add up to `start`.
     (clock, keyframe.map(|at| (((start - at + 0.5) * 1000.0).ceil() / 1000.0).min(start)))
+}
+
+/// A trim whose next frame comes later than this has none at its start.
+#[cfg(any(feature = "engine", test))]
+pub(crate) const SOON: f64 = 0.5;
+
+/// How to begin a trim in the still that is on screen at its `start`, if one
+/// is, the file says so, and it can be read. A recorder that writes a frame only
+/// when the screen changes leaves many. The seek drops the frame from before the
+/// start, so without this the next one is shown in its place, or none.
+// shortcut: H.264 only. FFmpeg passes over damage in an HEVC frame (20 of 28 tries, made for a test), and the original of a broken still must stay; add formats whose decoder finds it.
+// shortcut: with B-frames it can miss flipped bytes in H.264 too (5 of 14), as it does anywhere else in a clip; look again if damage that decodes is ever told.
+#[cfg(feature = "engine")]
+pub(crate) async fn still(tools: &Tools, path: &Path, info: &MediaInfo, start: f64, length: f64) -> Option<Lead> {
+    if info.video_codec.as_deref() != Some("h264") {
+        return None;
+    }
+    // Further back each time, until the still itself is reached.
+    for (back, count) in [(1.0, 300), (4.0, 1200), (16.0, 4800), (64.0, 19200)] {
+        let interval = format!("{}%+#{count}", since(start - back));
+        let entries = "format=start_time:packet=pts_time,dts_time,duration_time,flags";
+        let args = ["-select_streams", "V:0", "-show_entries", entries, "-of", "csv", "-read_intervals", &interval];
+        let listed = ask(tools, path, 120, &args).await.ok()?;
+        if let Some(answer) = read_still(&listed, start, length, count, start <= back) {
+            let lead = answer?;
+            return can_show(tools, path, info, start, length, lead).await.then_some(lead);
+        }
+    }
+    None
+}
+
+/// Whether the still can be read, by decoding up to it with the filter that
+/// shows it. Any error counts, also in the frames that it is built on.
+#[cfg(feature = "engine")]
+async fn can_show(tools: &Tools, path: &Path, info: &MediaInfo, start: f64, length: f64, lead: Lead) -> bool {
+    let Some(filter) = crate::command::show_still(lead, length, info.fps) else { return false };
+    let [before, _] = crate::command::seek(start, Some(lead));
+    // Up to the trim: a still that is lost would let the next picture in.
+    let until = format!("{:.3}", lead.seconds);
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-v", "error", "-xerror", "-err_detect", "explode"]).args(before).args(["-t", &until]);
+    cmd.args(crate::command::LOCAL_ONLY).arg("-i").arg(path);
+    cmd.args(["-map", "0:V:0", "-vf", &filter, "-frames:v", "1", "-f", "framecrc", "-"]);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await;
+    out.is_ok_and(|out| out.ok && out.stdout.lines().any(|line| !line.starts_with('#')))
+}
+
+/// None if more has to be listed to tell. Packets come in decoding order, so
+/// every frame shown before a moment is known once one is decoded after it, or
+/// the file has ended (fewer than `count`).
+///
+/// The lengths the file states have to lead from each frame to the next, as an
+/// MP4's do, and an MKV's copied from one. Else a hole in a damaged file looks
+/// just like a still.
+// shortcut: so a trim of a TS or FLV is as before, with the next picture; find another proof that nothing is missing if such recordings turn up.
+// shortcut: with B-frames FFprobe 9.0.2, which Sub20 ships, gives the lengths in the order of decoding, and 6.1, 7.1 and 9.1 don't, so there such an MP4 is as before too; look again when moving to 9.1, which gives the still its own.
+#[cfg(any(feature = "engine", test))]
+fn read_still(text: &str, start: f64, length: f64, count: usize, from_the_beginning: bool) -> Option<Option<Lead>> {
+    let clock = text.lines().find_map(|line| line.trim().strip_prefix("format,")?.parse().ok()).unwrap_or(0.0);
+    let (mut frames, mut listed, mut decoded, mut stated) = (Vec::new(), 0, f64::NEG_INFINITY, true);
+    let mut due = None;
+    for packet in text.lines().filter_map(|line| line.strip_prefix("packet,")) {
+        listed += 1;
+        let mut fields = packet.trim().split(',');
+        let mut time = || fields.next().and_then(|time| time.parse::<f64>().ok());
+        let (shown, dts, length) = (time(), time().map(|dts| dts - clock), time().unwrap_or(0.0));
+        decoded = dts.unwrap_or(decoded);
+        stated &= dts.is_some_and(|dts| dts - due.unwrap_or(dts) < 0.1);
+        due = dts.map(|dts| dts + length);
+        if fields.next().is_some_and(|flags| flags.contains('D')) {
+            continue; // Decoded, never shown: what an MP4 cut without encoding has before its start.
+        }
+        let Some(shown) = shown.map(|shown| shown - clock) else { return Some(None) };
+        frames.push((shown, dts.unwrap_or(shown), shown + length));
+    }
+    let next = frames.iter().map(|frame| frame.0).filter(|shown| *shown >= start).fold(f64::INFINITY, f64::min);
+    let last = frames.iter().filter(|frame| frame.0 < start).max_by(|a, b| a.0.total_cmp(&b.0));
+    let soon = start + SOON;
+    if next <= soon || !stated {
+        return Some(None);
+    }
+    if listed == count && decoded <= soon || last.is_none() && !from_the_beginning {
+        return None;
+    }
+    // With no frame after it, only its own length says that it is still shown, and that the picture didn't just stop.
+    let Some(&(shown, ..)) = last.filter(|(.., until)| next.is_finite() || *until > soon) else { return Some(None) };
+    // FFmpeg seeks by the time of decoding, and with B-frames one shown after the still can be decoded before it.
+    let from = frames.iter().filter(|frame| frame.0 >= shown).map(|frame| frame.1).fold(shown, f64::min);
+    let seconds = (((start - from + 0.05) * 1000.0).round() / 1000.0).min(start);
+    // The 2 ms are for rounding, and less than a frame.
+    let hold = Hold { from: (shown - start + seconds - 0.002).max(0.0), alone: next >= start + length };
+    Some(Some(Lead { seconds, clock: None, hold: Some(hold) }))
 }
 
 fn is_cover(stream: &Value) -> bool {
@@ -645,6 +737,53 @@ mod tests {
         let ps = "packet,3.4333,K__\npacket,6.4333,K__\nformat,0.5\n";
         assert_eq!(read_lead(ps, 12.5), (0.5, Some(10.067)), "whole milliseconds");
         assert_eq!(read_lead("", 12.5), (0.0, None));
+    }
+
+    /// The still is shown from `shown`, by the moment of the trim that begins at `start`.
+    fn shown_from(answer: Option<Option<Lead>>, start: f64) -> (f64, bool) {
+        let lead = answer.flatten().expect("a still");
+        let hold = lead.hold.unwrap();
+        assert!(lead.seconds <= start && lead.clock.is_none(), "{lead:?}");
+        (((start - lead.seconds + hold.from) * 100.0).round() / 100.0, hold.alone)
+    }
+
+    #[test]
+    fn a_trim_that_begins_in_a_still_is_told_from_one_that_has_a_frame() {
+        // Decoding order: the frame at 9 s, after the still, is decoded before those at 3.1 and 3.2.
+        let list = "packet,3.0,2.7,0.1,K__\npacket,9.0,2.8,0.1,___\npacket,3.1,2.9,0.1,___\npacket,3.2,3.0,5.9,___\n\
+                    packet,9.1,8.9,0.1,___\nformat,0.0\n";
+        let still = |start: f64| read_still(list, start, 3.0, 300, false);
+        assert_eq!(shown_from(still(5.0), 5.0), (3.2, true), "nothing follows it by 8 s");
+        assert_eq!(shown_from(still(7.0), 7.0), (3.2, false), "the next one is in the trim");
+        assert!(still(5.0).flatten().unwrap().seconds > 5.0 - 2.8, "reached before what follows it is decoded");
+        for start in [3.0, 3.1, 3.15, 3.2, 8.5, 8.95, 9.0] {
+            assert_eq!(still(start), Some(None), "{start}: a frame is shown there, or soon");
+        }
+        assert_eq!(still(12.0), Some(None), "the picture ended long before");
+        assert_eq!(still(2.0), None, "what is shown there comes before the list");
+        assert_eq!(read_still(list, 2.0, 3.0, 300, true), Some(None), "nothing is shown yet");
+        // Cut off where the still's own frames may be missing from the list.
+        assert_eq!(read_still(&list[..list.find("packet,9.1").unwrap()], 5.0, 3.0, 4, false), None);
+        assert_eq!(read_still("", 5.0, 3.0, 300, true), Some(None), "FFprobe said nothing");
+        for length in ["0.033", "N/A"] {
+            let list = format!("packet,3.0,3.0,{length},K__\npacket,9.0,9.0,0.033,___\nformat,0.0\n");
+            assert_eq!(read_still(&list, 5.0, 3.0, 300, false), Some(None), "{length}: it may be a hole");
+        }
+    }
+
+    #[test]
+    fn a_still_is_told_by_its_length_when_nothing_follows() {
+        let ends = |length: &str| format!("packet,5.4,5.4,{length},K__,\nformat,1.4\n");
+        assert_eq!(shown_from(read_still(&ends("7.0"), 6.0, 3.0, 300, false), 6.0), (4.0, true));
+        for length in ["0.033", "N/A"] {
+            assert_eq!(read_still(&ends(length), 6.0, 3.0, 300, false), Some(None), "{length}: it may have died");
+        }
+        let cut = "packet,-1.0,-1.0,9.0,KD_\npacket,4.0,4.0,0.1,___\n";
+        assert_eq!(read_still(cut, 2.0, 3.0, 300, true), Some(None), "a frame that is never shown");
+        let untimed = "packet,1.0,1.0,0.1,K__\npacket,N/A,1.1,0.1,___\npacket,9.0,9.0,0.1,___\n";
+        assert_eq!(read_still(untimed, 5.0, 3.0, 300, true), Some(None), "one that may be shown at the start");
+        let begins = read_still("packet,0.0,0.0,9.0,K__\n", 5.0, 3.0, 300, true).flatten().unwrap();
+        assert_eq!((begins.seconds, begins.hold.unwrap().from), (5.0, 0.0), "never before the beginning");
     }
 
     #[test]

@@ -818,35 +818,36 @@ A retry that shrinks the file by under 5% is taken for the encoder's floor, and 
 
 ## A trim that begins in a still
 
-Built as a side job on 23 December 2026 and not landed. The commit is `31eaa90` on the remote branch `lab/still-ci4`. Generated clips only. The side job's session measured the table; nobody has run it again.
+A side job, 23 December 2026. Generated clips only, FFmpeg 9.0.2 on Windows, run through the engine with Replace on.
 
-**What it does.** `probe::still` finds the frame on screen at the start, the seek goes to before it is decoded, and
-`select` + `fps=fps=R` repeat it until the next frame.
+**The first version was not landed** (`31eaa90`, on the remote branch `lab/still-ci4`). It repeated the still with an `fps` filter,
+which ran over the whole trim at a rate the planner never sees: a mostly still recording of 120 s for 1 MB failed on `libsvtav1`,
+67.8% over after 3 tries, and with the packets after the still unreadable the original was binned with nothing said.
 
-**What is wrong with it.** `fps` runs over the whole trim, not only the first still, at a rate the planner never sees.
-Run through the engine on FFmpeg 9.0.2 with Replace on ("off" is today's command, "on" is `31eaa90`):
+**What landed** touches only the front (`command::show_still`): `tpad` puts the still at the trim's start five times, and every
+later frame keeps its own time. "Off" is the command without it; all took one try.
 
-| Case | off | on | few (prototype) |
-| --- | --- | --- | --- |
-| Mostly still 30 fps recording, 640x360, 120 s, `libsvtav1`, 1 MB | 146 kB, 1 try, 3.2 s | FAILED, 67.8% over after 3 tries | 154 kB, 1 try, 0.7 s |
-| Same, `h264_nvenc`, 0.42 MB | 239 kB, 1 try | leaves the GPU, 3 tries, 385 kB | 243 kB, 1 try |
-| Same, `libx264`, 0.42 MB | 270 kB, 1 try | 385 kB, 1 try | 263 kB, 1 try |
-| Steady 1 fps clip, 600 s, `libx264`, 2 MB | 1 try, 0.6 s | 2 tries, 12.9 s | 1 try, 0.7 s |
-| Packets right after the still unreadable, trimmed 4.5 to 7.9 | job fails, original stays | whole length, nothing said, ORIGINAL BINNED | said to be short, original stays |
-| Still can't be read, trimmed 4 to 5.5 | said to be short, original stays | the same | next picture shown, ORIGINAL BINNED (needs a guard) |
-| Trim wholly inside a still, no sound, 1.5 s | job fails, original stays | right, 1.5 s | 0.17 s long, ORIGINAL BINNED (needs filling to the end) |
-| Trim across the end of a still, with B-frames | next picture first | right, states 6.0 s of 6 | right, states 6.0 s of 6 |
+| Case | off | on |
+| --- | --- | --- |
+| Mostly still 30 fps recording, 640x360, 120 s, no sound, `libsvtav1`, 1 MB | 153 kB, next picture first | 157 kB, right |
+| Same, `libx264`, 0.42 MB | 113 kB, next picture first | 120 kB, right |
+| Same, `h264_nvenc`, 0.42 MB | 209 kB, next picture first | 211 kB, right |
+| Steady 1 fps clip, 600 s, no sound, `libx264`, 2 MB | 1972 kB, 0.6 s | 1974 kB, 0.6 s |
+| Packets right after the still unreadable, trimmed 4.5 to 7.9 | said to be short, original stays | the same |
+| The still can't be read, trimmed 4 to 5.5 | said to be short, original stays | the same |
+| Trim wholly inside a still, no sound, 1.5 s | job fails, original stays | right, states 1.5 s |
+| Trim across the end of a still, with B-frames, 6 s | next picture first | right, states 6.03 s |
 
-Reported by its third review and not measured by the session: a 120 fps clip trimmed in a 0.2 s hitch comes out at 60; a still with half its
-bytes gone is held with broken blocks and the original replaced.
+**Why five times.** With B-frames a file that begins with one long frame states that it is longer than it is: 9.97 s for 6. A trim
+wholly inside a still has five more at its end, for the same reason and so that it is as long as asked without sound.
 
-**The lighter way ("few").** Only the front is touched: `tpad` puts 4 copies of the still at the trim's start, and every
-later frame keeps its own time, as today. Two guards are missing and unbuilt: nothing may be copied if the still can't
-be read, and a trim that ends inside the still must be filled to its end (what "on" does right). It needs a review of its own.
-Tried and worse: moving the one frame to the start with no copies. With B-frames the file then states 9.97 s for 6 (Edge
-takes the stated length for the real one); `-bf 0` cures that but not the 0.03 s result of a trim wholly inside a still.
+**Whether the still can be read** is asked by decoding up to it with every error fatal. Damage made for a test and passed as
+readable: H.264 without B-frames 0 of 28, with them 5 of 28, HEVC 20 of 28 (its last bytes zeroed, or bytes flipped, 14 of each).
+
+**What it costs:** on 300 s of 1080p60 at about 10 Mbps, a keyframe every 250 frames, 0.07 s for a trim of an MP4 that doesn't begin in a still and 0.10 s for
+an MKV, listing the packets; 0.33 and 0.38 s for one that does, with the decoding.
 
 **Asking whether a trim begins in a gap** (`engine::begins_with_a_frame`, the same day, FFmpeg 9.0.2 on Windows). It runs beside
 `probe::ends`, once per trimmed job. On 300 s of 1080p60 at 25 Mbps with a keyframe every 250 frames, the two together took
 0.03 to 0.07 s longer than `probe::ends` alone as an MP4, 0.08 to 0.09 s as an MKV and 0.10 to 0.13 s as a `.ts`; 30 s into
-a still of 60 s, where it asks three times more, 0.6, 0.7 and 1.0 s.
+a still of 60 s, where it asks three times more, 0.6, 0.7 and 1.0 s. Since the still is recognised, an MP4 or MKV isn't asked there.

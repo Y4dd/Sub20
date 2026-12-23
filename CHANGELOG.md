@@ -8,10 +8,14 @@ What changed in each release. The format follows
 
 ### Fixed
 
+- A trim that begins where an H.264 MP4 stands still, as a screen recording
+  can, shows that picture from its first moment. The result used to begin
+  with the next picture, or with none.
 - Replace no longer puts the original in the Recycle Bin when a trim begins
-  where the video stands still or is damaged. The result may start with the
-  wrong picture there, so Sub20 says so and keeps the original. It also keeps
-  it when a trim ends in a damaged part and comes out short.
+  where the video is damaged, or stands still in a way Sub20 can't be sure of.
+  The result may start with the wrong picture there, so Sub20 says so and keeps
+  the original. It also keeps it when a trim ends in a damaged part and comes
+  out short.
 - The window no longer stays empty while FFmpeg is slow to start, which could
   last ten seconds or more. It opens at once, and videos added meanwhile are
   read as soon as FFmpeg answers.

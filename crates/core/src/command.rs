@@ -32,8 +32,8 @@ pub struct EncodeArgs<'a> {
     /// result comes out too big.
     pub video_kbps: u32,
     pub hardware_decode: bool,
-    /// Where to start decoding a source whose own seek would lose picture
-    /// (`probe::lead`).
+    /// Where to start decoding when the seek alone would lose picture
+    /// (`probe::lead`, `probe::still`).
     pub lead: Option<Lead>,
     pub pass: Pass,
     /// Turn an HDR source into ordinary colour (SDR). Set when the source is
@@ -108,11 +108,39 @@ fn surface_format(args: &EncodeArgs) -> &'static str {
     }
 }
 
-/// The `-vf` chain: tone mapping, scale, frame-rate cap, then upload to
-/// the GPU if needed.
+/// Puts the still a trim begins in at its start: the seek drops it, since it
+/// came on before. Every later frame keeps its own time.
+///
+/// It is there five times: with B-frames a file that begins with one long
+/// frame says that it is longer than it is (11.1 s for 8). If nothing follows
+/// it, five more fill the end for the same reason, and so that a result without
+/// sound is as long as asked. `length` is the trim's, and `fps` the source's
+/// average rate, to which FFmpeg rounds a result's frames.
+// shortcut: where the picture changes size inside the clip FFmpeg starts the filters again, and that one frame is lost; tell it from the still if it is ever seen.
+pub(crate) fn show_still(lead: Lead, length: f64, fps: Option<f64>) -> Option<String> {
+    let Hold { from, alone } = lead.hold?;
+    let step = 1.0 / fps.unwrap_or(30.0).clamp(10.0, 60.0);
+    let times = if alone { (length / step).floor().clamp(5.0, 10.0) } else { 5.0 };
+    let late = length - times * step;
+    let start = lead.seconds;
+    // Alone, all of them are copies: the still itself says how long it is held, which can be
+    // past the end, so it goes there. Else it is the last of the five.
+    let (copies, rest) =
+        if alone { (times, format!("{:.3}/TB+N", start + length + 1.0)) } else { (times - 1.0, "PTS-ld(0)".into()) };
+    // It is put at 0 first: where it is after `tpad` then says how far that moves the rest.
+    Some(format!(
+        "select='gte(t,{from:.3})',setpts='if(N,PTS,0)',tpad=start={copies}:start_mode=clone,\
+         setpts='if(eq(N,{copies}),st(0,PTS));\
+         if(lt(N,{times}),ceil({start:.3}/TB)+round((N*{step:.4}+gte(N,5)*{late:.4})/TB),{rest})'"
+    ))
+}
+
+/// The `-vf` chain: the still at the start, tone mapping, scale, frame-rate cap,
+/// then upload to the GPU if needed.
 fn video_filters(args: &EncodeArgs) -> Vec<String> {
     let plan = args.plan;
     let mut filters = Vec::new();
+    filters.extend(args.lead.and_then(|lead| show_still(lead, plan.duration, args.info.fps)));
     if args.tone_map {
         filters.push(TONE_MAP.to_string());
     }
@@ -303,18 +331,29 @@ fn seconds(value: f64) -> String {
     format!("{value:.3}")
 }
 
-/// How to reach a moment of an MPEG stream so that its picture can be decoded.
+/// How to reach a moment whose picture FFmpeg's own seek would miss.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lead {
     /// Seconds before that moment that are decoded and dropped.
     pub seconds: f64,
-    /// What the file's clock says at its beginning.
-    pub clock: f64,
+    /// For an MPEG stream, what the file's clock says at its beginning.
+    pub clock: Option<f64>,
+    /// For a moment inside a still, that picture.
+    pub hold: Option<Hold>,
+}
+
+/// A picture that came on before a trim begins and is still there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hold {
+    /// When it comes on, in seconds from where decoding starts.
+    pub from: f64,
+    /// Nothing follows it in the trim.
+    pub alone: bool,
 }
 
 /// What goes before the input and after it to begin at `start`.
 ///
-/// With a lead FFmpeg is told what the clock says at the seek, instead of
+/// For an MPEG stream FFmpeg is told what the clock says at the seek, instead of
 /// working it out. Its own way counts from the first track that is used, so
 /// the first of two passes, which leaves out the sound, can see other frames
 /// than the second; it takes a still of over ten seconds for a fault in the
@@ -324,10 +363,10 @@ pub struct Lead {
 pub fn seek(start: f64, lead: Option<Lead>) -> [Vec<String>; 2] {
     let at = start - lead.map_or(0.0, |lead| lead.seconds);
     let mut before = Vec::new();
-    if let Some(lead) = lead {
+    if let Some(clock) = lead.and_then(|lead| lead.clock) {
         before.extend(["-copyts", "-noaccurate_seek", "-itsoffset"].map(String::from));
         // A microsecond off, or 4.4.2 (Ubuntu 22.04's) goes back to its own way at the beginning.
-        before.push(format!("{:.6}", 0.000001 - lead.clock - at));
+        before.push(format!("{:.6}", 0.000001 - clock - at));
     }
     if at > 0.0 {
         before.extend(["-ss".into(), seconds(at)]);
@@ -570,7 +609,7 @@ mod tests {
     fn a_lead_is_decoded_and_dropped() {
         let trim = Some(Trim { start: 12.5, end: 14.5 });
         let from = |seconds: f64, pass| {
-            let lead = Some(Lead { seconds, clock: 1.41 });
+            let lead = Some(Lead { seconds, clock: Some(1.41), hold: None });
             render_from(lead, &source(), trim, &EncodeOptions::default(), "libx264", pass)
         };
         for pass in [Pass::Single, Pass::First, Pass::Second] {
@@ -582,6 +621,34 @@ mod tests {
         let whole = from(12.5, Pass::Single);
         let seeks = "-itsoffset -1.409999 -protocol_whitelist file -i /in/clip.mov -ss 12.500 -t 2.000 ";
         assert!(whole.contains(seeks), "{whole}");
+    }
+
+    #[test]
+    fn a_still_is_put_at_the_start_and_nothing_else_moves() {
+        let trim = Some(Trim { start: 12.5, end: 14.5 });
+        let lead = |alone| Some(Lead { seconds: 2.1, clock: None, hold: Some(Hold { from: 0.098, alone }) });
+        for (alone, copies, times, late, rest) in
+            [(false, 4, 5, "1.8333", "PTS-ld(0)"), (true, 10, 10, "1.6667", "5.100/TB+N")]
+        {
+            let info = MediaInfo { fps: Some(30.0), ..source() };
+            let cmd = render_from(lead(alone), &info, trim, &EncodeOptions::default(), "libx264", Pass::Single);
+            assert!(
+                cmd.starts_with("-y -ss 10.400 -protocol_whitelist file -i /in/clip.mov -ss 2.100 -t 2.000 "),
+                "{cmd}"
+            );
+            let filters = format!(
+                " -vf select='gte(t,0.098)',setpts='if(N,PTS,0)',tpad=start={copies}:start_mode=clone,\
+                 setpts='if(eq(N,{copies}),st(0,PTS));\
+                 if(lt(N,{times}),ceil(2.100/TB)+round((N*0.0333+gte(N,5)*{late})/TB),{rest})'"
+            );
+            assert!(cmd.contains(&filters), "{cmd}");
+        }
+        let hold = Some(Hold { from: 0.098, alone: true });
+        let short = show_still(Lead { seconds: 2.1, clock: None, hold }, 0.5, Some(1.0)).unwrap();
+        assert!(short.contains("start=5:"), "five fill it: {short}");
+        let plain = render(&source(), trim, &EncodeOptions::default(), "libx264", Pass::Single);
+        assert!(plain.starts_with("-y -ss 12.500 -protocol_whitelist file -i /in/clip.mov -t 2.000 "), "{plain}");
+        assert!(!plain.contains("select") && !plain.contains("setpts"), "{plain}");
     }
 
     #[test]
