@@ -49,7 +49,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **From the site's design round** (P4-T8, 2026-12-23):
 - **Empty ground the owner may want back,** each in a settled layout: on a 1440 Mac, 315px under the story in `#lite` (a full screen; `#download` was let off that in November); on a 768×1024 tablet, about 190px over and under the hero, whose window is drawn at 0.42 (the phone's picture would fill it). Owner's call. S each.
-- **The hero's demo shows a clip name the app no longer draws:** `19822f0` closed the gap before a cut name's tail ("clutc…ked.mp4"), after the demo was recorded, so `demo-wide.mp4`, `demo-narrow.mp4` and their first frames (`window.webp`, by 9 pixels, and `window-narrow.webp`, by 1) still have it. Record it again before 1.0 (`scripts/demo/capture.mts`, then `cut.mts`), then run `node scripts/site-pictures.mts` for the two pictures, and commit all four together, or the name jumps when the video starts. That first run also replaces `running.webp` and `running-narrow.webp`, whose app hasn't changed: the old ones caught the bar on its way to 42%. S.
 - **On a phone the clip strip cuts a long name to "… ke3.mov",** seen in `phone.webp`: `ClipRail.svelte` leaves the name 56px. S, a taste call.
 
 **From Phase 8** (2026-12-22):
