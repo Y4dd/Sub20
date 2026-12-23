@@ -6,18 +6,6 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- "Already there" works for a folder that is already watched. Choosing
-  "Compress those too" or "Put those on the bench too" takes up the videos
-  the watch had skipped. Sub20 asks before it compresses them, and choosing
-  "Skip" again before you answer leaves them alone.
-- A newly chosen folder with more than five videos in it is asked about too
-  when they are to be compressed. They used to start at once.
-- When the folder watch is switched off and on, more than five new clips are
-  asked about, as when Sub20 starts. They used to start at once, even if
-  Sub20 was still asking about them.
-
 ## [0.9.8] - 2026-12-23
 
 ### Fixed
@@ -35,8 +23,16 @@ What changed in each release. The format follows
   it when a trim ends in a damaged part and comes out short.
 - Six choices in Settings are saved now. "Videos at once" and, for a watched
   folder, "Already there", both waiting times, "Profile" and "Originals"
-  showed what you picked but never kept it. "Already there" counts for the
-  next folder you choose, not for one that is already watched.
+  showed what you picked but never kept it.
+- "Already there" works for a folder that is already watched. Choosing
+  "Compress those too" or "Put those on the bench too" takes up the videos
+  the watch had skipped. Sub20 asks before it compresses them, and choosing
+  "Skip" again before you answer leaves them alone.
+- A newly chosen folder with more than five videos in it is asked about too
+  when they are to be compressed. They used to start at once.
+- When the folder watch is switched off and on, more than five new clips are
+  asked about, as when Sub20 starts. They used to start at once, even if
+  Sub20 was still asking about them.
 - The window no longer stays empty while FFmpeg is slow to start, which could
   last ten seconds or more. It opens at once, and videos added meanwhile are
   read as soon as FFmpeg answers.
