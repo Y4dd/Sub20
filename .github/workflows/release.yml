@@ -103,6 +103,7 @@ jobs:
           fi
 
       - name: Linux packages
+        timeout-minutes: 10
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
