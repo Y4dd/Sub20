@@ -6,6 +6,14 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Optional constant-quality first encoding on desktop and Lite. Enable it in
+  Options and choose a CQ/CRF value from 1 to 51. Attempts that exceed their
+  size ceiling are stopped and fall back to normal size fitting with its full
+  retry budget. It is off by default, and the chosen slider value is kept while
+  it is off.
+
 ### Fixed
 
 - Switching on "Look inside subfolders too" for a watched folder no longer

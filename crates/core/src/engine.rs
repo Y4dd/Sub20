@@ -22,7 +22,7 @@ use crate::output;
 use crate::plan::{self, lower_bitrate, Plan, SIZE_RETRIES};
 use crate::probe::{self, Held, MediaInfo};
 use crate::progress::{Eta, Reader};
-use crate::settings::SettingsStore;
+use crate::settings::{patiently, SettingsStore};
 
 /// Receives everything the engine has to say. The desktop shell forwards
 /// these to the window; tests collect them.
@@ -563,6 +563,7 @@ impl Engine {
         let mut attempts = 0u32;
         let mut size_retries = 0u32;
         let mut previous_size: Option<u64> = None;
+        let mut cq_pending = spec.options.cq.filter(|_| planned.target_bytes.is_some() && !spec.options.audio_only);
         let lead = match info.mpeg_clock.filter(|_| plan.trimmed && plan.start > 0.0) {
             // Sound needs no keyframe, only the clock.
             Some(clock) if spec.options.audio_only => Some(Lead { seconds: plan.start.min(0.5), clock }),
@@ -572,15 +573,38 @@ impl Engine {
             },
             None => None,
         };
-        let (size, reached) = loop {
+        let (size, reached, result_cq) = loop {
             attempts += 1;
-            let passes: &[Pass] = if !spec.options.audio_only && command::uses_two_passes(encoder, &spec.options) {
-                &[Pass::First, Pass::Second]
-            } else {
-                &[Pass::Single]
-            };
+            let cq = cq_pending.filter(|_| command::supports_cq(encoder));
+            if cq_pending.is_some() && cq.is_none() {
+                self.log(
+                    id,
+                    format!("{} has no confirmed constant-quality mode; using normal size fitting.", encoder.name),
+                );
+                cq_pending = None;
+            }
+            if let Some(quality) = cq {
+                self.log(
+                    id,
+                    format!("Trying constant quality (CQ {quality}) first; normal size fitting is the fallback."),
+                );
+            }
+            let passes: &[Pass] =
+                if cq.is_none() && !spec.options.audio_only && command::uses_two_passes(encoder, &spec.options) {
+                    &[Pass::First, Pass::Second]
+                } else {
+                    &[Pass::Single]
+                };
+            // CQ has no bitrate to hold its size near the target. Stop at the
+            // target, or at the lower expected size when the source cap applied.
+            let cq_source_capped = cq.is_some() && plan.video_kbps < planned.video_kbps;
+            let cq_ceiling = cq.and_then(|_| {
+                plan.target_bytes.map(|target| if cq_source_capped { plan.expected_bytes.min(target) } else { target })
+            });
             let mut failure = None;
             let mut reached = 0.0;
+            let mut observed_bytes = 0;
+            let mut ceiling_exceeded = false;
             for (index, pass) in passes.iter().enumerate() {
                 let args = command::build(&EncodeArgs {
                     input: &input,
@@ -591,6 +615,7 @@ impl Engine {
                     encoder,
                     device: report.device(encoder.name),
                     video_kbps,
+                    cq,
                     hardware_decode,
                     lead,
                     pass: *pass,
@@ -602,8 +627,18 @@ impl Engine {
                     from: index as f64 / passes.len() as f64 * 100.0,
                     to: (index + 1) as f64 / passes.len() as f64 * 100.0,
                 };
-                match self.run_ffmpeg(id, &tools, args, &scratch, &plan, span, spec.origin, &mut cancel).await {
-                    Ok(out_time) => reached = out_time,
+                match self
+                    .run_ffmpeg(id, &tools, args, &scratch, &plan, span, cq_ceiling, spec.origin, &mut cancel)
+                    .await
+                {
+                    Ok(outcome) => {
+                        reached = outcome.reached;
+                        observed_bytes = observed_bytes.max(outcome.observed_bytes);
+                        ceiling_exceeded |= outcome.ceiling_exceeded;
+                        if outcome.ceiling_exceeded {
+                            break;
+                        }
+                    }
                     Err(Error::Canceled) => return Err(Error::Canceled),
                     Err(e) => {
                         failure = Some(e);
@@ -620,6 +655,14 @@ impl Engine {
                     &crate::advice::Situation { input: &input, out_dir: &out_dir },
                 ) {
                     return Err(error);
+                }
+                if cq.is_some() {
+                    cq_pending = None;
+                    video_kbps = start_at(encoder);
+                    size_retries = 0;
+                    previous_size = None;
+                    self.log(id, format!("Constant-quality encoding failed ({error}). Trying normal size fitting."));
+                    continue;
                 }
                 if hardware_decode {
                     hardware_decode = false;
@@ -653,12 +696,63 @@ impl Engine {
             }
 
             let size = std::fs::metadata(&partial).map(|m| m.len()).unwrap_or(0);
-            if size == 0 {
+            if size == 0 && !ceiling_exceeded {
+                if cq.is_some() {
+                    cq_pending = None;
+                    video_kbps = start_at(encoder);
+                    size_retries = 0;
+                    previous_size = None;
+                    self.log(id, "Constant-quality encoding wrote no output. Trying normal size fitting.");
+                    continue;
+                }
                 return Err(Error::Encode("FFmpeg finished but wrote no output".into()));
             }
-            let Some(target) = plan.target_bytes else { break (size, reached) };
+            let Some(target) = plan.target_bytes else { break (size, reached, cq.is_some()) };
+            if let Some(ceiling) = cq_ceiling.filter(|limit| ceiling_exceeded || size > *limit) {
+                // A stopped attempt is a miss even if the partial file's metadata
+                // has not caught up with FFmpeg's last progress tick.
+                let measured = if ceiling_exceeded { size.max(observed_bytes) } else { size };
+                let target_over_percent = (measured as f64 / target as f64 - 1.0) * 100.0;
+                // Windows can keep a killed FFmpeg's output locked for a moment, and the
+                // fallback writes to the same path. The wait sleeps, so it gets its own thread.
+                let stopped = partial.clone();
+                let _ = tokio::task::spawn_blocking(move || patiently(|| std::fs::remove_file(&stopped))).await;
+                cq_pending = None;
+                video_kbps = start_at(encoder);
+                size_retries = 0;
+                previous_size = None;
+                if ceiling_exceeded {
+                    self.log(
+                        id,
+                        format!("Constant-quality attempt exceeded its {ceiling}-byte ceiling, so FFmpeg was stopped."),
+                    );
+                }
+                if cq_source_capped {
+                    self.log(
+                        id,
+                        format!(
+                            "Constant-quality result was larger than the source needs ({measured} bytes against a {ceiling}-byte ceiling). Trying normal size fitting."
+                        ),
+                    );
+                } else {
+                    let over_percent = (measured as f64 / ceiling as f64 - 1.0) * 100.0;
+                    self.log(
+                        id,
+                        format!(
+                            "Constant-quality result was {over_percent:.1}% over the limit. Trying normal size fitting."
+                        ),
+                    );
+                }
+                sink.emit(JobEvent::Retry {
+                    id: id.to_string(),
+                    attempt: attempts,
+                    over_percent: target_over_percent.max(0.0),
+                    video_kbps,
+                });
+                continue;
+            }
             if size <= target || spec.options.audio_only {
-                break (size, reached);
+                break (size, reached, cq.is_some());
             }
             let over_percent = (size as f64 / target as f64 - 1.0) * 100.0;
             let _ = std::fs::remove_file(&partial);
@@ -772,6 +866,15 @@ impl Engine {
             self.log(id, note.clone());
         }
         let output = placed.path;
+        // CQ has no requested bitrate to report; use the finished file's
+        // average, subtracting the planned audio rate. Container overhead is
+        // included, so this is an approximation rather than a probe result.
+        let result_video_kbps = if result_cq {
+            let duration = if short_of.is_some() { reached } else { plan.duration };
+            (size as f64 * 8.0 / 1000.0 / duration.max(0.1) - f64::from(plan.audio_kbps)).max(0.0).round() as u32
+        } else {
+            video_kbps
+        };
 
         Ok(JobResult {
             output,
@@ -782,7 +885,7 @@ impl Engine {
             stopped,
             width: plan.width,
             height: plan.height,
-            video_kbps,
+            video_kbps: result_video_kbps,
             audio_kbps: plan.audio_kbps,
             encoder: if spec.options.audio_only {
                 plan.audio.map(|a| a.encoder()).unwrap_or("aac").to_string()
@@ -798,7 +901,8 @@ impl Engine {
         })
     }
 
-    /// Runs FFmpeg to its end and returns the seconds of output it says it wrote.
+    /// Runs FFmpeg and returns its progress. When `ceiling` is set, a progress
+    /// tick over it stops the process and reports a miss instead of an error.
     #[allow(clippy::too_many_arguments)]
     async fn run_ffmpeg(
         &self,
@@ -808,9 +912,10 @@ impl Engine {
         cwd: &Path,
         plan: &Plan,
         span: Span,
+        ceiling: Option<u64>,
         origin: Origin,
         cancel: &mut watch::Receiver<bool>,
-    ) -> Result<f64> {
+    ) -> Result<FfmpegOutcome> {
         let mut cmd = tools.ffmpeg();
         // The watch's clips give way to whatever the user is doing.
         if origin == Origin::Watch {
@@ -828,6 +933,7 @@ impl Engine {
         let mut reader = Reader::default();
         let mut eta = Eta::default();
         let mut reached = 0.0;
+        let mut observed_bytes = 0;
         let mut recent: VecDeque<String> = VecDeque::new();
         // Both the log and the message of a failure come from these lines.
         let mut without_tags = crate::ffmpeg::WithoutTags::default();
@@ -837,6 +943,16 @@ impl Engine {
                     Some((false, line)) => {
                         let Some(tick) = reader.line(&line) else { continue };
                         reached = tick.out_time;
+                        observed_bytes = observed_bytes.max(tick.total_size);
+                        if ceiling.is_some_and(|limit| tick.total_size > limit) {
+                            crate::ffmpeg::kill_tree(&mut child).await;
+                            let _ = child.wait().await;
+                            return Ok(FfmpegOutcome {
+                                reached,
+                                observed_bytes,
+                                ceiling_exceeded: true,
+                            });
+                        }
                         let fraction = (tick.out_time / plan.duration).clamp(0.0, 1.0);
                         let remaining = (plan.duration - tick.out_time).max(0.0);
                         self.inner.sink.emit(JobEvent::Progress {
@@ -873,12 +989,20 @@ impl Engine {
             }
         };
         if status.success() {
-            Ok(reached)
+            Ok(FfmpegOutcome { reached, observed_bytes, ceiling_exceeded: false })
         } else {
             let lines: Vec<String> = recent.into_iter().collect();
             Err(Error::Encode(explain(&lines)))
         }
     }
+}
+
+/// The useful result of one FFmpeg run, including a deliberate ceiling stop.
+#[derive(Clone, Copy, Debug)]
+struct FfmpegOutcome {
+    reached: f64,
+    observed_bytes: u64,
+    ceiling_exceeded: bool,
 }
 
 /// The slice of the progress bar one FFmpeg run fills.

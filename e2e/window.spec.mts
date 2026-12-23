@@ -70,6 +70,102 @@ describe("the window with the demo clips (?clips)", () => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+  test("CQ keeps its value while off, across Options closings, and across encoders", async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    const readOptions = () => page.evaluate(async () => {
+      const url = "/src/lib/app.svelte.ts";
+      const { app } = await import(url);
+      return { cq: app.options.cq, cqValue: app.options.cqValue };
+    });
+    const openOptions = async () => {
+      await page.locator("button.options").click();
+      await page.getByRole("dialog", { name: "Options" }).waitFor();
+      await page.getByText("More", { exact: true }).click();
+    };
+
+    await openOptions();
+    const toggleText = page.getByText("Enable constant quality first", { exact: true });
+    const toggle = page.getByRole("switch", { name: "Enable constant quality first" });
+    const slider = page.getByLabel("Constant quality", { exact: true });
+    const output = page.locator("output[for='opt-cq']");
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await slider.getAttribute("min"), "1");
+    assert.equal(await slider.getAttribute("max"), "51");
+    assert.equal(await slider.inputValue(), "20");
+    assert.equal(await slider.isDisabled(), false, "a value can be chosen before enabling CQ");
+
+    await slider.evaluate((element) => {
+      const input = element as HTMLInputElement;
+      input.value = "28";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    assert.equal(await output.innerText(), "CQ 28");
+    assert.deepEqual(await readOptions(), { cq: null, cqValue: 28 });
+
+    await toggleText.click();
+    assert.deepEqual(await readOptions(), { cq: 28, cqValue: 28 });
+    await toggleText.click();
+    assert.deepEqual(await readOptions(), { cq: null, cqValue: 28 });
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Options" }).waitFor({ state: "detached" });
+    await openOptions();
+    assert.equal(await slider.inputValue(), "28");
+    assert.equal(await toggle.isChecked(), false);
+    await toggleText.click();
+    assert.deepEqual(await readOptions(), { cq: 28, cqValue: 28 });
+
+    await page.locator("#opt-kbps").fill("2500");
+    await page.locator("#opt-kbps").press("Tab");
+    assert.deepEqual(await readOptions(), { cq: null, cqValue: 28 });
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await slider.isDisabled(), true);
+    await page.locator("#opt-kbps").fill("");
+    await page.locator("#opt-kbps").press("Tab");
+    assert.equal(await toggle.isChecked(), false, "clearing fixed bitrate does not silently resume CQ");
+    assert.deepEqual(await readOptions(), { cq: null, cqValue: 28 });
+    await toggleText.click();
+    assert.deepEqual(await readOptions(), { cq: 28, cqValue: 28 });
+
+    await page.evaluate(async () => {
+      const url = "/src/lib/app.svelte.ts";
+      const { app } = await import(url);
+      app.options.encoder = "h264_qsv";
+    });
+    await page.waitForFunction(() => (document.querySelector("#opt-cq") as HTMLInputElement).disabled);
+    assert.equal(await toggle.isDisabled(), true);
+    assert.equal(await toggle.isChecked(), false, "an unsupported encoder shows CQ as off");
+    assert.equal(await slider.inputValue(), "28");
+    assert.deepEqual(await readOptions(), { cq: 28, cqValue: 28 });
+    assert.match(await page.locator("#cq-note").innerText(), /h264_qsv has no confirmed CQ mode/);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Options" }).waitFor({ state: "detached" });
+    await page.waitForFunction(() => {
+      const text = document.querySelector("ul.plan[aria-label='What will come out']")?.textContent ?? "";
+      return text.length > 0 && !text.includes("CQ");
+    });
+    assert.doesNotMatch(await page.getByRole("list", { name: "What will come out" }).innerText(), /CQ/);
+
+    await page.evaluate(async () => {
+      const url = "/src/lib/app.svelte.ts";
+      const { app } = await import(url);
+      app.options.encoder = "libx264";
+    });
+    await openOptions();
+    await page.waitForFunction(() => !(document.querySelector("#opt-cq") as HTMLInputElement).disabled);
+    assert.equal(await toggle.isDisabled(), false);
+    assert.equal(await toggle.isChecked(), true, "CQ comes back with a supported encoder");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Options" }).waitFor({ state: "detached" });
+    await page.waitForFunction(() =>
+      (document.querySelector("ul.plan[aria-label='What will come out']")?.textContent ?? "").includes("CQ 28 first"),
+    );
+    assert.match(await page.getByRole("list", { name: "What will come out" }).innerText(), /CQ 28 first/);
+
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });
 
 // Each flag opens without error and shows what it is for. The notice flags act seconds after
