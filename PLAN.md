@@ -38,7 +38,8 @@ Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardw
 
 ### The owner, now
 - **First: send the beta message** (`docs/launch/beta-post.md`, about 10 minutes). The wait for testers ends on 10 January, over the holidays, and nothing else in the plan brings one.
-- Open the installed Sub20 and check it offers 0.9.7. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
+- **Tag 0.9.8** at `30397eb` (`git tag v0.9.8 30397eb`, then `git push origin v0.9.8`) and publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
+- Open the installed Sub20 and check it offers the newest version. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
 - Answer Y4dd/Sub20#9.
 - Open the triage task at claude.ai/code/routines and check its GitHub trigger: it has no run on record, and #9 got neither a label nor an acknowledgement.
 

@@ -140,7 +140,7 @@ The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait
 
 **Acceptance.** Automated: CI and the dry run. Manual: none beyond the owner's tag.
 
-**Built:** version 0.9.8. CI and the dry run on it are in the Main Agent's report.
+**Built:** version 0.9.8. On `30397eb`, CI passed (run 51296138872) and so did the dry run (51296209572): 8 installers, 8 update keys in `latest.json`, each with its signature, and the notes as written. The tag goes on that commit.
 - **More went in than planned:** four side jobs from the backlog. The watch tries again after a full disk, an encoder list that didn't load isn't remembered, Options' numbers take a comma, and `h264_nvenc` aims lower on clips under 30 s (193 first tries over the limit down to 66, of 304).
 - **On the graphics card:** 54 results from nine generated clips on the three NVENC encoders, whole and trimmed, all under the limit, with every damaged clip told as short (18 of 18). After that, 98 whole jobs for the short-clip aim (`record.md`, "First tries on short clips").
 - **The guides, `using-sub20.md` and `testing.md`** were read against the changes; what was out of date is fixed (`2870381`).
