@@ -6,6 +6,13 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Replace no longer puts the original in the Recycle Bin when a trim begins
+  where the video stands still or is damaged. The result may start with the
+  wrong picture there, so Sub20 says so and keeps the original. It also keeps
+  it when a trim ends in a damaged part and comes out short.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed

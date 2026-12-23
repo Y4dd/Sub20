@@ -44,7 +44,7 @@
     encoder.includes("265") || encoder.includes("hevc") ? "hevc" : encoder.includes("av1") ? "av1" : encoder.includes("264") ? "h264" : null;
 
   /** What a result lacks when its source gave out. */
-  const gaveOut = (r: JobResult) => (r.shortOf ? (r.stopped ? `${r.stopped.track} stops early` : "ends early") : null);
+  const gaveOut = (r: JobResult) => (r.shortOf ? (r.stopped ? `${r.stopped.track} stops early` : r.duration < r.shortOf ? "ends early" : "may start with the wrong picture") : null);
 
   function detail(entry: HistoryEntry): string {
     const r = entry.result;

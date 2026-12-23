@@ -845,3 +845,8 @@ later frame keeps its own time, as today. Two guards are missing and unbuilt: no
 be read, and a trim that ends inside the still must be filled to its end (what "on" does right). It needs a review of its own.
 Tried and worse: moving the one frame to the start with no copies. With B-frames the file then states 9.97 s for 6 (Edge
 takes the stated length for the real one); `-bf 0` cures that but not the 0.03 s result of a trim wholly inside a still.
+
+**Asking whether a trim begins in a gap** (`engine::begins_with_a_frame`, the same day, FFmpeg 9.0.2 on Windows). It runs beside
+`probe::ends`, once per trimmed job. On 300 s of 1080p60 at 25 Mbps with a keyframe every 250 frames, the two together took
+0.03 to 0.07 s longer than `probe::ends` alone as an MP4, 0.08 to 0.09 s as an MKV and 0.10 to 0.13 s as a `.ts`; 30 s into
+a still of 60 s, where it asks three times more, 0.6, 0.7 and 1.0 s.

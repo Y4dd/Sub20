@@ -735,12 +735,21 @@ impl Engine {
         }
         let short_of = lost.then_some(plan.duration);
         if short_of.is_some() {
+            let planned = plan.duration;
             let what = match stopped {
-                Some(Stopped { track: Track::Picture, at }) => format!("The picture stops early: it has {at:.1} s"),
-                Some(Stopped { track: Track::Sound, at }) => format!("The sound stops early: it has {at:.1} s"),
-                None => format!("The result ends early: it has {reached:.1} s"),
+                Some(Stopped { track: Track::Picture, at }) => {
+                    format!("The picture stops early: it has {at:.1} s of {planned:.1} s")
+                }
+                Some(Stopped { track: Track::Sound, at }) => {
+                    format!("The sound stops early: it has {at:.1} s of {planned:.1} s")
+                }
+                None if clearly_short(reached, planned) => {
+                    format!("The result ends early: it has {reached:.1} s of {planned:.1} s")
+                }
+                None => "The source has no new picture where the trim begins, so the result may begin with a later one"
+                    .into(),
             };
-            self.log(id, format!("{what} of {:.1} s. The original is kept.", plan.duration));
+            self.log(id, format!("{what}. The original is kept."));
         }
         let replace = spec.replace_original && short_of.is_none();
 
@@ -996,7 +1005,8 @@ fn clearly_short(seconds: f64, planned: f64) -> bool {
 struct Measured {
     /// Seconds in the longest track.
     reached: f64,
-    /// The source gave out under a track, so the result lacks something.
+    /// The source gave out under a track, or has a gap where the trim begins
+    /// or ends, so the result lacks something, or may.
     lost: bool,
     /// The track that stops, when the result as a whole doesn't end early.
     stopped: Option<Stopped>,
@@ -1017,9 +1027,20 @@ async fn measure(
     options: &EncodeOptions,
     out_time: f64,
 ) -> Measured {
-    let ends = probe::ends(tools, made).await;
+    let trimmed = !options.audio_only && plan.trimmed && plan.start > 0.0;
+    // In whole milliseconds, as FFmpeg is given it: a frame from before that is dropped.
+    let start = (plan.start * 1000.0).round() / 1000.0;
+    let (ends, empty) =
+        tokio::join!(probe::ends(tools, made), async { trimmed && !begins_with_a_frame(tools, input, start).await });
     let reached = ends.as_ref().map_or(out_time, |ends| ends.picture.max(ends.sound));
     let ends = ends.unwrap_or_default();
+    // Frames that are listed and can't be read leave the result's picture late. FFmpeg can put
+    // the first one a frame later than it is.
+    let late = ends.begins > 0.5 + 1.0 / info.fps.unwrap_or(1.0).max(1.0);
+    let opens = trimmed && (empty || late) && {
+        let first = probe::frames(tools, input, 0.0, 1).await.and_then(|at| at.first().copied());
+        first.map_or(true, |at| at < start)
+    };
     let mut lost = Vec::new();
     if !options.audio_only {
         lost.push((Track::Picture, ends.picture));
@@ -1039,14 +1060,60 @@ async fn measure(
         // part kept, in case a track's packets lie behind the others'. No answer counts as lost.
         let (from, until) = (first - 1.0, plan.duration + 10.0);
         let source = probe::held(tools, input, &sound, plan.start, from, until).await.unwrap_or_default();
-        lost.retain(|(track, end)| gave_out(&source, plan.duration, *track, *end));
+        let closes = ends_in_a_gap(&source, plan.duration);
+        lost.retain(|(track, end)| closes || gave_out(&source, plan.duration, *track, *end));
     }
     // With the track that ends the result whole, it doesn't end early: the other stops.
+    let whole = !clearly_short(reached, plan.duration);
     let stopped = lost
         .first()
-        .filter(|_| lost.iter().all(|(_, end)| ends_before(*end, reached)))
+        .filter(|_| whole || lost.iter().all(|(_, end)| ends_before(*end, reached)))
         .map(|&(track, at)| Stopped { track, at });
-    Measured { reached, lost: !lost.is_empty(), stopped }
+    Measured { reached, lost: !lost.is_empty() || opens, stopped }
+}
+
+/// Whether the source shows a new picture within half a second of a trim's
+/// start, or none any more. Without one the screen stands still there or frames
+/// are missing, which look the same in most files, and FFmpeg begins with the
+/// next picture either way: 6.1 even fills the time with it, so the result
+/// looks whole and only the source can tell. No answer counts as none.
+// shortcut: frames that are listed and can't be read show only as a late picture in the result, which FFmpeg 6.1 fills; count the decoder's errors if Sub20 without its own FFmpeg is used on damaged clips.
+async fn begins_with_a_frame(tools: &Tools, input: &Path, start: f64) -> bool {
+    // One question settles it for most clips. The keyframe can be further back than it lists.
+    let near = probe::frames(tools, input, start - 1.0, 600).await;
+    if near.is_some_and(|at| at.iter().any(|at| comes_soon(at - start))) {
+        return true;
+    }
+    probe::held(tools, input, &[], start, -1.0, 10.0).await.is_ok_and(|source| !is_open(&source))
+}
+
+/// Whether a frame shown `at` seconds into a trim is there from its start, or
+/// as good as. One from before it is dropped, however close; the rest is for
+/// rounding.
+fn comes_soon(at: f64) -> bool {
+    (-0.00001..=0.5).contains(&at)
+}
+
+/// Whether no frame comes soon after the start of a trim, by what lies around
+/// it, and the picture isn't over by then.
+fn is_open(source: &Held) -> bool {
+    let over = source.picture.end.is_some_and(|end| end <= 0.1);
+    let mut own = source.packets.iter().filter(|p| p.track == Some(Track::Picture));
+    !over && !own.any(|p| comes_soon(p.start))
+}
+
+/// Whether a track that ends early does so in a gap of its source, which goes
+/// on after the part kept. Not if another track goes on through the gap, even
+/// one that isn't kept, or if the last frame says that it is held that long:
+/// then it is a still. One without either looks the same as missing frames.
+fn ends_in_a_gap(source: &Held, planned: f64) -> bool {
+    let resumes = source.packets.iter().any(|p| p.track.is_some() && p.start >= planned);
+    let bridged = source
+        .packets
+        .iter()
+        .filter(|p| p.start < planned)
+        .any(|p| !clearly_short(p.start, planned) || p.track.is_some() && !clearly_short(p.end, planned));
+    resumes && !bridged
 }
 
 /// Whether the source gave out where a track of the result ends, `end` seconds
@@ -1054,7 +1121,7 @@ async fn measure(
 /// track runs to the end the source states for it, or if the source plainly
 /// goes on without it. A long packet from before (a held frame, a subtitle, a
 /// timecode) is no proof of that: a file that was cut off has those too.
-// shortcut: only ends are compared, so a gap at the start or in the middle isn't noticed, nor a picture that is decoded as garbage, nor one of several mixed sound tracks that dies under the others; compare what was decoded with what was listed if one turns up.
+// shortcut: only where the part kept begins and ends is looked at, so frames that can't be read in its middle aren't noticed, nor a picture that is decoded as garbage, nor one of several mixed sound tracks that dies under the others; compare what was decoded with what was listed if one turns up.
 // shortcut: a file cut off within a second of the end of the part kept can lack up to that much of one track unsaid, since FFmpeg reads the other up to a second ahead; trust the length an MP4 states if one turns up.
 fn gave_out(source: &Held, planned: f64, track: Track, end: f64) -> bool {
     let stated = match track {
@@ -1238,6 +1305,31 @@ mod tests {
         assert!(clearly_short(3540.0, 3600.0));
         assert!(clearly_short(0.0, 0.8));
         assert!(!clearly_short(21.0, 20.0), "longer is not short");
+    }
+
+    #[test]
+    fn a_gap_is_told_from_a_picture_that_goes_on() {
+        let packet = |track, start: f64, end: f64| Packet { track, stream: 0, start, end };
+        let picture = |start: f64| packet(Some(Track::Picture), start, start + 0.033);
+        let opens = |end, packets: &[Packet]| {
+            let picture = Stated { start: None, end };
+            is_open(&Held { picture, packets: packets.to_vec(), ..Held::default() })
+        };
+        assert!(opens(Some(9.0), &[picture(-2.0), picture(0.51)]) && opens(None, &[]));
+        // A frame from just before the start is dropped, however close.
+        assert!(opens(Some(9.0), &[picture(-0.0003), picture(4.0)]));
+        for next in [0.0, 0.3, 0.5] {
+            assert!(!opens(Some(9.0), &[picture(-2.0), picture(next)]), "{next}");
+        }
+        assert!(!opens(Some(0.02), &[picture(-0.01)]), "it is over by then");
+        assert!(opens(Some(9.0), &[picture(-2.0), packet(Some(Track::Sound), 0.0, 0.02)]), "sound is no picture");
+
+        let ends = |packets: &[Packet]| ends_in_a_gap(&Held { packets: packets.to_vec(), ..Held::default() }, 4.0);
+        assert!(ends(&[picture(1.4), picture(6.0)]));
+        assert!(!ends(&[picture(1.4)]), "nothing follows: `gave_out` answers for that");
+        assert!(!ends(&[picture(1.4), packet(None, 3.8, 3.9), picture(6.0)]), "a sound that isn't kept goes on");
+        assert!(!ends(&[packet(Some(Track::Picture), 1.4, 6.0), picture(6.0)]), "it says it is held");
+        assert!(ends(&[picture(1.4), packet(None, 0.0, 12.0), picture(6.0)]), "a timecode spans every hole");
     }
 
     #[test]

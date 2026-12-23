@@ -3,6 +3,7 @@
 //! They need `ffmpeg` and `ffprobe` on PATH and are skipped (with a note)
 //! when those are missing.
 
+use std::ops::{Range, RangeBounds};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -981,7 +982,7 @@ async fn a_trimmed_mpeg_stream_has_its_picture_from_the_first_frame() {
     // kind, so the copy still lists them.
     let dead = b.root.join("dead.mp4");
     make_marked(&b.tools, &dead, &h264).await;
-    kill_track(&b.tools, &dead, "v", 15.0, 5).await;
+    kill_track(&b.tools, &dead, "v", 15.0.., 5).await;
     let input = b.root.join("dead.ts");
     let mut cmd = b.tools.ffmpeg();
     cmd.args(["-y", "-loglevel", "error", "-i"]).arg(&dead).args(["-map", "0", "-c", "copy"]).arg(&input);
@@ -1202,7 +1203,7 @@ async fn the_watch_keeps_an_original_that_gave_out() {
     std::fs::create_dir_all(&inbox).unwrap();
     make_truncated(&b.tools, &inbox.join("cut.mp4"), 10, 0.5).await;
     make_uneven(&b.tools, &inbox.join("dead.mp4"), 10, 10).await;
-    kill_track(&b.tools, &inbox.join("dead.mp4"), "v", 5.0, 0).await;
+    kill_track(&b.tools, &inbox.join("dead.mp4"), "v", 5.0.., 0).await;
     make_uneven(&b.tools, &inbox.join("healthy.mp4"), 6, 9).await;
     b.engine
         .settings()
@@ -1832,9 +1833,9 @@ async fn make_uneven(tools: &Tools, path: &Path, picture: u32, sound: u32) {
     assert!(out.ok, "{}", out.stderr);
 }
 
-/// Zeroes one track's data from `from` seconds on, but for the first `keep`
+/// Zeroes one track's data in a `span` of seconds, but for the first `keep`
 /// bytes of each packet. The index still lists it.
-async fn kill_track(tools: &Tools, path: &Path, track: &str, from: f64, keep: usize) {
+async fn kill_track(tools: &Tools, path: &Path, track: &str, span: impl RangeBounds<f64>, keep: usize) {
     let mut cmd = tools.ffprobe();
     cmd.args(["-v", "error", "-select_streams", track, "-show_entries", "packet=pts_time,size,pos", "-of", "csv=p=0"]);
     let out = ffmpeg::run(cmd.arg(path), Duration::from_secs(30)).await.unwrap();
@@ -1842,7 +1843,7 @@ async fn kill_track(tools: &Tools, path: &Path, track: &str, from: f64, keep: us
     for line in out.stdout.lines() {
         let mut fields = line.split(',');
         let (at, size, pos) = (fields.next().unwrap(), fields.next().unwrap(), fields.next().unwrap());
-        if at.parse::<f64>().unwrap() >= from {
+        if span.contains(&at.parse::<f64>().unwrap()) {
             let (pos, size): (usize, usize) = (pos.parse().unwrap(), size.parse().unwrap());
             bytes[pos + keep..pos + size].fill(0);
         }
@@ -1871,6 +1872,57 @@ async fn make_still(tools: &Tools, path: &Path) {
     assert!(out.ok, "{}", out.stderr);
 }
 
+/// Twelve seconds of sound over a screen that stands still from 3 to 7 s, for
+/// which there is no frame.
+async fn make_with_still(tools: &Tools, path: &Path, b_frames: &str) {
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=12"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=12", "-vf", "select='not(between(t,3.01,6.99))'"])
+        .args(["-fps_mode", "vfr", "-c:v", "libx264", "-g", "60", "-bf", b_frames, "-c:a", "aac"]);
+    let out = ffmpeg::run(cmd.arg(path), Duration::from_secs(60)).await.unwrap();
+    assert!(out.ok, "{}", out.stderr);
+}
+
+/// Copies `from` into another container or without a track.
+async fn copy(tools: &Tools, from: &Path, options: &[&str], path: &Path) {
+    let mut cmd = tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-i"]).arg(from).args(["-c", "copy"]).args(options).arg(path);
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
+    assert!(out.ok, "{}", out.stderr);
+}
+
+/// Cuts a stretch out of a file, as a copy that lost part of it does.
+async fn punch(tools: &Tools, path: &Path, span: Range<f64>) {
+    let mut cmd = tools.ffprobe();
+    cmd.args(["-v", "error", "-show_entries", "packet=pts_time,pos", "-of", "csv=p=0"]);
+    let listed = ffmpeg::run(cmd.arg(path), Duration::from_secs(30)).await.unwrap().stdout;
+    let packets = listed.lines().filter_map(|line| line.split_once(','));
+    let places =
+        packets.filter_map(|(at, pos)| Some((at.parse().ok()?, pos.split(',').next()?.trim().parse::<usize>().ok()?)));
+    let lost: Vec<usize> = places.filter(|(at, _)| span.contains(at)).map(|(_, pos)| pos).collect();
+    let mut bytes = std::fs::read(path).unwrap();
+    bytes.drain(*lost.iter().min().unwrap()..*lost.iter().max().unwrap());
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// Copies `from` in pieces of a second, as a saved stream is, and leaves out
+/// the sixth to the tenth.
+async fn lose_fragments(tools: &Tools, from: &Path, path: &Path) {
+    let flags = "empty_moov+default_base_moof";
+    copy(tools, from, &["-movflags", flags, "-frag_duration", "1000000"], path).await;
+    let (bytes, mut kept, mut at, mut pieces) = (std::fs::read(path).unwrap(), Vec::new(), 0, 0);
+    while at < bytes.len() {
+        let size = u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        pieces += usize::from(&bytes[at + 4..at + 8] == b"moof");
+        if !(6..=10).contains(&pieces) {
+            kept.extend(&bytes[at..at + size]);
+        }
+        at += size;
+    }
+    assert!(pieces > 10 && kept.len() < bytes.len(), "{pieces} pieces");
+    std::fs::write(path, kept).unwrap();
+}
+
 /// libx264 by name, so every machine runs the same encode.
 fn on_the_cpu() -> EncodeOptions {
     EncodeOptions { encoder: Some("libx264".into()), ..EncodeOptions::default() }
@@ -1882,7 +1934,7 @@ async fn a_track_that_dies_under_the_other_never_costs_the_original() {
     for (name, killed, track) in [("picture", "v", Track::Picture), ("sound", "a", Track::Sound)] {
         let input = b.root.join(format!("{name}.mp4"));
         make_uneven(&b.tools, &input, 12, 12).await;
-        kill_track(&b.tools, &input, killed, 5.0, 0).await;
+        kill_track(&b.tools, &input, killed, 5.0.., 0).await;
         let before = std::fs::read(&input).unwrap();
 
         let job = JobSpec { replace_original: true, ..spec(&input, on_the_cpu()) };
@@ -1896,6 +1948,16 @@ async fn a_track_that_dies_under_the_other_never_costs_the_original() {
         assert_eq!(stopped.track, track);
         assert!((stopped.at - 5.0).abs() < 0.1, "{name}: {}", stopped.at);
     }
+
+    // The other one ends a little early itself, which is healthy: still one track stops.
+    let (whole, input) = (b.root.join("whole.mp4"), b.root.join("both.mp4"));
+    make_uneven(&b.tools, &whole, 12, 12).await;
+    copy(&b.tools, &whole, &["-bsf:a", "noise=drop=gte(pts*tb\\,11.7)"], &input).await;
+    kill_track(&b.tools, &input, "v", 11.3.., 0).await;
+    let (_, done) = b.engine.submit_and_wait(JobSpec { replace_original: true, ..spec(&input, on_the_cpu()) });
+    let result = done.await.unwrap().unwrap();
+    assert!(input.exists() && result.short_of == Some(12.0), "{result:?}");
+    assert_eq!(result.stopped.map(|stopped| stopped.track), Some(Track::Picture), "{result:?}");
     assert!(!b.root.join("bin").exists());
     no_leftovers(&b.root);
 }
@@ -1913,7 +1975,7 @@ async fn a_result_without_its_picture_never_costs_the_original() {
     let one_keyframe = b.root.join("one-keyframe.mp4");
     let out = ffmpeg::run(cmd.arg(&one_keyframe), Duration::from_secs(60)).await.unwrap();
     assert!(out.ok, "{}", out.stderr);
-    kill_track(&b.tools, &one_keyframe, "v", 5.0, 0).await;
+    kill_track(&b.tools, &one_keyframe, "v", 5.0.., 0).await;
     let held = b.root.join("held.mp4");
     make_held(&b.tools, &dead, &held).await;
     // FLV can't say that a frame is held: its next one is only at 11.9 s.
@@ -1937,21 +1999,17 @@ async fn a_result_without_its_picture_never_costs_the_original() {
         let job = JobSpec { replace_original: true, trim, ..spec(input, options) };
         let (_, done) = b.engine.submit_and_wait(job);
         let result = done.await.unwrap().unwrap_or_else(|e| panic!("{what}: {e}"));
-        // FFmpeg 6.1 repeats a frame until the still's next one, where 9.0 leaves the picture out.
-        if input == &still {
-            let mut cmd = b.tools.ffprobe();
-            cmd.args(["-v", "error", "-count_packets", "-select_streams", "v", "-of", "csv=p=0"])
-                .args(["-show_entries", "stream=nb_read_packets"])
-                .arg(&result.output);
-            let counted = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
-            if counted.trim().parse::<u32>().is_ok_and(|pictures| pictures > 0) {
-                assert_eq!(result.short_of, None, "{what}: {counted}");
-                continue;
-            }
-        }
         assert!(input.exists() && !result.replaced_original, "{what}: the original stays");
         assert_eq!(result.short_of, Some(end - 6.0), "{what}");
-        assert_eq!(result.stopped, Some(Stopped { track: Track::Picture, at: 0.0 }), "{what}");
+        // FFmpeg 6.1 fills the time with the still's next picture, where 9.0 leaves the picture out.
+        let mut cmd = b.tools.ffprobe();
+        cmd.args(["-v", "error", "-count_packets", "-select_streams", "v", "-of", "csv=p=0"])
+            .args(["-show_entries", "stream=nb_read_packets"])
+            .arg(&result.output);
+        let counted = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
+        let filled = input == &still && counted.trim().parse::<u32>().is_ok_and(|pictures| pictures > 0);
+        let stopped = (!filled).then_some(Stopped { track: Track::Picture, at: 0.0 });
+        assert_eq!(result.stopped, stopped, "{what}: {counted}");
     }
 }
 
@@ -1964,11 +2022,7 @@ async fn a_track_that_simply_ends_first_is_healthy() {
     let sound_only = EncodeOptions { audio_only: true, ..on_the_cpu() };
     let copied_to = |name: &'static str, from: &'static str| {
         let (tools, root) = (b.tools.clone(), b.root.clone());
-        async move {
-            let mut cmd = tools.ffmpeg();
-            cmd.args(["-y", "-loglevel", "error", "-i"]).arg(root.join(from)).args(["-c", "copy"]).arg(root.join(name));
-            assert!(ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap().ok);
-        }
+        async move { copy(&tools, &root.join(from), &[], &root.join(name)).await }
     };
     make_uneven(&b.tools, &b.root.join("picture-first.mp4"), 8, 12).await;
     make_uneven(&b.tools, &b.root.join("sound-first.mp4"), 12, 8).await;
@@ -2011,6 +2065,168 @@ async fn a_track_that_simply_ends_first_is_healthy() {
         assert_eq!((result.short_of, result.stopped), (None, None), "{name}");
         assert!((result.duration - length).abs() < 0.1, "{name}: says {}", result.duration);
         assert!(result.replaced_original && b.root.join("bin").join(name).exists(), "{name}: Replace works");
+    }
+}
+
+/// A screen that stands still where a trim begins, and frames that are missing
+/// there, look the same. FFmpeg begins with the next picture either way, or
+/// saves none. One that ends where frames are missing is shorter.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_trim_into_a_gap_never_costs_the_original() {
+    let Some(b) = bench().await else { return };
+    let at = |name: &str| b.root.join(name);
+    make_with_still(&b.tools, &at("still.mp4"), "0").await;
+    make_with_still(&b.tools, &at("still-b.mp4"), "3").await;
+    copy(&b.tools, &at("still.mp4"), &[], &at("still.mkv")).await;
+    copy(&b.tools, &at("still.mp4"), &[], &at("still.ts")).await;
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=20"]).args([
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=20",
+        "-c:v",
+        "libx264",
+        "-g",
+        "30",
+        "-c:a",
+        "aac",
+    ]);
+    assert!(ffmpeg::run(cmd.arg(at("whole.mp4")), Duration::from_secs(60)).await.unwrap().ok);
+    for name in ["hole.ts", "hole.mkv"] {
+        copy(&b.tools, &at("whole.mp4"), &[], &at(name)).await;
+        punch(&b.tools, &at(name), 5.4..9.9).await;
+    }
+    // A microphone on a track of its own. Mixed, the hole in the sound is filled with silence.
+    for name in ["mic.ts", "mic.mkv"] {
+        copy(&b.tools, &at("whole.mp4"), &["-map", "0", "-map", "0:a"], &at(name)).await;
+        punch(&b.tools, &at(name), 5.4..9.9).await;
+    }
+    lose_fragments(&b.tools, &at("whole.mp4"), &at("hole.mp4")).await;
+
+    let muted = EncodeOptions { audio: AudioChoice::None, ..on_the_cpu() };
+    let (starts, stops, ends) = ("may start wrong", "the picture stops", "ends early");
+    for (name, start, end, options, says) in [
+        ("still.mp4", 5.0, 10.0, on_the_cpu(), starts),
+        ("still.mp4", 5.0, 10.0, muted.clone(), starts),
+        ("still-b.mp4", 5.0, 10.0, on_the_cpu(), starts),
+        ("still.mkv", 5.0, 10.0, on_the_cpu(), starts),
+        ("still.ts", 5.0, 10.0, on_the_cpu(), starts),
+        ("hole.mkv", 6.5, 12.0, on_the_cpu(), starts),
+        ("hole.mp4", 6.5, 12.0, on_the_cpu(), starts),
+        ("hole.ts", 6.5, 12.0, on_the_cpu(), starts),
+        // Wholly inside: FFmpeg 9.0 saves nothing, and 6.1 fills the time with the next picture,
+        // with sound or without.
+        ("hole.mkv", 6.5, 8.5, on_the_cpu(), ""),
+        ("hole.mp4", 6.5, 8.5, on_the_cpu(), ""),
+        ("hole.ts", 2.0, 6.0, on_the_cpu(), ends),
+        ("hole.ts", 2.0, 6.0, muted, ends),
+        ("hole.mp4", 4.0, 8.0, on_the_cpu(), ends),
+        ("mic.ts", 2.0, 7.0, on_the_cpu(), stops),
+        ("mic.mkv", 2.0, 7.0, on_the_cpu(), stops),
+    ] {
+        let what = format!("{name} {start} to {end}, {:?}", options.audio);
+        let trim = Some(Trim { start, end });
+        let job = JobSpec { replace_original: true, trim, ..spec(&at(name), options) };
+        let (_, done) = b.engine.submit_and_wait(job);
+        let result = done.await.unwrap();
+        assert!(at(name).exists() && !b.root.join("bin").exists(), "{what}: the original stays, {result:?}");
+        let Ok(result) = result else {
+            assert!(says.is_empty(), "{what}: {result:?}");
+            continue;
+        };
+        assert_eq!(result.short_of, Some(end - start), "{what}");
+        let said = match result.stopped {
+            Some(stopped) => ["the sound stops", stops][usize::from(stopped.track == Track::Picture)],
+            None => [ends, starts][usize::from(result.duration == end - start)],
+        };
+        assert!(says.is_empty() || said == says, "{what}: says {said}, {} long", result.duration);
+    }
+}
+
+/// Damage that leaves the index whole: the frames where the trim begins are
+/// listed, and can't be read.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_trim_into_a_dead_picture_never_costs_the_original() {
+    let Some(b) = bench().await else { return };
+    let input = b.root.join("dead.mp4");
+    make_uneven(&b.tools, &input, 12, 12).await;
+    kill_track(&b.tools, &input, "v", 4.4..8.5, 0).await;
+    let trim = Some(Trim { start: 5.0, end: 12.0 });
+    let (_, done) = b.engine.submit_and_wait(JobSpec { replace_original: true, trim, ..spec(&input, on_the_cpu()) });
+    let result = done.await.unwrap().expect("what can be read is saved");
+    let mut cmd = b.tools.ffprobe();
+    cmd.args(["-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time", "-of", "csv=p=0"]);
+    let listed = ffmpeg::run(cmd.arg(&result.output), Duration::from_secs(30)).await.unwrap().stdout;
+    let first: f64 = listed.lines().next().unwrap().trim_matches(',').parse().unwrap();
+    if first < 0.5 {
+        return; // FFmpeg 6.1 fills the time with the next picture, and nothing gives it away.
+    }
+    assert!(input.exists() && !result.replaced_original, "the original stays");
+    assert_eq!((result.short_of, result.stopped, result.duration), (Some(7.0), None, 7.0));
+}
+
+/// The other way round: a recorder that writes a frame only when the screen
+/// changes leaves gaps in a healthy clip.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_with_stills_is_healthy() {
+    let Some(b) = bench().await else { return };
+    let at = |name: &str| b.root.join(name);
+    make_with_still(&b.tools, &at("still.mp4"), "0").await;
+    make_with_still(&b.tools, &at("still-b.mp4"), "3").await;
+    for name in ["still.mkv", "still.ts", "still.flv"] {
+        copy(&b.tools, &at("still.mp4"), &[], &at(name)).await;
+    }
+    copy(&b.tools, &at("still.mp4"), &["-an"], &at("silent.mp4")).await;
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=1:d=12", "-c:v", "libx264"]);
+    assert!(ffmpeg::run(cmd.arg(at("slow.mp4")), Duration::from_secs(60)).await.unwrap().ok);
+    make_uneven(&b.tools, &at("picture-first.mp4"), 8, 12).await;
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-i"]).arg(at("picture-first.mp4")).args(["-itsoffset", "5", "-i"]);
+    cmd.arg(at("picture-first.mp4")).args(["-map", "0:a", "-map", "1:v", "-c", "copy"]).arg(at("late-picture.mp4"));
+    assert!(ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap().ok);
+    // FFprobe says that the picture of these two begins at 0.
+    copy(&b.tools, &at("late-picture.mp4"), &[], &at("late-picture.mkv")).await;
+    copy(&b.tools, &at("late-picture.mp4"), &[], &at("late-picture.ts")).await;
+    // Cut without encoding: the keyframe it begins on is from before its first moment.
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-ss", "8.3", "-i"]).arg(at("still-b.mp4")).args(["-c", "copy"]);
+    assert!(ffmpeg::run(cmd.arg(at("cut.mp4")), Duration::from_secs(60)).await.unwrap().ok);
+
+    let muted = EncodeOptions { audio: AudioChoice::None, ..on_the_cpu() };
+    for (name, start, end, options) in [
+        // On the frame before the still, and up to somewhere inside it.
+        ("still.mp4", 3.0, 9.0, on_the_cpu()),
+        ("still-b.mp4", 3.0, 9.0, on_the_cpu()),
+        ("still.mkv", 3.0, 9.0, on_the_cpu()),
+        ("still.ts", 3.0, 9.0, on_the_cpu()),
+        ("still.flv", 3.0, 9.0, on_the_cpu()),
+        ("still.mp4", 1.0, 5.0, on_the_cpu()),
+        ("still-b.mp4", 1.0, 5.0, muted.clone()),
+        ("still.mkv", 1.0, 5.0, muted.clone()),
+        ("still.ts", 1.0, 5.0, muted.clone()),
+        ("still.flv", 1.0, 5.0, muted),
+        ("silent.mp4", 1.0, 5.0, on_the_cpu()),
+        ("slow.mp4", 3.5, 8.9, on_the_cpu()),
+        ("picture-first.mp4", 9.0, 11.0, on_the_cpu()),
+        ("late-picture.mp4", 1.0, 9.0, on_the_cpu()),
+        ("late-picture.mkv", 1.0, 9.0, on_the_cpu()),
+        ("late-picture.ts", 1.0, 9.0, on_the_cpu()),
+        ("cut.mp4", 0.2, 3.0, on_the_cpu()),
+        ("cut.mp4", 1.0, 3.0, on_the_cpu()),
+    ] {
+        let what = format!("{name} {start} to {end}, {:?}", options.audio);
+        // A copy, since Replace takes it away.
+        let input = at("in").join(name);
+        std::fs::create_dir_all(at("in")).unwrap();
+        std::fs::copy(at(name), &input).unwrap();
+        let job = JobSpec { replace_original: true, trim: Some(Trim { start, end }), ..spec(&input, options) };
+        let (_, done) = b.engine.submit_and_wait(job);
+        let result = done.await.unwrap().unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!((result.short_of, result.stopped), (None, None), "{what}");
+        assert!(result.replaced_original, "{what}: Replace works");
+        std::fs::remove_file(&result.output).unwrap();
     }
 }
 
