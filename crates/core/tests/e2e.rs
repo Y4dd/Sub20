@@ -1219,6 +1219,8 @@ async fn the_watch_keeps_an_original_that_gave_out() {
         .unwrap();
     let watcher = Watcher::new(b.engine.clone(), &b.root.join("data"), Arc::new(|_| {}));
     watcher.reload();
+    until(&watcher, "the question about them", |s| s.waiting == 3).await;
+    watcher.decide(true);
     let deadline = Instant::now() + Duration::from_secs(180);
     while watcher.status().done + watcher.status().failed < 3 && Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -1345,11 +1347,14 @@ const SEVERAL_SCANS: Duration = Duration::from_secs(7);
 async fn a_watched_clip_that_had_nowhere_to_go_is_tried_again() {
     let Some(b) = bench().await else { return };
     let start = watch_with_nowhere_to_go(&b);
-    make_source(&b.tools, &b.root.join("inbox/new.mp4"), 3, "640x360").await;
-    std::fs::write(b.root.join("inbox/notes.mp4"), b"this is not a video").unwrap();
+    let one = b.root.join("one.mp4");
+    make_source(&b.tools, &one, 3, "640x360").await;
     let both_failed = |s: &WatchStatus| (s.failed, s.in_progress) == (2, 0);
 
     let first = start();
+    until(&first, "the first scan", |s| s.last_scan != 0).await;
+    std::fs::copy(&one, b.root.join("inbox/new.mp4")).unwrap();
+    std::fs::write(b.root.join("inbox/notes.mp4"), b"this is not a video").unwrap();
     until(&first, "both failing", both_failed).await;
     tokio::time::sleep(SEVERAL_SCANS).await;
     assert!(both_failed(&first.status()), "a scan tried one again: {:?}", first.status());
@@ -1377,10 +1382,11 @@ async fn watched_clips_in_line_during_a_reload_are_tried_again() {
     b.engine.settings().update(|s| s.parallel_jobs = 1).unwrap();
     let one = b.root.join("one.mp4");
     make_source(&b.tools, &one, 1, "320x180").await;
+    let watcher = start();
+    until(&watcher, "the first scan", |s| s.last_scan != 0).await;
     for n in 1..=PILE {
         std::fs::copy(&one, b.root.join(format!("inbox/clip{n}.mp4"))).unwrap();
     }
-    let watcher = start();
     until(&watcher, "the first failure", |s| s.failed > 0).await;
     b.engine.settings().update(|s| s.watch.output_folder = Some(b.root.join("elsewhere"))).unwrap();
     watcher.reload();
