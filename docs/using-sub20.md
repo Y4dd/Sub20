@@ -71,6 +71,11 @@ run at a lower priority than what you are doing. One that fails because the
 disk is full or the results folder is gone is tried again the next time Sub20
 starts, or when you change the watch's settings.
 
+Videos that are in the folder when you choose it are skipped unless you say
+otherwise under **Already there**, which you can do at any time. Before Sub20
+compresses the videos it skipped, it asks. Once you say to skip them, they
+stay skipped.
+
 ## How it stays under the limit
 
 - The bitrate is worked out from the size and the length you kept.

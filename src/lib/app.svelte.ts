@@ -310,7 +310,7 @@ class App {
     }
   }
 
-  /** Compress the clips that arrived while Sub20 was closed, or skip them. */
+  /** Compress the clips held for the question, or skip them. */
   async decidePile(compress: boolean) {
     try {
       this.watch = await backend.watchDecide(compress);

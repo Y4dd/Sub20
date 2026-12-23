@@ -33,6 +33,7 @@
     if (w.paused) return "Paused until you resume it or Sub20 starts again.";
     if (!w.running) return "Not running.";
     const parts = [];
+    if (w.waiting) parts.push(`${plural(w.waiting, "clip")} waiting for your answer`);
     if (w.inProgress) parts.push(`${w.inProgress} compressing or waiting`);
     if (w.done) parts.push(`${plural(w.done, "clip")} done`);
     if (w.failed) parts.push(`${w.failed} failed`);

@@ -599,7 +599,7 @@ async fn watch_status(state: State<'_, AppState>) -> CommandResult<WatchStatus> 
     Ok(state.watcher.status())
 }
 
-/// Compress the clips that arrived while Sub20 was closed, or skip them.
+/// Compress the clips held for the question, or skip them.
 #[tauri::command]
 async fn watch_decide(state: State<'_, AppState>, compress: bool) -> CommandResult<WatchStatus> {
     state.watcher.decide(compress);

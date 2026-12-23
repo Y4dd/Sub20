@@ -105,8 +105,11 @@ struct Found {
 #[serde(rename_all = "lowercase")]
 enum Outcome {
     Done,
+    /// Given up on: it couldn't be compressed, or somebody said to skip it.
     Failed,
-    /// Was already there when a "new files only" watch began.
+    /// Was already there when the watch began, so only for
+    /// [`Existing::ProcessExisting`]. Up to 0.9.8 a clip somebody said to skip
+    /// was written like this too, so none is compressed without the question.
     Skipped,
     /// Handed over to go on the bench.
     Benched,
@@ -119,7 +122,7 @@ pub enum Arrival {
     /// is no window).
     Bench(Vec<PathBuf>),
     /// This many clips to compress are held for the question about a pile
-    /// ([`Watcher::decide`]), at launch or on resume. Said once per pile.
+    /// ([`Watcher::decide`]). Said once per pile.
     Pile(u32),
 }
 
@@ -141,6 +144,13 @@ struct Memory {
     files: HashMap<String, Seen>,
 }
 
+impl Memory {
+    /// Was there when the watch began, and is still in the state `print`.
+    fn was_there(&self, k: &str, print: Option<Fingerprint>) -> bool {
+        self.files.get(k).is_some_and(|seen| seen.outcome == Outcome::Skipped && Some(seen.print) == print)
+    }
+}
+
 /// Shown in Settings.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,15 +166,17 @@ pub struct WatchStatus {
     pub benched: u32,
     /// Why the watch cannot run, when it cannot.
     pub problem: Option<String>,
-    /// Clips that arrived while Sub20 was closed, held until the user says
-    /// whether to compress them ([`Watcher::decide`]). Zero when none are held.
+    /// Clips that arrived while Sub20 wasn't watching, or were there before it
+    /// began, held until the user says whether to compress them
+    /// ([`Watcher::decide`]). Zero when none are held.
     pub waiting: u32,
     /// Paused for this session ([`Watcher::pause`]): set up, but not looking.
     pub paused: bool,
 }
 
-/// More clips than this arriving while Sub20 was closed are held for a
-/// question at launch rather than all compressed at once.
+/// More clips than this that arrived while Sub20 wasn't watching, or were in
+/// a folder when it was chosen, are held for a question rather than all
+/// compressed at once.
 pub const PILE: usize = 5;
 
 struct Shared {
@@ -185,8 +197,15 @@ struct Shared {
     /// Reloads so far. A clip in line during one fails by the settings before
     /// it, so it is new again rather than `stuck`. Raised with `stuck` locked.
     reloads: AtomicU32,
-    /// The pile held at launch (keys), while the question is open.
+    /// No scan has run since Sub20 started or the watch was resumed, switched
+    /// on, given a folder or set to compress, so what is new hasn't been asked about.
+    launched: AtomicBool,
+    /// The pile (keys), while the question is open.
     held: Mutex<Option<HashSet<String>>>,
+    /// Clips (keys) that were already there and are to be compressed: somebody
+    /// said yes, or they are the few of a new folder. Never saved, so those
+    /// marked [`Outcome::Skipped`] are asked about again at the next start.
+    agreed: Mutex<HashSet<String>>,
     hand: Hand,
 }
 
@@ -195,9 +214,6 @@ struct Shared {
 pub struct Watcher {
     shared: Arc<Shared>,
     stop: Mutex<Option<watch::Sender<bool>>>,
-    /// No scan has run since Sub20 started, so what is new arrived while it
-    /// was closed.
-    launched: AtomicBool,
     /// Paused until [`Watcher::resume`] or the next start; never saved.
     paused: AtomicBool,
 }
@@ -219,11 +235,12 @@ impl Watcher {
                 canceled: Mutex::new(HashMap::new()),
                 stuck: Mutex::new(HashMap::new()),
                 reloads: AtomicU32::new(0),
+                launched: AtomicBool::new(true),
                 held: Mutex::new(None),
+                agreed: Mutex::new(HashSet::new()),
                 hand,
             }),
             stop: Mutex::new(None),
-            launched: AtomicBool::new(true),
             paused: AtomicBool::new(false),
         }
     }
@@ -244,7 +261,7 @@ impl Watcher {
     /// compress are held for the question.
     pub fn resume(&self) {
         if self.paused.swap(false, Ordering::SeqCst) {
-            self.launched.store(true, Ordering::SeqCst);
+            self.shared.launched.store(true, Ordering::SeqCst);
             // Canceled clips are new again, as at a start: in a pile, they are asked about.
             self.shared.canceled.lock().expect("canceled lock").clear();
             self.reload();
@@ -259,28 +276,48 @@ impl Watcher {
     /// for it. Clips that failed for a reason that passes are tried again.
     /// Must be called from within a Tokio runtime.
     pub fn reload(&self) {
-        if let Some(stop) = self.stop.lock().expect("stop lock").take() {
+        // Held to the end, so of two at once the later one's settings and pause count.
+        let mut running = self.stop.lock().expect("stop lock");
+        if let Some(stop) = running.take() {
             let _ = stop.send(true);
         }
+        // Waits for a scan under way; one that comes later sees it was stopped.
+        let mut memory = self.shared.memory.lock().expect("memory lock");
         let config = self.shared.engine.settings().get().watch;
         // Switching the watch off ends a pause; switching it on again watches.
         if !config.enabled {
             self.paused.store(false, Ordering::SeqCst);
         }
         let paused = self.paused.load(Ordering::SeqCst);
-        // A pause keeps the question for the first scan after it.
-        let ask = !paused && self.launched.swap(false, Ordering::SeqCst);
         let retried = {
             let mut stuck = self.shared.stuck.lock().expect("stuck lock");
             self.shared.reloads.fetch_add(1, Ordering::SeqCst);
             std::mem::take(&mut *stuck).len() as u32
         };
         let mut status = self.shared.status.lock().expect("status lock");
-        // A question about a pile stays open while the folder stays the same.
+        // A question about a pile stays open while the folder stays the same,
+        // but not about what was already there once that is skipped again. The
+        // bench takes any number, so there is nothing to ask.
         let mut held = self.shared.held.lock().expect("held lock");
-        if !config.enabled || config.folder != status.folder {
-            *held = None;
+        let mut agreed = self.shared.agreed.lock().expect("agreed lock");
+        let over = !config.enabled || !config.compress || config.folder != memory.folder;
+        if (over || config.existing == Existing::NewOnly) && !agreed.is_empty() {
+            for k in agreed.drain() {
+                // The few of a new folder, not marked until now: see `scan`.
+                if let (false, Some(print)) = (memory.files.contains_key(&k), fingerprint(Path::new(&k))) {
+                    memory.files.insert(k, Seen { print, outcome: Outcome::Skipped });
+                }
+            }
+            save(&self.shared, &memory);
         }
+        if over {
+            // Unanswered, so the next scan asks again, as at a start.
+            self.shared.launched.store(true, Ordering::SeqCst);
+            *held = None;
+        } else if let (Existing::NewOnly, Some(keys)) = (config.existing, held.as_mut()) {
+            keys.retain(|k| !memory.was_there(k, fingerprint(Path::new(k))));
+        }
+        drop(agreed);
         let waiting = held.as_ref().map_or(0, |keys| keys.len() as u32);
         drop(held);
         *status = WatchStatus {
@@ -312,27 +349,28 @@ impl Watcher {
         drop(status);
 
         // A different folder starts from a clean slate.
-        {
-            let mut memory = self.shared.memory.lock().expect("memory lock");
-            if memory.folder.as_ref() != Some(&folder) {
-                *memory = Memory { folder: Some(folder.clone()), ..Memory::default() };
-            }
+        if memory.folder.as_ref() != Some(&folder) {
+            *memory = Memory { folder: Some(folder.clone()), ..Memory::default() };
         }
+        drop(memory);
 
         let (stop_tx, stop_rx) = watch::channel(false);
-        *self.stop.lock().expect("stop lock") = Some(stop_tx);
-        tokio::spawn(scan_loop(self.shared.clone(), config, folder, stop_rx, ask));
+        *running = Some(stop_tx);
+        tokio::spawn(scan_loop(self.shared.clone(), config, folder, stop_rx));
     }
 
-    /// Answers the question about clips that arrived while Sub20 was closed:
-    /// compress them, or skip them for good.
+    /// Answers the question about a pile: compress it, or skip it for good.
     pub fn decide(&self, compress: bool) {
+        // First, so the answer is never given in the middle of a scan.
+        let mut memory = self.shared.memory.lock().expect("memory lock");
         let Some(held) = self.shared.held.lock().expect("held lock").take() else { return };
-        if !compress {
-            let mut memory = self.shared.memory.lock().expect("memory lock");
+        if compress {
+            let there = held.into_iter().filter(|k| memory.was_there(k, fingerprint(Path::new(k))));
+            self.shared.agreed.lock().expect("agreed lock").extend(there);
+        } else {
             for k in held {
                 if let Some(print) = fingerprint(Path::new(&k)) {
-                    memory.files.insert(k, Seen { print, outcome: Outcome::Skipped });
+                    memory.files.insert(k, Seen { print, outcome: Outcome::Failed });
                 }
             }
             save(&self.shared, &memory);
@@ -387,17 +425,10 @@ fn candidates(root: &Path, recursive: bool, skip: Option<&Path>) -> Vec<Found> {
     found
 }
 
-async fn scan_loop(
-    shared: Arc<Shared>,
-    config: WatchSettings,
-    folder: PathBuf,
-    mut stop: watch::Receiver<bool>,
-    mut ask: bool,
-) {
+async fn scan_loop(shared: Arc<Shared>, config: WatchSettings, folder: PathBuf, mut stop: watch::Receiver<bool>) {
     let mut settling: HashMap<String, (Fingerprint, Instant)> = HashMap::new();
     loop {
-        scan(&shared, &config, &folder, &mut settling, ask);
-        ask = false;
+        scan(&shared, &config, &folder, &mut settling, &stop);
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(u64::from(config.poll_seconds))) => {}
             _ = stop.changed() => return,
@@ -410,7 +441,7 @@ fn scan(
     config: &WatchSettings,
     folder: &Path,
     settling: &mut HashMap<String, (Fingerprint, Instant)>,
-    ask: bool,
+    stop: &watch::Receiver<bool>,
 ) {
     let skip = match config.output_mode {
         OutputMode::Folder => config.output_folder.as_deref(),
@@ -420,12 +451,20 @@ fn scan(
     let now = Instant::now();
 
     let mut memory = shared.memory.lock().expect("memory lock");
+    // Stopped while it listed the folder: the settings have changed since.
+    if *stop.borrow() {
+        return;
+    }
+    let to_do = config.existing == Existing::ProcessExisting;
     if !memory.baselined {
-        if config.existing == Existing::NewOnly {
-            for found in &files {
-                if let Some(print) = fingerprint(&found.path) {
-                    memory.files.insert(key(&found.path), Seen { print, outcome: Outcome::Skipped });
-                }
+        // A few to compress go straight in, as a few new ones do; the rest
+        // are taken up from here below, once somebody has said so.
+        let few = to_do && config.compress && files.len() <= PILE;
+        for found in &files {
+            if few {
+                shared.agreed.lock().expect("agreed lock").insert(key(&found.path));
+            } else if let Some(print) = fingerprint(&found.path) {
+                memory.files.insert(key(&found.path), Seen { print, outcome: Outcome::Skipped });
             }
         }
         memory.baselined = true;
@@ -435,16 +474,18 @@ fn scan(
     // Many clips that arrived while Sub20 was closed wait for a question,
     // rather than all starting at once on a computer that may be busy. On
     // the bench they cost nothing, so there is nothing to ask.
-    let mut pile = None;
-    if ask && config.compress {
-        let new = arrivals(&files, &memory, &shared.in_flight.lock().expect("flight lock"));
+    let mut held = shared.held.lock().expect("held lock").clone().unwrap_or_default();
+    let mut asking = false;
+    if config.compress && shared.launched.swap(false, Ordering::SeqCst) {
+        let mut new = arrivals(&files, &memory, &shared.in_flight.lock().expect("flight lock"));
+        // Left alone until the next start or a resume, whatever the answer.
+        let canceled = shared.canceled.lock().expect("canceled lock");
+        new.retain(|k| !canceled.contains_key(k));
         if new.len() > PILE {
-            pile = Some(new.len() as u32);
-            shared.status.lock().expect("status lock").waiting = new.len() as u32;
-            *shared.held.lock().expect("held lock") = Some(new.into_iter().collect());
+            held = new.into_iter().collect();
+            asking = true;
         }
     }
-    let held = shared.held.lock().expect("held lock").clone().unwrap_or_default();
 
     let mut ready = Vec::new();
     for Found { path, listed } in files {
@@ -454,12 +495,13 @@ fn scan(
         }
         // Most files are ones handled long ago, and the listing says so
         // without opening them (thousands, in a busy clip folder).
-        let seen = memory.files.get(&k).map(|seen| seen.print);
-        if listed.is_some() && listed == seen {
+        let handled = memory.files.get(&k).filter(|seen| !(to_do && seen.outcome == Outcome::Skipped));
+        let handled = handled.map(|seen| seen.print);
+        if listed.is_some() && listed == handled {
             continue;
         }
         let Some(print) = fingerprint(&path) else { continue };
-        if memory.files.get(&k).is_some_and(|seen| seen.print == print) {
+        if handled == Some(print) {
             continue; // Already handled in this exact state.
         }
         if shared.in_flight.lock().expect("flight lock").contains(&k) {
@@ -468,6 +510,15 @@ fn scan(
         if shared.canceled.lock().expect("canceled lock").get(&k) == Some(&print)
             || shared.stuck.lock().expect("stuck lock").get(&k) == Some(&print)
         {
+            continue;
+        }
+        // Asked about however few there are: see `Outcome::Skipped`.
+        if config.compress
+            && memory.was_there(&k, Some(print))
+            && !shared.agreed.lock().expect("agreed lock").contains(&k)
+        {
+            held.insert(k);
+            asking = true;
             continue;
         }
         match settling.get(&k) {
@@ -481,6 +532,11 @@ fn scan(
                 settling.insert(k, (print, now));
             }
         }
+    }
+    let pile = asking.then_some(held.len() as u32);
+    if let Some(count) = pile {
+        shared.status.lock().expect("status lock").waiting = count;
+        *shared.held.lock().expect("held lock") = Some(held);
     }
     if !config.compress && !ready.is_empty() {
         // Marked first, so a clip is handed over once, whatever the bench
@@ -554,6 +610,10 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
         if matches!(&result, Err(failure) if failure.message == CANCELED) {
             // Not a failure: recorded as one, the clip would never be compressed.
             shared.canceled.lock().expect("canceled lock").insert(k.clone(), print);
+            // The yes was for once: after a resume it is asked about again.
+            if shared.memory.lock().expect("memory lock").was_there(&k, Some(print)) {
+                shared.agreed.lock().expect("agreed lock").remove(&k);
+            }
             shared.in_flight.lock().expect("flight lock").remove(&k);
             let mut status = shared.status.lock().expect("status lock");
             status.in_progress = shared.in_flight.lock().expect("flight lock").len() as u32;
@@ -821,6 +881,305 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert_eq!(again.status().waiting, 0);
         assert!(said.lock().unwrap().is_empty());
+    }
+
+    /// A watch over a folder that held `old` videos before it began, once its
+    /// first scan is over: the watcher, what it handed over and what the bin got.
+    struct Started {
+        dir: tempfile::TempDir,
+        engine: Engine,
+        watcher: Watcher,
+        handed: Arc<Mutex<Vec<Arrival>>>,
+        binned: Arc<Mutex<Vec<PathBuf>>>,
+    }
+
+    async fn started(old: usize, compress: bool) -> Started {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = dir.path().join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        for n in 1..=old {
+            std::fs::write(inbox.join(format!("old{n}.mp4")), b"not really a video").unwrap();
+        }
+        let binned: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        let bin = binned.clone();
+        let to_bin = Box::new(move |file: &Path| {
+            bin.lock().unwrap().push(file.to_path_buf());
+            Ok(())
+        });
+        let (data, work) = (dir.path().join("data"), dir.path().join("work"));
+        let engine = Engine::with_bin(&data, &work, Vec::new(), Arc::new(|_| {}), to_bin);
+        engine
+            .settings()
+            .update(|s| {
+                s.watch.enabled = true;
+                s.watch.folder = Some(inbox);
+                s.watch.compress = compress;
+                s.watch.originals = Originals::Delete;
+                s.watch.stable_seconds = 2;
+                s.watch.poll_seconds = 2;
+            })
+            .unwrap();
+        let handed: Arc<Mutex<Vec<Arrival>>> = Arc::default();
+        let watcher = relaunched(&engine, &data, &handed);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        Started { dir, engine, watcher, handed, binned }
+    }
+
+    fn relaunched(engine: &Engine, data: &Path, handed: &Arc<Mutex<Vec<Arrival>>>) -> Watcher {
+        let handed = handed.clone();
+        let watcher = Watcher::new(engine.clone(), data, Arc::new(move |a| handed.lock().unwrap().push(a)));
+        watcher.reload();
+        watcher
+    }
+
+    impl Started {
+        /// Changes the watch's settings as Settings does, and waits for the
+        /// scan that follows.
+        async fn change(&self, change: impl FnOnce(&mut WatchSettings)) {
+            self.engine.settings().update(|s| change(&mut s.watch)).unwrap();
+            self.watcher.reload();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+
+        async fn existing(&self, existing: Existing) {
+            self.change(|w| w.existing = existing).await;
+        }
+
+        /// Clips waiting for an answer, being compressed, and finished with.
+        fn counts(&self) -> (u32, u32, u32) {
+            let status = self.watcher.status();
+            (status.waiting, status.in_progress, status.done + status.failed)
+        }
+    }
+
+    /// Long enough for clips to settle and be handed over.
+    async fn several_scans() {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+
+    /// Without FFmpeg a clip fails for a reason that passes, and is tried again.
+    fn no_ffmpeg() -> bool {
+        let none = crate::ffmpeg::Tools::locate(None, &[]).is_err();
+        if none {
+            eprintln!("skipped: FFmpeg is not installed");
+        }
+        none
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn compress_those_too_asks_before_it_starts_and_does_each_once() {
+        if no_ffmpeg() {
+            return;
+        }
+        let s = started(7, true).await;
+        assert_eq!(s.counts(), (0, 0, 0), "skipped by the first scan");
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        assert_eq!(*s.handed.lock().unwrap(), [Arrival::Pile(7)]);
+
+        // Nothing starts, and nothing is deleted, however long the answer
+        // takes and whatever else is changed meanwhile.
+        several_scans().await;
+        s.change(|w| w.notify = false).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        assert_eq!(*s.handed.lock().unwrap(), [Arrival::Pile(7)], "said once");
+        assert!(s.binned.lock().unwrap().is_empty());
+
+        s.watcher.decide(true);
+        several_scans().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 7), "each was tried (none is a real video)");
+
+        // Those are finished with: choosing it again brings none back.
+        s.existing(Existing::NewOnly).await;
+        s.existing(Existing::ProcessExisting).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 7));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_answer_about_what_was_there_is_for_good_and_waits_for_the_next_start() {
+        // However few: the watch can't tell them from clips somebody said to skip.
+        let s = started(2, true).await;
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (2, 0, 0));
+
+        // Sub20 closes without an answer: asked again at the next start.
+        let data = s.dir.path().join("data");
+        s.watcher.pause();
+        let again = Started { watcher: relaunched(&s.engine, &data, &s.handed), ..s };
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(again.counts(), (2, 0, 0));
+
+        again.watcher.decide(false);
+        several_scans().await;
+        again.existing(Existing::NewOnly).await;
+        again.existing(Existing::ProcessExisting).await;
+        several_scans().await;
+        assert_eq!(again.counts(), (0, 0, 0), "skipped is for good");
+        again.watcher.pause();
+        let third = Started { watcher: relaunched(&again.engine, &data, &again.handed), ..again };
+        several_scans().await;
+        assert_eq!(third.counts(), (0, 0, 0));
+        assert!(third.binned.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn skip_again_hands_over_nothing_more_and_forgets_nothing() {
+        if no_ffmpeg() {
+            return;
+        }
+        let s = started(7, true).await;
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        s.existing(Existing::NewOnly).await;
+        assert_eq!(s.counts(), (0, 0, 0), "the question goes with the choice");
+
+        // Even after a yes, for what hasn't started.
+        s.existing(Existing::ProcessExisting).await;
+        s.watcher.decide(true);
+        s.existing(Existing::NewOnly).await;
+        std::fs::write(s.dir.path().join("inbox/new.mp4"), b"not really a video").unwrap();
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 1), "only the new one");
+
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (7, 0, 1), "still known, and asked about again");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn put_those_on_the_bench_too_hands_them_over_once() {
+        let s = started(7, false).await;
+        // Before they have settled, the watch is set to compress: now it asks.
+        s.existing(Existing::ProcessExisting).await;
+        s.change(|w| w.compress = true).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        s.handed.lock().unwrap().clear();
+
+        // Back to the bench, which has no question.
+        s.change(|w| w.compress = false).await;
+        assert_eq!(s.counts(), (0, 0, 0));
+        several_scans().await;
+        s.existing(Existing::NewOnly).await;
+        s.existing(Existing::ProcessExisting).await;
+        several_scans().await;
+        let handed = s.handed.lock().unwrap().clone();
+        let [Arrival::Bench(paths)] = handed.as_slice() else { panic!("{handed:?}") };
+        assert_eq!(paths.len(), 7);
+        // On the bench they are finished with for a compressing watch too.
+        s.change(|w| w.compress = true).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_pile_is_still_asked_about_after_the_watch_was_off_or_had_a_problem() {
+        let s = started(0, true).await;
+        s.change(|w| w.enabled = false).await;
+        for n in 1..=7 {
+            std::fs::write(s.dir.path().join(format!("inbox/clip{n}.mp4")), b"not really a video").unwrap();
+        }
+        s.change(|w| w.enabled = true).await;
+        assert_eq!(s.counts(), (7, 0, 0), "they arrived while nobody was looking");
+        s.change(|w| w.enabled = false).await;
+        s.change(|w| w.enabled = true).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0), "off and on isn't an answer");
+        // No results folder yet, saved twice, then the old choice again.
+        s.change(|w| w.output_mode = OutputMode::Folder).await;
+        assert!(s.watcher.status().problem.is_some());
+        s.change(|w| w.notify = false).await;
+        s.change(|w| w.output_mode = OutputMode::SameFolder).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        assert!(s.binned.lock().unwrap().is_empty());
+
+        // Another folder that isn't there, then the old one again.
+        let (inbox, gone) = (s.dir.path().join("inbox"), s.dir.path().join("gone"));
+        s.change(|w| w.folder = Some(gone)).await;
+        s.change(|w| w.folder = Some(inbox)).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0));
+
+        // Canceled ones are left alone until the next start, so no question.
+        s.change(|w| w.enabled = false).await;
+        for n in 1..=7 {
+            let clip = s.dir.path().join("inbox").join(format!("clip{n}.mp4"));
+            let print = fingerprint(&clip).unwrap();
+            s.watcher.shared.canceled.lock().unwrap().insert(key(&clip), print);
+        }
+        s.change(|w| w.enabled = true).await;
+        assert_eq!(s.counts(), (0, 0, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_yes_ends_with_cancel_all() {
+        if no_ffmpeg() {
+            return;
+        }
+        let s = started(7, true).await;
+        s.existing(Existing::ProcessExisting).await;
+        s.watcher.decide(true);
+        // One or two of them fail (none is a real video) before the cancel.
+        let canceled = || s.watcher.shared.canceled.lock().unwrap().len() as u32;
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while canceled() + s.counts().2 < 7 && Instant::now() < deadline {
+            s.engine.cancel_all();
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let left = canceled();
+        assert!(left > 0);
+        s.watcher.pause();
+        s.watcher.resume();
+        several_scans().await;
+        assert_eq!(s.counts(), (left, 0, 7 - left), "asked again");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_few_in_a_new_folder_can_still_be_skipped() {
+        let s = started(0, true).await;
+        let other = s.dir.path().join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("old.mp4"), b"not really a video").unwrap();
+        s.change(|w| (w.folder, w.existing) = (Some(other), Existing::ProcessExisting)).await;
+        s.existing(Existing::NewOnly).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0));
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (1, 0, 0), "still known");
+
+        // Asked about with new ones after a pause, then skipped: the new ones are left.
+        let third = s.dir.path().join("third");
+        std::fs::create_dir_all(&third).unwrap();
+        std::fs::write(third.join("old.mp4"), b"not really a video").unwrap();
+        s.change(|w| w.folder = Some(third.clone())).await;
+        s.watcher.pause();
+        for n in 1..=PILE {
+            std::fs::write(third.join(format!("new{n}.mp4")), b"not really a video").unwrap();
+        }
+        s.watcher.resume();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(s.counts(), (PILE as u32 + 1, 0, 0));
+        s.existing(Existing::NewOnly).await;
+        assert_eq!(s.counts(), (PILE as u32, 0, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_folder_chosen_with_a_pile_in_it_is_asked_about() {
+        let s = started(0, true).await;
+        let other = s.dir.path().join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        for n in 1..=PILE + 1 {
+            std::fs::write(other.join(format!("old{n}.mp4")), b"not really a video").unwrap();
+        }
+        s.change(|w| (w.folder, w.existing) = (Some(other), Existing::ProcessExisting)).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (PILE as u32 + 1, 0, 0));
+        s.existing(Existing::NewOnly).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0));
     }
 
     #[tokio::test(flavor = "multi_thread")]

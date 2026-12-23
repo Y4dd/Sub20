@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, backend } from "../app.svelte";
-  import { plain, readSize, sizeName, when, BIN, CODEC_LABEL } from "../format";
+  import { plain, plural, readSize, sizeName, when, BIN, CODEC_LABEL } from "../format";
   import type { ClipFolder, EncoderStatus, Family, Profile, WatchStatus } from "../types";
   import Icon from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
@@ -344,6 +344,7 @@
             Watching. {watch.benched} put on the bench since the app opened.
           {:else if watch.running}
             Watching. {watch.done} compressed{watch.failed ? `, ${watch.failed} failed` : ""}{watch.inProgress ? `, ${watch.inProgress} in progress` : ""} since the app opened.
+            {#if watch.waiting}{plural(watch.waiting, "clip is", "clips are")} waiting: close Settings to compress or skip {watch.waiting === 1 ? "it" : "them"}.{/if}
           {:else}
             Not watching.
           {/if}
