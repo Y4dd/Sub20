@@ -74,7 +74,8 @@ starts, or when you change the watch's settings.
 Videos that are in the folder when you choose it are skipped unless you say
 otherwise under **Already there**, which you can do at any time. Before Sub20
 compresses the videos it skipped, it asks. Once you say to skip them, they
-stay skipped.
+stay skipped. Videos in subfolders count as already in the folder when you
+switch on **Look inside subfolders too**.
 
 ## How it stays under the limit
 

@@ -6,6 +6,15 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Switching on "Look inside subfolders too" for a watched folder no longer
+  starts the videos already in the subfolders. They count as already there, so
+  "Already there" decides: skipped, put on the bench, or compressed, with the
+  same question first when there are more than five. The same goes for videos
+  in a results folder inside the watched one when you choose another place for
+  the results.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed

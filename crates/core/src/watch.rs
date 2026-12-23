@@ -108,7 +108,7 @@ enum Outcome {
     /// Given up on: it couldn't be compressed, or somebody said to skip it.
     Failed,
     /// Was already there when the watch began, so only for
-    /// [`Existing::ProcessExisting`]. Up to 0.9.8 a clip somebody said to skip
+    /// [`Existing::ProcessExisting`]. Up to 0.9.7 a clip somebody said to skip
     /// was written like this too, so none is compressed without the question.
     Skipped,
     /// Handed over to go on the bench.
@@ -139,9 +139,47 @@ struct Seen {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct Memory {
     folder: Option<PathBuf>,
-    /// The "what was already here" snapshot has been taken for `folder`.
+    /// The "what was already here" snapshot has been taken for `folder`, as the
+    /// settings show it. False again once they show something else, until the
+    /// next look; if Sub20 closes before it, all that is unknown by then counts
+    /// as already there.
     baselined: bool,
     files: HashMap<String, Seen>,
+    /// How the last look saw the folder. Not saved: at a start the settings
+    /// still say it, if `baselined`. shortcut: so a change goes unnoticed if it
+    /// was made by hand while Sub20 was closed, or if Sub20 died between saving
+    /// the settings and `reload`; save this (a format change) if that matters.
+    #[serde(skip)]
+    view: Option<View>,
+}
+
+/// The settings that decide which of the folder's videos the watch sees.
+#[derive(Clone, Debug, PartialEq)]
+struct View {
+    recursive: bool,
+    /// The results folder, left out. None where it makes no difference.
+    results: Option<PathBuf>,
+}
+
+impl View {
+    fn of(config: &WatchSettings) -> View {
+        let results = match config.output_mode {
+            OutputMode::Folder if config.recursive => config.output_folder.clone(),
+            _ => None,
+        };
+        let inside = |results: &PathBuf| {
+            config.folder.as_ref().is_some_and(|folder| results != folder && results.starts_with(folder))
+        };
+        View { recursive: config.recursive, results: results.filter(inside) }
+    }
+
+    /// The videos it shows, or `None` while the folder can't be read.
+    /// shortcut: an empty mount point (Linux) reads as an empty folder, and what
+    /// is mounted there later as new; watch for the device changing if that is seen.
+    fn list(&self, folder: &Path) -> Option<Vec<Found>> {
+        std::fs::read_dir(folder).ok()?;
+        Some(candidates(folder, self.recursive, self.results.as_deref()))
+    }
 }
 
 impl Memory {
@@ -203,7 +241,7 @@ struct Shared {
     /// The pile (keys), while the question is open.
     held: Mutex<Option<HashSet<String>>>,
     /// Clips (keys) that were already there and are to be compressed: somebody
-    /// said yes, or they are the few of a new folder. Never saved, so those
+    /// said yes, or they are the few let in by `take_stock`. Never saved, so those
     /// marked [`Outcome::Skipped`] are asked about again at the next start.
     agreed: Mutex<HashSet<String>>,
     hand: Hand,
@@ -221,10 +259,14 @@ pub struct Watcher {
 impl Watcher {
     pub fn new(engine: Engine, data_dir: &Path, hand: Hand) -> Watcher {
         let memory_path = data_dir.join("watch.json");
-        let memory = crate::settings::read_json(&memory_path)
+        let mut memory: Memory = crate::settings::read_json(&memory_path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
+        let config = engine.settings().get().watch;
+        if memory.baselined && memory.folder == config.folder {
+            memory.view = Some(View::of(&config));
+        }
         Watcher {
             shared: Arc::new(Shared {
                 engine,
@@ -289,6 +331,21 @@ impl Watcher {
             self.paused.store(false, Ordering::SeqCst);
         }
         let paused = self.paused.load(Ordering::SeqCst);
+        let no_results_folder = config.output_mode == OutputMode::Folder && config.output_folder.is_none();
+        // What other settings bring into view was already there.
+        if let (Some(folder), true) = (&config.folder, config.folder == memory.folder) {
+            let baselined = memory.view.as_ref() == Some(&View::of(&config));
+            if memory.baselined != baselined {
+                memory.baselined = baselined;
+                save(&self.shared, &memory);
+            }
+            // No scan is coming to look, and what is saved from now on is new.
+            if !memory.baselined && (paused || !config.enabled || no_results_folder) {
+                if let Some(files) = View::of(&config).list(folder) {
+                    take_stock(&self.shared, &config, folder, &files, &mut memory);
+                }
+            }
+        }
         let retried = {
             let mut stuck = self.shared.stuck.lock().expect("stuck lock");
             self.shared.reloads.fetch_add(1, Ordering::SeqCst);
@@ -303,7 +360,7 @@ impl Watcher {
         let over = !config.enabled || !config.compress || config.folder != memory.folder;
         if (over || config.existing == Existing::NewOnly) && !agreed.is_empty() {
             for k in agreed.drain() {
-                // The few of a new folder, not marked until now: see `scan`.
+                // One of the few let in, not marked until now: see `take_stock`.
                 if let (false, Some(print)) = (memory.files.contains_key(&k), fingerprint(Path::new(&k))) {
                     memory.files.insert(k, Seen { print, outcome: Outcome::Skipped });
                 }
@@ -336,7 +393,7 @@ impl Watcher {
             status.problem = Some("Choose a folder that exists.".into());
             return;
         };
-        if config.output_mode == OutputMode::Folder && config.output_folder.is_none() {
+        if no_results_folder {
             status.problem = Some("Choose where the results go.".into());
             return;
         }
@@ -443,11 +500,8 @@ fn scan(
     settling: &mut HashMap<String, (Fingerprint, Instant)>,
     stop: &watch::Receiver<bool>,
 ) {
-    let skip = match config.output_mode {
-        OutputMode::Folder => config.output_folder.as_deref(),
-        OutputMode::SameFolder | OutputMode::Replace => None,
-    };
-    let files = candidates(folder, config.recursive, skip);
+    // Away for now (a drive, a share): nothing to go by.
+    let Some(files) = View::of(config).list(folder) else { return };
     let now = Instant::now();
 
     let mut memory = shared.memory.lock().expect("memory lock");
@@ -456,19 +510,8 @@ fn scan(
         return;
     }
     let to_do = config.existing == Existing::ProcessExisting;
-    if !memory.baselined {
-        // A few to compress go straight in, as a few new ones do; the rest
-        // are taken up from here below, once somebody has said so.
-        let few = to_do && config.compress && files.len() <= PILE;
-        for found in &files {
-            if few {
-                shared.agreed.lock().expect("agreed lock").insert(key(&found.path));
-            } else if let Some(print) = fingerprint(&found.path) {
-                memory.files.insert(key(&found.path), Seen { print, outcome: Outcome::Skipped });
-            }
-        }
-        memory.baselined = true;
-        save(shared, &memory);
+    if !memory.baselined && !take_stock(shared, config, folder, &files, &mut memory) {
+        return;
     }
 
     // Many clips that arrived while Sub20 was closed wait for a question,
@@ -564,6 +607,58 @@ fn scan(
     let mut status = shared.status.lock().expect("status lock");
     status.last_scan = history::now();
     status.in_progress = shared.in_flight.lock().expect("flight lock").len() as u32;
+}
+
+/// Marks what is already there: everything in a new folder, else what the
+/// watch's settings have brought into view since it last looked. False if the
+/// folder went away meanwhile.
+/// shortcut: a subfolder that can't be read just then counts as new once it
+/// can; have `candidates` name those if it is ever seen.
+fn take_stock(shared: &Shared, config: &WatchSettings, folder: &Path, files: &[Found], memory: &mut Memory) -> bool {
+    let in_view = match &memory.view {
+        Some(last) => last.list(folder),
+        None => Some(Vec::new()),
+    };
+    let Some(in_view) = in_view else { return false };
+    let in_view: HashSet<PathBuf> = in_view.into_iter().map(|found| found.path).collect();
+    // shortcut: a renamed result is known only by its history entry, so not
+    // once that is gone, nor if it was renamed outside Sub20; mark results themselves if that matters.
+    let made: HashSet<(PathBuf, u64)> =
+        shared.engine.history().list().into_iter().map(|e| (e.result.output, e.result.size_bytes)).collect();
+    let held = shared.held.lock().expect("held lock").clone().unwrap_or_default();
+    let mut there = Vec::new();
+    for Found { path, .. } in files {
+        let k = key(path);
+        // Asked about already, or seen before: not for the settings to decide.
+        if in_view.contains(path) || held.contains(&k) {
+            continue;
+        }
+        let Some(print) = fingerprint(path) else { continue };
+        if memory.files.get(&k).is_some_and(|seen| seen.print == print) {
+            continue;
+        }
+        if made.contains(&(path.clone(), print.size)) {
+            memory.files.insert(k, Seen { print, outcome: Outcome::Done });
+        } else {
+            there.push((k, print));
+        }
+    }
+    // A few to compress go straight in, as a few new ones do; the rest are
+    // taken up from here by the scan, once somebody has said so.
+    if config.existing == Existing::ProcessExisting && config.compress && there.len() <= PILE {
+        shared.agreed.lock().expect("agreed lock").extend(there.into_iter().map(|(k, _)| k));
+    } else {
+        let mut agreed = shared.agreed.lock().expect("agreed lock");
+        for (k, print) in there {
+            // An earlier yes, or being let in as one of a few, was for that time.
+            agreed.remove(&k);
+            memory.files.insert(k, Seen { print, outcome: Outcome::Skipped });
+        }
+    }
+    memory.baselined = true;
+    memory.view = Some(View::of(config));
+    save(shared, memory);
+    true
 }
 
 fn key(path: &Path) -> String {
@@ -945,6 +1040,13 @@ mod tests {
             self.change(|w| w.existing = existing).await;
         }
 
+        /// Closes Sub20 and starts it again.
+        async fn restart(self) -> Started {
+            let watcher = relaunched(&self.engine, &self.dir.path().join("data"), &self.handed);
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            Started { watcher, ..self }
+        }
+
         /// Clips waiting for an answer, being compressed, and finished with.
         fn counts(&self) -> (u32, u32, u32) {
             let status = self.watcher.status();
@@ -1164,6 +1266,273 @@ mod tests {
         assert_eq!(s.counts(), (PILE as u32 + 1, 0, 0));
         s.existing(Existing::NewOnly).await;
         assert_eq!(s.counts(), (PILE as u32, 0, 0));
+    }
+
+    fn put(folder: &Path, names: &[&str]) {
+        std::fs::create_dir_all(folder).unwrap();
+        for name in names {
+            std::fs::write(folder.join(name), b"not really a video").unwrap();
+        }
+    }
+
+    /// Subfolders switched on while the watch is `how`, with three videos in one.
+    async fn subfolders_switched_on(how: &str) {
+        let s = started(0, true).await;
+        let (inbox, away) = (s.dir.path().join("inbox"), s.dir.path().join("away"));
+        let game = inbox.join("game");
+        put(&game, &["old1.mp4", "old2.mp4", "old3.mp4"]);
+        let s = if how == "after a restart" { s.restart().await } else { s };
+        // New, and not settled by the switch. What is unknown at a start
+        // before the next look counts as already there, though.
+        let closed = how == "away, then closed";
+        if !closed {
+            put(&inbox, &["new0.mp4"]);
+        }
+        match how {
+            "paused" => s.watcher.pause(),
+            "off" | "off and away" => s.change(|w| w.enabled = false).await,
+            _ => {}
+        }
+        if how.contains("away") {
+            std::fs::rename(&inbox, &away).unwrap();
+        }
+        s.change(|w| w.recursive = true).await;
+        let s = match how {
+            "away" => {
+                std::fs::rename(&away, &inbox).unwrap();
+                s.change(|_| {}).await;
+                s
+            }
+            "off and away" => {
+                std::fs::rename(&away, &inbox).unwrap();
+                s.change(|w| w.enabled = true).await;
+                s
+            }
+            "away, then closed" => {
+                std::fs::rename(&away, &inbox).unwrap();
+                s.restart().await
+            }
+            _ => s,
+        };
+        // Saved after the switch, so new, wherever they are.
+        put(&game, &["new1.mp4"]);
+        put(&inbox, &["new2.mp4"]);
+        match how {
+            "paused" => s.watcher.resume(),
+            "off" => s.change(|w| w.enabled = true).await,
+            _ => {}
+        }
+        several_scans().await;
+        several_scans().await;
+        let new = if closed { 2 } else { 3 };
+        assert_eq!(s.counts(), (0, 0, new), "{how}: the new ones, and none that was there");
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (3, 0, new), "{how}: the old ones are asked about");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn videos_in_subfolders_switched_on_later_are_already_there() {
+        if no_ffmpeg() {
+            return;
+        }
+        tokio::join!(
+            subfolders_switched_on("running"),
+            subfolders_switched_on("after a restart"),
+            subfolders_switched_on("off and away"),
+            subfolders_switched_on("paused"),
+            subfolders_switched_on("off"),
+            subfolders_switched_on("away"),
+            subfolders_switched_on("away, then closed"),
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn subfolders_with_a_pile_are_asked_about_or_benched_once() {
+        let names = ["1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4", "6.mp4"];
+        for compress in [true, false] {
+            let s = started(0, compress).await;
+            s.existing(Existing::ProcessExisting).await;
+            put(&s.dir.path().join("inbox").join("game"), &names);
+            s.change(|w| w.recursive = true).await;
+            several_scans().await;
+            if compress {
+                assert_eq!(s.counts(), (6, 0, 0));
+                assert!(s.binned.lock().unwrap().is_empty());
+                continue;
+            }
+            s.change(|w| w.recursive = false).await;
+            s.change(|w| w.recursive = true).await;
+            several_scans().await;
+            let handed = s.handed.lock().unwrap().clone();
+            let [Arrival::Bench(paths)] = handed.as_slice() else { panic!("{handed:?}") };
+            assert_eq!(paths.len(), 6);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn subfolders_off_and_on_again_start_nothing_that_came_meanwhile() {
+        if no_ffmpeg() {
+            return;
+        }
+        let s = started(0, true).await;
+        let game = s.dir.path().join("inbox").join("game");
+        s.change(|w| w.recursive = true).await;
+        put(&game, &["seen.mp4"]);
+        several_scans().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 1));
+        s.change(|w| w.recursive = false).await;
+        put(&game, &["unseen1.mp4", "unseen2.mp4"]);
+        s.change(|w| w.recursive = true).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 1));
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (2, 0, 1), "and not the one done before");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_few_let_in_before_are_asked_about_with_the_rest() {
+        let s = started(0, true).await;
+        s.existing(Existing::ProcessExisting).await;
+        let game = s.dir.path().join("inbox").join("game");
+        put(&game, &["1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4"]);
+        s.change(|w| w.recursive = true).await;
+        s.change(|w| w.recursive = false).await;
+        put(&game, &["6.mp4", "7.mp4"]);
+        s.change(|w| w.recursive = true).await;
+        several_scans().await;
+        assert_eq!(s.counts(), (7, 0, 0));
+        assert!(s.binned.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_question_about_subfolders_outlives_switching_them_off_and_on() {
+        if no_ffmpeg() {
+            return;
+        }
+        let s = started(0, true).await;
+        s.change(|w| w.recursive = true).await;
+        s.watcher.pause();
+        let game = s.dir.path().join("inbox").join("game");
+        put(&game, &["1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4", "6.mp4"]);
+        s.watcher.resume();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(s.counts(), (6, 0, 0));
+        s.change(|w| w.recursive = false).await;
+        s.change(|w| w.recursive = true).await;
+        assert_eq!(s.counts(), (6, 0, 0));
+        s.watcher.decide(true);
+        several_scans().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 6), "a yes still counts");
+    }
+
+    /// The results folder set to `results` while the watched one is away.
+    async fn results_moved_while_away(recursive: bool, results: &str) {
+        let s = started(0, true).await;
+        s.change(|w| w.recursive = recursive).await;
+        let (inbox, away) = (s.dir.path().join("inbox"), s.dir.path().join("away"));
+        std::fs::rename(&inbox, &away).unwrap();
+        let folder = Some(s.dir.path().join(results));
+        s.change(|w| (w.output_mode, w.output_folder) = (OutputMode::Folder, folder)).await;
+        std::fs::rename(&away, &inbox).unwrap();
+        put(&inbox, &["new.mp4"]);
+        let s = s.restart().await;
+        several_scans().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 1), "subfolders {recursive}, results in {results}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_results_folder_that_hides_nothing_leaves_out_no_new_clip() {
+        if no_ffmpeg() {
+            return;
+        }
+        tokio::join!(
+            results_moved_while_away(false, "inbox/small"),
+            results_moved_while_away(true, "elsewhere"),
+            results_moved_while_away(true, "inbox"),
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_folder_chosen_again_after_a_restart_is_looked_at_afresh() {
+        let s = started(0, true).await;
+        let (inbox, away) = (s.dir.path().join("inbox"), s.dir.path().join("away"));
+        put(&inbox.join("game"), &["old1.mp4", "old2.mp4", "old3.mp4"]);
+        let nowhere = Some(s.dir.path().join("nowhere"));
+        s.change(|w| (w.folder, w.recursive) = (nowhere, true)).await;
+        let s = s.restart().await;
+        std::fs::rename(&inbox, &away).unwrap();
+        s.change(|w| w.folder = Some(inbox.clone())).await;
+        std::fs::rename(&away, &inbox).unwrap();
+        let s = s.restart().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_results_folder_no_longer_left_out_starts_nothing() {
+        let s = started(0, true).await;
+        let results = s.dir.path().join("inbox").join("small");
+        put(&results, &["clip-20mb.mp4", "renamed.mp4", "mine.mp4"]);
+        let result = crate::job::JobResult {
+            output: results.join("renamed.mp4"),
+            size_bytes: b"not really a video".len() as u64,
+            original_bytes: 1,
+            duration: 1.0,
+            short_of: None,
+            stopped: None,
+            width: 2,
+            height: 2,
+            video_kbps: 1,
+            audio_kbps: 0,
+            encoder: "libx264".into(),
+            hardware: false,
+            fell_back_from: None,
+            attempts: 1,
+            elapsed_seconds: 1.0,
+            target_mb: None,
+            replaced_original: false,
+        };
+        let input = s.dir.path().join("clip.mp4");
+        // Replaced twice, so in the history twice.
+        let size = result.size_bytes;
+        for (id, name, size_bytes) in
+            [("1", "renamed.mp4", size + 1), ("2", "renamed.mp4", size), ("3", "renamed-2.mp4", size)]
+        {
+            let made = history::Entry {
+                id: id.into(),
+                finished_at: history::now(),
+                input: input.clone(),
+                trimmed: false,
+                origin: Origin::Manual,
+                result: crate::job::JobResult { output: results.join(name), size_bytes, ..result.clone() },
+            };
+            s.engine.history().add(made).unwrap();
+        }
+        let there = Some(results.clone());
+        s.change(|w| (w.recursive, w.output_mode, w.output_folder) = (true, OutputMode::Folder, there)).await;
+        put(&results, &["later.mp4"]);
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0), "left out");
+        // Something else took a result's name.
+        std::fs::write(results.join("renamed-2.mp4"), b"another video").unwrap();
+        let elsewhere = Some(s.dir.path().join("elsewhere"));
+        for (mode, folder) in [(OutputMode::SameFolder, Some(results)), (OutputMode::Folder, elsewhere)] {
+            s.change(|w| (w.output_mode, w.output_folder) = (mode, folder)).await;
+            several_scans().await;
+            assert_eq!(s.counts(), (0, 0, 0));
+        }
+        s.existing(Existing::ProcessExisting).await;
+        assert_eq!(s.counts(), (3, 0, 0), "mine, later and renamed-2 aren't Sub20's own");
+
+        // All in the format that 0.9 has always written.
+        let saved = std::fs::read_to_string(s.dir.path().join("data").join("watch.json")).unwrap();
+        let saved: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&saved).unwrap();
+        let mut keys: Vec<_> = saved.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["baselined", "files", "folder"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
