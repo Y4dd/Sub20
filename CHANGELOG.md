@@ -28,8 +28,8 @@ What changed in each release. The format follows
   "Compress those too" or "Put those on the bench too" takes up the videos
   the watch had skipped. Sub20 asks before it compresses them, and choosing
   "Skip" again before you answer leaves them alone.
-- A newly chosen folder with more than five videos in it is asked about too
-  when they are to be compressed. They used to start at once.
+- If a newly chosen folder has more than five videos to compress, Sub20 asks
+  first.
 - When the folder watch is switched off and on, more than five new clips are
   asked about, as when Sub20 starts. They used to start at once, even if
   Sub20 was still asking about them.
