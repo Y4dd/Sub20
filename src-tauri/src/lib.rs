@@ -518,8 +518,8 @@ async fn save_bench(state: State<'_, AppState>, clips: Vec<BenchClip>) -> Comman
 
 /// Clips the folder watch puts on the bench: saved with it first, so they
 /// wait there while there is no window, then sent to the window if there is
-/// one. Results Sub20 made are left out (a name typed for a result isn't
-/// one the watch recognises as its own).
+/// one. Results Sub20 made are left out (the watch knows one under a typed
+/// name only by its history entry).
 fn bench_arrivals(
     app: &AppHandle,
     file: &Path,

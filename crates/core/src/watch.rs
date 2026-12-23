@@ -346,7 +346,7 @@ impl Watcher {
             // No scan is coming to look, and what is saved from now on is new.
             if !memory.baselined && (paused || !config.enabled || no_results_folder) {
                 if let Some(files) = View::of(&config).list(folder) {
-                    recognise(&self.shared, &files, &mut memory);
+                    recognise(&self.shared, &config, &files, &mut memory);
                     take_stock(&self.shared, &config, folder, &files, &mut memory);
                 }
             }
@@ -517,7 +517,7 @@ fn scan(
         return;
     }
     let to_do = config.existing == Existing::ProcessExisting;
-    recognise(shared, &files, &mut memory);
+    recognise(shared, config, &files, &mut memory);
     if !memory.baselined && !take_stock(shared, config, folder, &files, &mut memory) {
         shared.launched.store(true, Ordering::SeqCst);
         return;
@@ -633,8 +633,9 @@ fn scan(
 /// result of Sub20's own is done, and one that was only renamed (the same size
 /// and date, and gone from where it was) keeps its mark, or its place in the
 /// question or among the canceled ones. A copy, whose original is still there,
-/// is new.
-fn recognise(shared: &Shared, files: &[Found], memory: &mut Memory) {
+/// is new. So is one that was on the bench, for a watch that puts them there:
+/// the bench has it by its old name.
+fn recognise(shared: &Shared, config: &WatchSettings, files: &[Found], memory: &mut Memory) {
     let mut held = shared.held.lock().expect("held lock");
     let mut canceled = shared.canceled.lock().expect("canceled lock");
     let mut history = None;
@@ -656,23 +657,29 @@ fn recognise(shared: &Shared, files: &[Found], memory: &mut Memory) {
                     || (old.to_lowercase() == k.to_lowercase() && !files.iter().any(|found| key(&found.path) == *old)))
         };
         // Known by its name, and by its size once renamed. shortcut: not with
-        // the history off or cleared, unless the watch saw it under the name
-        // Sub20 gave it; keep a list of results if that matters.
+        // the history off or cleared, unless the watch saw it under a name that
+        // `looks_generated`, so a Replace or a typed name is compressed again
+        // then; keep a list of results if that matters.
         let history = history.get_or_insert_with(|| shared.engine.history().list());
         let ours = looks_generated(&path.file_stem().unwrap_or_default().to_string_lossy())
             || history
                 .iter()
                 .map(|entry| &entry.result)
                 .any(|result| result.size_bytes == print.size && (result.output == *path || !result.output.exists()));
+        let kept = |seen: &Seen| config.compress || seen.outcome != Outcome::Benched;
         if ours {
             marks.push((k.clone(), Seen { print, outcome: Outcome::Done }));
-        } else if let Some((old, seen)) = memory.files.iter().find(|(old, seen)| was_here(old, &seen.print)) {
+        } else if let Some((old, seen)) =
+            memory.files.iter().find(|(old, seen)| kept(seen) && was_here(old, &seen.print))
+        {
             left.push(old.clone());
             marks.push((k.clone(), seen.clone()));
         }
         for waiting in held.iter_mut().chain([&mut *canceled]) {
-            let old = waiting.iter().find(|(old, then)| was_here(old, then)).map(|(old, _)| old.clone());
-            if let (Some(old), false) = (old, waiting.contains_key(&k)) {
+            if waiting.contains_key(&k) {
+                continue;
+            }
+            if let Some(old) = waiting.iter().find(|(old, then)| was_here(old, then)).map(|(old, _)| old.clone()) {
                 waiting.remove(&old);
                 waiting.insert(k.clone(), print);
             }
@@ -1759,6 +1766,28 @@ mod tests {
         assert_eq!((outcome("best.mp4"), outcome("copy.mp4")), (Outcome::Skipped, Outcome::Failed), "the copy started");
         s.existing(Existing::ProcessExisting).await;
         assert_eq!(s.counts(), (13, 0, 2), "asked about under their new names");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_benched_clip_is_handed_over_again_under_a_new_name() {
+        let s = started(1, false).await;
+        let inbox = s.dir.path().join("inbox");
+        put(&inbox, &["clip.mp4"]);
+        several_scans().await;
+        several_scans().await;
+        rename(&inbox, "clip.mp4", "best.mp4");
+        rename(&inbox, "old1.mp4", "older.mp4");
+        several_scans().await;
+        several_scans().await;
+        let benched = |name: &str| Arrival::Bench(vec![inbox.join(name)]);
+        assert_eq!(*s.handed.lock().unwrap(), [benched("clip.mp4"), benched("best.mp4")], "not the skipped one");
+
+        // Compressing, it stays a clip that was on the bench.
+        s.change(|w| w.compress = true).await;
+        rename(&inbox, "best.mp4", "ace.mp4");
+        several_scans().await;
+        several_scans().await;
+        assert_eq!(s.counts(), (0, 0, 0));
     }
 
     #[tokio::test(flavor = "multi_thread")]
