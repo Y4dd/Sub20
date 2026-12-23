@@ -842,7 +842,7 @@ bytes gone is held with broken blocks and the original replaced.
 
 **The lighter way ("few")**, built the same day as `5623692` with both guards. Only the front is touched: `tpad` puts the still at the
 trim's start five times, and later frames are meant to keep their own time. It is used only for H.264 whose file states how
-long each frame is held and whose still decodes without an error, and it fills a trim that ends inside the still. It passed every row above (one try each, sizes within 7% of "off")
+long each frame is held and whose still decodes without an error, and it fills a trim that ends inside the still. It passed every row above by what the table asks (one try each, sizes within 7% of "off"; the 1 fps row says nothing of where its frames land)
 and the whole test suite on FFmpeg 9.0.2; the five related tests and its own pass on 9.1. It cost 0.07 to 0.10 s for a trim that doesn't begin in a still and 0.33 to 0.38 s for one that does (300 s of 1080p60).
 Its review and CI then found what stopped it. Each sends an original to the bin that stays today:
 
@@ -851,7 +851,7 @@ Its review and CI then found what stopped it. Each sends an original to the bin 
 | 3 fps MP4, no frames from 4.2 to 4.8 s, trimmed 4.1 to 24; and a steady 1 fps, 10.3 to 20 | next picture first, original stays | the copies take the next five places at that rate, later frames are pushed back and some are lost, ORIGINAL BINNED | review and session |
 | MP4 cut off right after the still, index at the front, muted, trimmed 4.5 to 10.5 | job fails, original stays | 6 s of the still, nothing said, ORIGINAL BINNED | review and session |
 | Two clips joined, only the second with colour tags, trimmed from a still in the first | original stays | the second's first picture shown 2.4 s early, ORIGINAL BINNED | review |
-| Any still, FFmpeg 6.1.1 (Ubuntu 24.04) | next picture first, original stays | what follows the still comes 1.7 s late, ORIGINAL BINNED | CI |
+| FFmpeg 6.1.1 (Ubuntu 24.04), an MP4 with a still from 3 to 7 s, trimmed 4.5 to 10.5; the only one that ran there | next picture first, original stays | what follows the still comes 1.7 s late, ORIGINAL BINNED | CI |
 
 The first comes from FFmpeg placing frames on a grid at the source's rate while the copies are at most 0.1 s apart. The third is FFmpeg starting the filters again
 where the picture's size or tags change. The last is probably because 6.1.1 writes MP4 at a constant frame rate and gives each copy the still's whole length: the filters
