@@ -8,8 +8,8 @@ What changed in each release. The format follows
 
 ### Fixed
 
-- The bitrate shown before compressing is the one Sub20 will aim for. For a
-  clip already smaller than the size you pick it named a higher one.
+- The bitrate shown before compressing is the one Sub20 plans for. For a clip
+  already smaller than the size you pick it named a higher one.
 - A video whose file ends early, such as a copy or a download that stopped,
   is no longer replaced or put in the Recycle Bin after compressing. The
   part that can be read is saved, and Sub20 says how much is missing. If
@@ -42,6 +42,11 @@ What changed in each release. The format follows
 - When FFmpeg was slow to list what it can do, Sub20 could take every encoder
   for missing, or leave HDR videos looking grey, until it was restarted. It
   asks again now.
+
+### Changed
+
+- Clips under 30 seconds compressed to H.264 on an NVIDIA graphics card need a
+  second try less often, so most finish sooner.
 
 ## [0.9.7] - 2026-12-21
 

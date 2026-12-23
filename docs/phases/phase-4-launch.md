@@ -138,6 +138,7 @@ Plan 5's 5.3: a page on the site, through `Doc.astro`, written as a person expla
 | Next smaller picture, 720p or more, then the CPU at the planned picture | `plan.rs` `smaller`, `SMALLEST_STEP`; CLAUDE.md, Engine decisions; `record.md`, P2-T2 |
 | 1.5% over, 24.7 s through `libx264`; 720p at 95.4% in 18.2 s | `record.md`, P2-T2 |
 | Aims of 7, 7, 4 and 3%; over 20 → 3, 19 → 4, 3 → 0, 5 → 3 of 26 | `plan.rs` `first_aim_margin`; `record.md`, P2-T2 and "A first aim for the CPU encoders" |
+| `h264_nvenc` under 30 s: 0.6 s of video, 20% at most; over 193 → 66 of 304; 18 recordings | `plan.rs` `first_aim_margin`; `record.md`, "First tries on short clips" |
 | `libx265`'s one recording at about 6%, about 7% to bring it under | `record.md`, "A first aim for the CPU encoders" |
 | HEVC at 10 MB: 3 tries in 22.4 s, then 2 in 15.7 s | `record.md`, P2-T2 |
 | `h264_nvenc` under in 21 of 26; SVT-AV1 in all 26 | `record.md`, "First tries per encoder" |
