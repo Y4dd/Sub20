@@ -191,7 +191,7 @@
         <button type="button" class="link" onclick={testAgain} disabled={testing}>{testing ? "Testing…" : "Test again"}</button>
         <span class="muted">Last tested {when(app.report.checkedAt).toLowerCase()}.</span>
       </p>
-    {:else if app.ffmpeg.found}
+    {:else if !app.ffmpeg || app.ffmpeg.found}
       <p class="muted">Testing encoders…</p>
     {:else}
       <p class="muted">FFmpeg has to be found before encoders can be tested.</p>
@@ -368,7 +368,9 @@
   {#if backend.can.ffmpeg}
   <section>
     <h3>FFmpeg</h3>
-    {#if app.ffmpeg.found}
+    {#if !app.ffmpeg}
+      <p class="muted">Checking FFmpeg…</p>
+    {:else if app.ffmpeg.found}
       <p class="path flush">
         <span title={app.ffmpeg.folder}>{app.ffmpeg.version ?? "Found"} in {app.ffmpeg.folder}</span>
       </p>

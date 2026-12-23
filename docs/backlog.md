@@ -34,7 +34,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **From the December research** (2026-12-21; read in the code, not reproduced; Phase 6 took the rest):
 - **The shipped profile "Smallest (AV1)" saves MKV:** now P8-T3.
-- **The window stays blank while FFmpeg is slow to answer:** `bootstrap` waits up to 10 seconds for `ffmpeg -version`. Return the settings first and check FFmpeg after. S to M.
 - **An encoder that hangs is never noticed:** an encode has no time limit; Cancel works. M. FFmpeg 9.0.2 itself hung on a trim of one odd fragmented MP4 made for a test (P8-T2, tried outside the app).
 - **NVENC's quality features are off** (lookahead, adaptive quantisation, multipass). Needs a quality measure (SSIM or VMAF) that `perf` doesn't have, and the first aims measured again. M.
 - **200 filmstrips take about two minutes,** two at a time (`pick.md` 16, never moved here). S.

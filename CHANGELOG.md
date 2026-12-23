@@ -12,6 +12,13 @@ What changed in each release. The format follows
   where the video stands still or is damaged. The result may start with the
   wrong picture there, so Sub20 says so and keeps the original. It also keeps
   it when a trim ends in a damaged part and comes out short.
+- The window no longer stays empty while FFmpeg is slow to start, which could
+  last ten seconds or more. It opens at once, and videos added meanwhile are
+  read as soon as FFmpeg answers.
+- A video opened with Sub20 while it was still starting is no longer lost.
+- Videos waiting in the list from last time are kept when FFmpeg is missing
+  or doesn't start, and come back once it works. They used to be gone for
+  good.
 
 ## [0.9.8] - 2026-12-23
 

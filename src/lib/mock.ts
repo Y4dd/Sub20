@@ -399,8 +399,6 @@ export const mockBackend: Backend = {
   },
   bootstrap: async () => ({
     settings: structuredClone(settings),
-    // `?noffmpeg` starts as a lean build on a computer without FFmpeg.
-    ffmpeg: noFfmpeg ? NO_FFMPEG : DEMO_FFMPEG,
     version: "0.1.0",
     bundled: false,
     ffmpegNotice: null,
@@ -414,7 +412,13 @@ export const mockBackend: Backend = {
       ? DEMOS.slice(0, 3).map((demo) => inFolder(VIDEOS, demo.name))
       : [],
   }),
-  ffmpegStatus: async () => (noFfmpeg ? NO_FFMPEG : DEMO_FFMPEG),
+  // `?noffmpeg` starts as a lean build on a computer without FFmpeg; `?slowffmpeg`, or `=8`,
+  // takes five or eight seconds to answer.
+  ffmpegStatus: async () => {
+    const slow = new URLSearchParams(location.search).get("slowffmpeg");
+    if (slow !== null) await new Promise((resolve) => setTimeout(resolve, (Number(slow) || 5) * 1000));
+    return noFfmpeg ? NO_FFMPEG : DEMO_FFMPEG;
+  },
   // `?noffmpeg=fail` makes the download fail halfway.
   downloadFfmpeg: async (onProgress) => {
     const size = 84 * 1048576;

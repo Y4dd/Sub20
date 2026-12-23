@@ -96,6 +96,11 @@ const FLAGS: [string, (page: import("playwright-core").Page) => Promise<unknown>
       await page.getByRole("alert").filter({ hasText: "connection reset" }).waitFor();
     },
   ],
+  // The window is there while FFmpeg takes its time, with the clips still to be read.
+  ["?clips&slowffmpeg=2", async (page) => {
+    await page.getByText("Reading your videos…").waitFor({ timeout: 1500 });
+    await page.getByLabel("Start time").waitFor();
+  }],
   ["?update", (page) => page.getByRole("button", { name: "Sub20 0.2.0 is out" }).waitFor()],
   ["?frame=native", async (page) => {
     await page.getByRole("button", { name: "Settings" }).waitFor();

@@ -230,7 +230,6 @@ export interface FfmpegStatus {
 
 export interface Bootstrap {
   settings: Settings;
-  ffmpeg: FfmpegStatus;
   version: string;
   /** Videos the app was started with ("Open with Sub20"). */
   openedWith: string[];
@@ -404,7 +403,9 @@ export interface Backend {
   closeWindow(): Promise<void>;
   /** Calls back with whether the window is maximized, now and on each change. */
   onMaximized(handler: (maximized: boolean) => void): Promise<() => void>;
+  /** What the window needs to show itself. It never waits for FFmpeg. */
   bootstrap(): Promise<Bootstrap>;
+  /** Whether FFmpeg runs, asked of FFmpeg itself, so it can take ten seconds. */
   ffmpegStatus(): Promise<FfmpegStatus>;
   /** Downloads the offered FFmpeg, checks it against its pin and installs it. */
   downloadFfmpeg(onProgress: (progress: Fetching) => void): Promise<Fetched>;
