@@ -6,21 +6,6 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Switching on "Look inside subfolders too" for a watched folder no longer
-  starts the videos already in the subfolders. They count as already there, so
-  "Already there" decides: skipped, put on the bench, or compressed, with the
-  same question first when there are more than five. The same goes for videos
-  in a results folder inside the watched one when you choose another place for
-  the results.
-- "Skip them" holds when the watched folder can't be reached at that moment,
-  such as an unplugged drive. The new videos of that pile started once the
-  folder was back.
-- Replace no longer puts the original in the Recycle Bin when the trimmed
-  result has sound but no picture, which could happen inside a stretch where
-  the picture stands still for a long time.
-
 ## [0.9.8] - 2026-12-23
 
 ### Fixed
@@ -36,6 +21,9 @@ What changed in each release. The format follows
   where the video stands still or is damaged. The result may start with the
   wrong picture there, so Sub20 says so and keeps the original. It also keeps
   it when a trim ends in a damaged part and comes out short.
+- Replace no longer puts the original in the Recycle Bin when the trimmed
+  result has sound but no picture, which could happen inside a stretch where
+  the picture stands still for a long time.
 - Six choices in Settings are saved now. "Videos at once" and, for a watched
   folder, "Already there", both waiting times, "Profile" and "Originals"
   showed what you picked but never kept it.
@@ -48,6 +36,15 @@ What changed in each release. The format follows
 - When the folder watch is switched off and on, more than five new clips are
   asked about, as when Sub20 starts. They used to start at once, even if
   Sub20 was still asking about them.
+- Switching on "Look inside subfolders too" for a watched folder no longer
+  starts the videos already in the subfolders. They count as already there, so
+  "Already there" decides: skipped, put on the bench, or compressed, with the
+  same question first when there are more than five. The same goes for videos
+  in a results folder inside the watched one when you choose another place for
+  the results.
+- "Skip them" holds when the watched folder can't be reached at that moment,
+  such as an unplugged drive. Those videos used to start once the folder was
+  back.
 - The window no longer stays empty while FFmpeg is slow to start, which could
   last ten seconds or more. It opens at once, and videos added meanwhile are
   read as soon as FFmpeg answers.
