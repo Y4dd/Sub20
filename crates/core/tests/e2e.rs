@@ -1823,6 +1823,51 @@ async fn a_source_that_ends_early_is_never_replaced() {
     no_leftovers(&b.root);
 }
 
+/// With B-frames FFprobe can give the still's length to a frame after it, which
+/// then seemed to last for as long as the file no longer does.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_cut_off_after_a_still_never_costs_the_original() {
+    let Some(b) = bench().await else { return };
+    let at = |name: &str| b.root.join(name);
+    for b_frames in ["1", "3"] {
+        make_with_still(&b.tools, &at("still.mp4"), b_frames).await;
+        copy(&b.tools, &at("still.mp4"), &["-movflags", "+faststart"], &at("whole.mp4")).await;
+        let mut cmd = b.tools.ffprobe();
+        cmd.args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v",
+            "-show_entries",
+            "packet=pts_time,size,pos",
+            "-of",
+            "csv=p=0",
+        ]);
+        let listed = ffmpeg::run(cmd.arg(at("whole.mp4")), Duration::from_secs(30)).await.unwrap().stdout;
+        let places =
+            listed.lines().map(|line| line.split(',').map(|field| field.parse().unwrap()).collect::<Vec<f64>>());
+        let ends: Vec<usize> =
+            places.skip_while(|place| place[0] < 6.9).map(|place| (place[1] + place[2]) as usize).collect();
+        let whole = std::fs::read(at("whole.mp4")).unwrap();
+        let muted = EncodeOptions { audio: AudioChoice::None, ..on_the_cpu() };
+        // So many frames are left of those that come after the still, in the order of decoding.
+        for frames in [1, 2, 3, 4, 6, 9, 60] {
+            for options in [muted.clone(), on_the_cpu()] {
+                let what = format!("-bf {b_frames}, {frames} frames, {:?}", options.audio);
+                let input = at("cut.mp4");
+                std::fs::write(&input, &whole[..ends[frames - 1]]).unwrap();
+                let trim = Some(Trim { start: 1.5, end: 10.5 });
+                let (_, done) =
+                    b.engine.submit_and_wait(JobSpec { trim, replace_original: true, ..spec(&input, options) });
+                let result = done.await.unwrap().expect("what can be read is saved");
+                assert!(input.exists() && !result.replaced_original, "{what}: the original stays, {result:?}");
+                assert_eq!(result.short_of, Some(9.0), "{what}");
+                std::fs::remove_file(&result.output).unwrap();
+            }
+        }
+    }
+}
+
 /// A clip whose picture and sound have lengths of their own.
 async fn make_uneven(tools: &Tools, path: &Path, picture: u32, sound: u32) {
     let mut cmd = tools.ffmpeg();
@@ -2031,6 +2076,9 @@ async fn a_track_that_simply_ends_first_is_healthy() {
     copied_to("tagged.mkv", "picture-first.mp4").await;
     copied_to("muted.mp4", "picture-first.mp4").await;
     copied_to("sound-only.mp4", "sound-first.mp4").await;
+    let with_b_frames = ["-c:v", "libx264", "-bf", "3"];
+    copy(&b.tools, &b.root.join("picture-first.mp4"), &with_b_frames, &b.root.join("b-frames.mp4")).await;
+    copied_to("b-frames-muted.mp4", "b-frames.mp4").await;
     make_held(&b.tools, &b.root.join("picture-first.mp4"), &b.root.join("held.mp4")).await;
     // libx264's result of this one states its picture 7 s short.
     make_still(&b.tools, &b.root.join("still.mp4")).await;
@@ -2055,7 +2103,9 @@ async fn a_track_that_simply_ends_first_is_healthy() {
         ("still.mp4", on_the_cpu(), 12.0),
         ("late-sound.mp4", on_the_cpu(), 4.0),
         ("late-picture.mp4", on_the_cpu(), 4.0),
-        ("muted.mp4", muted, 8.0),
+        ("muted.mp4", muted.clone(), 8.0),
+        ("b-frames.mp4", on_the_cpu(), 12.0),
+        ("b-frames-muted.mp4", muted, 8.0),
         ("sound-only.mp4", sound_only, 8.0),
     ] {
         let trim = name.starts_with("late-").then_some(Trim { start: 0.0, end: length });

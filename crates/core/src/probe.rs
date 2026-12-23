@@ -158,23 +158,40 @@ async fn packets(tools: &Tools, path: &Path, interval: Option<&str>) -> Result<V
     Ok(read_packets(&ask(tools, path, 120, &args).await?))
 }
 
+/// FFprobe 9.0.2 was seen to give an MP4's lengths in the order of decoding: with
+/// B-frames each is that of the frame on screen when the packet is decoded, so one
+/// after a still can have the still's, and the last can repeat it. So a frame that is
+/// shown later than it is decoded gets the shortest length listed, the same in a clip
+/// with a steady rate.
 #[cfg(any(feature = "engine", test))]
 fn read_packets(text: &str) -> Vec<Packet> {
-    text.lines()
-        .filter_map(|line| {
-            let fields: Vec<&str> = line.trim().split(',').collect();
-            let [_, kind, stream, pts, dts, length, ..] = fields[..] else { return None };
-            // AVI and MPEG state only when a packet is decoded.
-            let start: f64 = pts.parse().or_else(|_| dts.parse()).ok()?;
-            let track = match kind {
-                "video" => Some(Track::Picture),
-                "audio" => Some(Track::Sound),
-                _ => None,
-            };
-            let end = start + length.parse().unwrap_or(0.0);
-            Some(Packet { track, stream: stream.parse().ok()?, start, end })
-        })
-        .collect()
+    let mut anothers = Vec::new();
+    let mut packets: Vec<Packet> = Vec::new();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.trim().split(',').collect();
+        let [_, kind, stream, pts, dts, length, ..] = fields[..] else { continue };
+        let (dts, length) = (dts.parse::<f64>(), length.parse().unwrap_or(0.0));
+        // AVI and MPEG state only when a packet is decoded.
+        let (Ok(start), Ok(stream)) = (pts.parse::<f64>().or(dts.clone()), stream.parse()) else { continue };
+        let track = match kind {
+            "video" => Some(Track::Picture),
+            "audio" => Some(Track::Sound),
+            _ => None,
+        };
+        // Half a millisecond is for rounding.
+        if track == Some(Track::Picture) && dts.is_ok_and(|dts| start > dts + 0.0005) {
+            anothers.push(packets.len());
+        }
+        packets.push(Packet { track, stream, start, end: start + length });
+    }
+    let lengths =
+        packets.iter().filter(|p| p.track == Some(Track::Picture) && p.end > p.start).map(|p| p.end - p.start);
+    let shortest = lengths.fold(f64::INFINITY, f64::min);
+    for place in anothers {
+        let packet = &mut packets[place];
+        packet.end = packet.end.min(packet.start + shortest);
+    }
+    packets
 }
 
 /// Where a result's picture and sound end, and its picture begins, in seconds.
@@ -602,6 +619,24 @@ mod tests {
         assert_eq!(last_ends(&packets), Ends { begins: 4.9, picture: 12.0, sound: 12.0 });
         assert_eq!(last_ends(&packets[..2]).sound, 0.0, "no sound");
         assert_eq!(last_ends(&read_packets("")), Ends::default());
+    }
+
+    #[test]
+    fn a_frame_after_a_still_doesnt_last_as_long_as_the_still() {
+        let ends =
+            |text: &str| read_packets(text).iter().map(|p| (p.end * 1000.0).round() / 1000.0).collect::<Vec<_>>();
+        // FFprobe 9.0.2 on an MP4 with B-frames and a still from 3 to 7 s.
+        let after_a_still = "packet,video,0,7.000,2.933,0.033\npacket,video,0,3.000,2.967,0.033\n\
+            packet,video,0,7.100,3.000,4.000\npacket,video,0,7.033,7.000,0.033\npacket,audio,1,7.000,7.000,0.021";
+        assert_eq!(ends(after_a_still), [7.033, 3.033, 7.133, 7.066, 7.021]);
+        let last =
+            "packet,video,0,1.500,1.467,0.033\npacket,video,0,5.500,1.500,4.000\npacket,video,0,5.667,5.500,4.000";
+        assert_eq!(ends(last), [1.533, 5.533, 5.7], "a result of one that was cut off there");
+        let held = "packet,video,0,4.933,4.933,0.033\npacket,video,0,4.967,4.967,7.000";
+        assert_eq!(ends(held), [4.966, 11.967], "a last frame that is held");
+        let steady = "packet,video,0,0.000,-0.067,0.033\npacket,video,0,0.133,-0.033,0.033\n\
+            packet,video,0,0.067,0.000,0.033\npacket,video,0,0.033,0.033,0.033";
+        assert_eq!(ends(steady), [0.033, 0.166, 0.1, 0.066]);
     }
 
     #[test]

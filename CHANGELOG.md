@@ -6,6 +6,11 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Replace no longer puts the original in the Recycle Bin when the video's file
+  ends early, soon after the picture stood still, and the sound is left out.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed
