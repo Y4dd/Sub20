@@ -818,9 +818,9 @@ A retry that shrinks the file by under 5% is taken for the encoder's floor, and 
 
 ## A trim that begins in a still
 
-Built as a side job on 23 December 2026 and not landed. The commit is `31eaa90` on the remote branch `lab/still-ci4`. Generated clips only. The side job's session measured the table; nobody has run it again.
+Built twice as side jobs on 23 December 2026, and neither landed. The first is `31eaa90` on the remote branch `lab/still-ci4`, the second `5623692` on `lab/few-ci`. Generated clips only. The side job's session measured the table; nobody has run it again.
 
-**What it does.** `probe::still` finds the frame on screen at the start, the seek goes to before it is decoded, and
+**What the first one does.** `probe::still` finds the frame on screen at the start, the seek goes to before it is decoded, and
 `select` + `fps=fps=R` repeat it until the next frame.
 
 **What is wrong with it.** `fps` runs over the whole trim, not only the first still, at a rate the planner never sees.
@@ -840,13 +840,27 @@ Run through the engine on FFmpeg 9.0.2 with Replace on ("off" is today's command
 Reported by its third review and not measured by the session: a 120 fps clip trimmed in a 0.2 s hitch comes out at 60; a still with half its
 bytes gone is held with broken blocks and the original replaced.
 
-**The lighter way ("few").** Only the front is touched: `tpad` puts 4 copies of the still at the trim's start, and every
-later frame keeps its own time, as today. Two guards are missing and unbuilt: nothing may be copied if the still can't
-be read, and a trim that ends inside the still must be filled to its end (what "on" does right). It needs a review of its own.
+**The lighter way ("few")**, built the same day as `5623692` with both guards. Only the front is touched: `tpad` puts the still at the
+trim's start five times, and later frames are meant to keep their own time. It is used only for H.264 whose file states how
+long each frame is held and whose still decodes without an error, and it fills a trim that ends inside the still. It passed every row above (one try each, sizes within 7% of "off")
+and the whole test suite on FFmpeg 9.0.2; the five related tests and its own pass on 9.1. It cost 0.07 to 0.10 s for a trim that doesn't begin in a still and 0.33 to 0.38 s for one that does (300 s of 1080p60).
+Its review and CI then found what stopped it. Each sends an original to the bin that stays today:
+
+| Case | today | `5623692` | Seen by |
+| --- | --- | --- | --- |
+| 3 fps MP4, no frames from 4.2 to 4.8 s, trimmed 4.1 to 24; and a steady 1 fps, 10.3 to 20 | next picture first, original stays | the copies take the next five places at that rate, later frames are pushed back and some are lost, ORIGINAL BINNED | review and session |
+| MP4 cut off right after the still, index at the front, muted, trimmed 4.5 to 10.5 | job fails, original stays | 6 s of the still, nothing said, ORIGINAL BINNED | review and session |
+| Two clips joined, only the second with colour tags, trimmed from a still in the first | original stays | the second's first picture shown 2.4 s early, ORIGINAL BINNED | review |
+| Any still, FFmpeg 6.1.1 (Ubuntu 24.04) | next picture first, original stays | what follows the still comes 1.7 s late, ORIGINAL BINNED | CI |
+
+The first comes from FFmpeg placing frames on a grid at the source's rate while the copies are at most 0.1 s apart. The third is FFmpeg starting the filters again
+where the picture's size or tags change. The last is probably because 6.1.1 writes MP4 at a constant frame rate and gives each copy the still's whole length: the filters
+alone gave the right times there.
 Tried and worse: moving the one frame to the start with no copies. With B-frames the file then states 9.97 s for 6 (Edge
 takes the stated length for the real one); `-bf 0` cures that but not the 0.03 s result of a trim wholly inside a still.
 
 **Asking whether a trim begins in a gap** (`engine::begins_with_a_frame`, the same day, FFmpeg 9.0.2 on Windows). It runs beside
 `probe::ends`, once per trimmed job. On 300 s of 1080p60 at 25 Mbps with a keyframe every 250 frames, the two together took
 0.03 to 0.07 s longer than `probe::ends` alone as an MP4, 0.08 to 0.09 s as an MKV and 0.10 to 0.13 s as a `.ts`; 30 s into
-a still of 60 s, where it asks three times more, 0.6, 0.7 and 1.0 s.
+a still of 60 s, where it asks three times more, 0.6, 0.7 and 1.0 s. After its review's changes the whole check (`engine::measure`) took
+0.08, 0.10 and 0.11 s on such a clip at 10 Mbps, and 0.4 to 0.6 s for a `.ts` in the still; an MP4 and an MKV in it weren't timed again.
