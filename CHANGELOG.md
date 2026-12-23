@@ -23,7 +23,8 @@ What changed in each release. The format follows
   it when a trim ends in a damaged part and comes out short.
 - Six choices in Settings are saved now. "Videos at once" and, for a watched
   folder, "Already there", both waiting times, "Profile" and "Originals"
-  showed what you picked but never kept it.
+  showed what you picked but never kept it. "Already there" counts for the
+  next folder you choose, not for one that is already watched.
 - The window no longer stays empty while FFmpeg is slow to start, which could
   last ten seconds or more. It opens at once, and videos added meanwhile are
   read as soon as FFmpeg answers.

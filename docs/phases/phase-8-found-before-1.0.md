@@ -147,7 +147,7 @@ The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait
 - **More went in than planned:** four side jobs from the backlog. The watch tries again after a full disk, an encoder list that didn't load isn't remembered, Options' numbers take a comma, and `h264_nvenc` aims lower on clips under 30 s (193 first tries over the limit down to 66, of 304).
 - **On the graphics card:** 54 results from nine generated clips on the three NVENC encoders, whole and trimmed, all under the limit, with every damaged clip told as short (18 of 18). After that, 98 whole jobs for the short-clip aim (`record.md`, "First tries on short clips").
 - **The guides, `using-sub20.md` and `testing.md`** were read against the changes; what was out of date is fixed (`2870381`).
-- **Left for after it:** a trim that begins while the picture stands still shows nothing until the next frame, as it always has. The first fix failed its third review (it could fail jobs that work today and lose an original); a lighter one is under review (`docs/backlog.md`).
+- **Left for after it:** a trim that begins while the picture stands still shows nothing until the next frame, as it always has. The first fix failed its third review (it could fail jobs that work today and lose an original); a lighter one failed its review too, so it waits until after 1.0 (`docs/backlog.md`).
 
 ---
 
