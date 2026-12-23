@@ -656,10 +656,10 @@ fn recognise(shared: &Shared, config: &WatchSettings, files: &[Found], memory: &
                     // Windows still finds it by the old name if only the case changed.
                     || (old.to_lowercase() == k.to_lowercase() && !files.iter().any(|found| key(&found.path) == *old)))
         };
-        // Known by its name, and by its size once renamed. shortcut: not with
-        // the history off or cleared, unless the watch saw it under a name that
-        // `looks_generated`, so a Replace or a typed name is compressed again
-        // then; keep a list of results if that matters.
+        // Known by its name, and by its size once renamed. shortcut: with the
+        // history off, or cleared before the watch saw the result, only by a
+        // name that `looks_generated`, so a Replace or a typed name is
+        // compressed again; keep a list of results if that matters.
         let history = history.get_or_insert_with(|| shared.engine.history().list());
         let ours = looks_generated(&path.file_stem().unwrap_or_default().to_string_lossy())
             || history

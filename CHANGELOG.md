@@ -9,10 +9,11 @@ What changed in each release. The format follows
 ### Fixed
 
 - The folder watch no longer takes videos it skipped for new ones when they
-  are renamed, alone or with their folder, nor Sub20's own results. It asks
-  first about more than five videos that turn up when a folder or drive comes
-  back, and about whatever a folder already holds, however few videos that is,
-  also when you go back to a folder you watched before.
+  are renamed, alone or with their folder. The same goes for Sub20's own
+  results while the history is on. It asks first about more than five videos
+  that turn up when a folder or drive comes back, and about whatever a folder
+  already holds, however few videos that is, also when you go back to a folder
+  you watched before.
 - Originals in the watched folder go to the Recycle Bin only if "Originals"
   still says so when the video is done, and only if nothing was added to them
   since it started. One that grew stays, and is compressed again as a whole.
