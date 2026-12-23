@@ -818,7 +818,7 @@ A retry that shrinks the file by under 5% is taken for the encoder's floor, and 
 
 ## A trim that begins in a still
 
-Built as a side job on 23 December 2026 and not landed. The commit is `31eaa90` on the remote branch `lab/still-ci4`. Generated clips only.
+Built as a side job on 23 December 2026 and not landed. The commit is `31eaa90` on the remote branch `lab/still-ci4`. Generated clips only. The side job's session measured the table; nobody has run it again.
 
 **What it does.** `probe::still` finds the frame on screen at the start, the seek goes to before it is decoded, and
 `select` + `fps=fps=R` repeat it until the next frame.
@@ -837,7 +837,7 @@ Run through the engine on FFmpeg 9.0.2 with Replace on ("off" is today's command
 | Trim wholly inside a still, no sound, 1.5 s | job fails, original stays | right, 1.5 s | 0.17 s long, ORIGINAL BINNED (needs filling to the end) |
 | Trim across the end of a still, with B-frames | next picture first | right, states 6.0 s of 6 | right, states 6.0 s of 6 |
 
-Also reported by the review, not run by me: a 120 fps clip trimmed in a 0.2 s hitch comes out at 60; a still with half its
+Reported by its third review and not measured by the session: a 120 fps clip trimmed in a 0.2 s hitch comes out at 60; a still with half its
 bytes gone is held with broken blocks and the original replaced.
 
 **The lighter way ("few").** Only the front is touched: `tpad` puts 4 copies of the still at the trim's start, and every
