@@ -14,6 +14,9 @@ What changed in each release. The format follows
   same question first when there are more than five. The same goes for videos
   in a results folder inside the watched one when you choose another place for
   the results.
+- "Skip them" holds when the watched folder can't be reached at that moment,
+  such as an unplugged drive. The new videos of that pile started once the
+  folder was back.
 
 ## [0.9.8] - 2026-12-23
 
