@@ -38,7 +38,7 @@ Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardw
 
 ### The owner, now
 - **First: send the beta message** (`docs/launch/beta-post.md`, about 10 minutes). The wait for testers ends on 10 January, over the holidays, and nothing else in the plan brings one.
-- **Tag 0.9.8, not yet:** the last review of the folder watch found older ways to start a video unasked (a renamed one, for example), which "Delete them" makes worse. The commit to tag will be named here. Then publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
+- **Tag 0.9.8** at `d4e22af` (`git tag v0.9.8 d4e22af`, then `git push origin v0.9.8`) and publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
 - Open the installed Sub20 and check it offers the newest version. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
 - Answer Y4dd/Sub20#9.
 - Open the triage task at claude.ai/code/routines and check its GitHub trigger: it has no run on record, and #9 got neither a label nor an acknowledgement.
@@ -71,7 +71,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 
 ## Open questions
 From the critique of 2026-12-22 ([`docs/critique/before-1.0.md`](docs/critique/before-1.0.md)). Nothing here is decided; each has a recommendation.
-1. **Tag 0.9.8?** It would carry P6-T5, P6-T9 and Phase 8's fixes to testers before 10 January. *Yes. It is ready since 2026-12-23; the tag is the owner's word.*
+1. **Tag 0.9.8?** It would carry P6-T5, P6-T9 and Phase 8's fixes to testers before 10 January. *Yes. It is ready since 2026-12-23; the tag is the owner's word. It is the first version where the watch's "Delete them" works, and the backlog lists the rare ways a video can still start without a yes: keep it, since originals go to the Recycle Bin and only after the result is saved.*
 2. **Y4dd/Sub20#9,** an optional constant-quality first try: the owner answers on the pull request first.
 3. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
 4. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
