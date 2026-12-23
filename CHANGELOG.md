@@ -6,6 +6,13 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Trimming a screen recording that adds a picture only when something changes
+  no longer skips ahead. If the part you keep began while the screen stood
+  still, the next picture was shown from the start, or none at all. In an MP4
+  or MOV you now see what was on screen there.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed

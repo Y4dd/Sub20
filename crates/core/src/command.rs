@@ -32,8 +32,8 @@ pub struct EncodeArgs<'a> {
     /// result comes out too big.
     pub video_kbps: u32,
     pub hardware_decode: bool,
-    /// Where to start decoding a source whose own seek would lose picture
-    /// (`probe::lead`).
+    /// Where to start decoding when the seek alone would lose picture
+    /// (`probe::lead`, `probe::still`).
     pub lead: Option<Lead>,
     pub pass: Pass,
     /// Turn an HDR source into ordinary colour (SDR). Set when the source is
@@ -108,8 +108,8 @@ fn surface_format(args: &EncodeArgs) -> &'static str {
     }
 }
 
-/// The `-vf` chain: tone mapping, scale, frame-rate cap, then upload to
-/// the GPU if needed.
+/// The `-vf` chain: tone mapping, scale, frame-rate cap or a held picture,
+/// then upload to the GPU if needed.
 fn video_filters(args: &EncodeArgs) -> Vec<String> {
     let plan = args.plan;
     let mut filters = Vec::new();
@@ -119,8 +119,15 @@ fn video_filters(args: &EncodeArgs) -> Vec<String> {
     if plan.scaled && plan.width > 0 && plan.height > 0 {
         filters.push(format!("scale={}:{}:flags=bicubic", plan.width, plan.height));
     }
-    if let Some(cap) = plan.fps_cap {
-        filters.push(format!("fps=fps={cap}"));
+    // Only the still is repeated: nothing from before it gets in, and without a `start_time` nor
+    // does what follows. So one that can't be read stays missing, and `engine::measure` finds out.
+    // shortcut: the still is held over damage right after it, and a trim that ends there isn't said to be short; count the decoder's errors if such files turn up.
+    let hold = args.lead.and_then(|lead| lead.hold);
+    if let Some(Hold { from, .. }) = hold {
+        filters.push(format!("select='gte(t,{})'", seconds(from)));
+    }
+    if let Some(fps) = hold.map(|hold| hold.fps).or(plan.fps_cap) {
+        filters.push(format!("fps=fps={fps}"));
     }
     let format = surface_format(args);
     match args.encoder.family {
@@ -246,7 +253,8 @@ pub const KEYFRAME_SECONDS: f64 = 2.0;
 /// Frames between keyframes: [`KEYFRAME_SECONDS`] at the output frame rate
 /// (60 when the source doesn't say).
 fn keyframe_interval(args: &EncodeArgs) -> u32 {
-    let source = args.info.fps.filter(|fps| *fps > 0.0).unwrap_or(60.0);
+    let held = args.lead.and_then(|lead| lead.hold).map(|hold| hold.fps);
+    let source = held.or(args.info.fps).filter(|fps| *fps > 0.0).unwrap_or(60.0);
     let fps = args.plan.fps_cap.map_or(source, |cap| cap.min(source));
     (fps * KEYFRAME_SECONDS).round().max(1.0) as u32
 }
@@ -303,18 +311,31 @@ fn seconds(value: f64) -> String {
     format!("{value:.3}")
 }
 
-/// How to reach a moment of an MPEG stream so that its picture can be decoded.
+/// How to reach a moment whose picture FFmpeg's own seek would miss.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lead {
     /// Seconds before that moment that are decoded and dropped.
     pub seconds: f64,
-    /// What the file's clock says at its beginning.
-    pub clock: f64,
+    /// For an MPEG stream, what the file's clock says at its beginning.
+    pub clock: Option<f64>,
+    /// For a moment inside a still, the picture from before it.
+    pub hold: Option<Hold>,
+}
+
+/// A picture to repeat until the next one. Repeated, not made one long frame:
+/// with B-frames a file that begins with one says it is longer than it is
+/// (11.1 s for 8).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hold {
+    /// Times a second.
+    pub fps: f64,
+    /// When it is shown, in seconds from where decoding starts.
+    pub from: f64,
 }
 
 /// What goes before the input and after it to begin at `start`.
 ///
-/// With a lead FFmpeg is told what the clock says at the seek, instead of
+/// For an MPEG stream FFmpeg is told what the clock says at the seek, instead of
 /// working it out. Its own way counts from the first track that is used, so
 /// the first of two passes, which leaves out the sound, can see other frames
 /// than the second; it takes a still of over ten seconds for a fault in the
@@ -324,10 +345,10 @@ pub struct Lead {
 pub fn seek(start: f64, lead: Option<Lead>) -> [Vec<String>; 2] {
     let at = start - lead.map_or(0.0, |lead| lead.seconds);
     let mut before = Vec::new();
-    if let Some(lead) = lead {
+    if let Some(clock) = lead.and_then(|lead| lead.clock) {
         before.extend(["-copyts", "-noaccurate_seek", "-itsoffset"].map(String::from));
         // A microsecond off, or 4.4.2 (Ubuntu 22.04's) goes back to its own way at the beginning.
-        before.push(format!("{:.6}", 0.000001 - lead.clock - at));
+        before.push(format!("{:.6}", 0.000001 - clock - at));
     }
     if at > 0.0 {
         before.extend(["-ss".into(), seconds(at)]);
@@ -570,7 +591,7 @@ mod tests {
     fn a_lead_is_decoded_and_dropped() {
         let trim = Some(Trim { start: 12.5, end: 14.5 });
         let from = |seconds: f64, pass| {
-            let lead = Some(Lead { seconds, clock: 1.41 });
+            let lead = Some(Lead { seconds, clock: Some(1.41), hold: None });
             render_from(lead, &source(), trim, &EncodeOptions::default(), "libx264", pass)
         };
         for pass in [Pass::Single, Pass::First, Pass::Second] {
@@ -582,6 +603,22 @@ mod tests {
         let whole = from(12.5, Pass::Single);
         let seeks = "-itsoffset -1.409999 -protocol_whitelist file -i /in/clip.mov -ss 12.500 -t 2.000 ";
         assert!(whole.contains(seeks), "{whole}");
+    }
+
+    #[test]
+    fn a_still_is_held_from_the_start_of_the_trim() {
+        let trim = Some(Trim { start: 12.5, end: 14.5 });
+        let hold = Some(Hold { fps: 30.0, from: 0.095 });
+        let lead = Some(Lead { seconds: 2.1, clock: None, hold });
+        let info = MediaInfo { fps: Some(19.8), ..source() };
+        for (max_fps, pass) in [(None, Pass::First), (None, Pass::Second), (Some(30.0), Pass::Single)] {
+            let options = EncodeOptions { max_fps, ..Default::default() };
+            let cmd = render_from(lead, &info, trim, &options, "libx264", pass);
+            let seeks = "-y -ss 10.400 -protocol_whitelist file -i /in/clip.mov -ss 2.100 -t 2.000 -map_metadata";
+            assert!(cmd.starts_with(seeks), "{cmd}");
+            assert!(cmd.contains(" -vf select='gte(t,0.095)',fps=fps=30 "), "{cmd}");
+            assert!(cmd.contains(" -g 60 "), "two seconds of what comes out: {cmd}");
+        }
     }
 
     #[test]

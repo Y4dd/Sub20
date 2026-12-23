@@ -565,9 +565,15 @@ impl Engine {
         let mut previous_size: Option<u64> = None;
         let lead = match info.mpeg_clock.filter(|_| plan.trimmed && plan.start > 0.0) {
             // Sound needs no keyframe, only the clock.
-            Some(clock) if spec.options.audio_only => Some(Lead { seconds: plan.start.min(0.5), clock }),
+            Some(clock) if spec.options.audio_only => {
+                Some(Lead { seconds: plan.start.min(0.5), clock: Some(clock), hold: None })
+            }
             Some(clock) => tokio::select! {
-                lead = probe::lead(&tools, &input, plan.start) => lead.or(Some(Lead { seconds: plan.start, clock })),
+                lead = probe::lead(&tools, &input, plan.start) => lead.or(Some(Lead { seconds: plan.start, clock: Some(clock), hold: None })),
+                _ = canceled(&mut cancel) => return Err(Error::Canceled),
+            },
+            None if plan.trimmed && plan.start > 0.0 && !spec.options.audio_only => tokio::select! {
+                still = probe::still(&tools, &input, plan.start) => still.map(|still| still.lead(plan.start, spec.options.max_fps)),
                 _ = canceled(&mut cancel) => return Err(Error::Canceled),
             },
             None => None,

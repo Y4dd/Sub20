@@ -123,7 +123,7 @@ New features (Phase 7, and Y4dd/Sub20#9 until the owner decides on it). Lite bey
 - **"Sound only" is told the clock too:** it needs no keyframe, but on 6.1.1 such a trim began at the wrong time (a beep due at 0.04 s came at 0.53 s).
 - **A trim from the very beginning** needs no seek and runs the command it did.
 - **Stills and filmstrips** had the same fault and seek the same way. They go by the file's extension, because asking FFprobe what a file is would add 0.11 to 0.15 s to each.
-- **Not done:** The bar can lag on these trims and jump at the end, since FFmpeg counts its progress from its first report under `-copyts`. A whole `.ts` with a still of over 10 s still loses picture (`docs/backlog.md`), and a trim that begins inside a still, of an MP4 too, shows nothing until the next picture; with Replace the original then goes, since only ends are compared (P8-T2).
+- **Not done:** The bar can lag on these trims and jump at the end, since FFmpeg counts its progress from its first report under `-copyts`. A whole `.ts` with a still of over 10 s still loses picture (`docs/backlog.md`), and a trim that began inside a still, of an MP4 too, showed nothing until the next picture; that was mended the same day (`crates/core/CLAUDE.md`, "A trim that begins inside a still").
 
 ### P8-T6: 0.9.8, ready for the owner's tag [built 2026-12-23, waits for the tag]
 **Depends on:** P8-T5, P5-T1, P5-T2, P4-T8. **Model:** Opus.

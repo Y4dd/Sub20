@@ -690,6 +690,62 @@ the first 5 s. The clip with a hole in one of its tracks couldn't be made on
 11.97 s (`.mpg`) for a muted trim from 12.5 s, and all five began 2 s late
 on the early sound left out, when they decoded from the beginning.
 
+## A trim that begins in a still
+
+A side job, 23 December 2026: FFmpeg 9.0.2 here; 4.4.2, 6.1.1, 7.1.6 and 9.1
+in containers on CI. Generated clips with numbered frames, 640×360, a beep each
+second and stills of 1, 3 and 7 s where no frame is written. No real phone's
+recording was tried.
+
+**Before**, on `libx264` and `h264_nvenc` alike: trimmed 0.5, 2 and 4 s before
+the still's end, the picture began at 0.5, 2 and 4 s. Headless Edge 159 drew
+the next picture from 0 instead. 1 s wholly inside a still had no picture. 6.1.1
+and 4.4.2 fill an MP4's time with repeats, there of the next picture.
+
+**Held** (9.0.2), all 30 trims below began with the right picture, 29 of them
+at 0 and one at 0.017 s, and Edge showed it from 0 and the next one in its
+place in the three tried.
+
+**What FFprobe states** of a 4 s still in an MP4, and of 6 s of lost fragments
+(Sub20's own 9.0.2 for Windows and Linux, and three others on CI):
+
+| FFprobe | Still, no B-frames | Still, B-frames | Lost fragments |
+| --- | --- | --- | --- |
+| 9.0.2 | 4 s, on the still | 4 s, on the last frame decoded before the gap | a gap |
+| 9.1 | the same | 4 s, on the still | a gap |
+| 7.1.6, 6.1.1 | the same | nothing | a gap |
+
+A still is held where the lengths lead from each frame decoded to the next: the
+first column everywhere, the second on 9.0.2 only, the third nowhere.
+
+**The seek goes by the time of decoding.** With a frame every sixth of a second
+before the still, B-frames and a keyframe after it, a still shown at 3.0 s is
+decoded at 2.67 and the keyframe shown at 9.0 at 2.83. A seek to just before
+3.0 landed on the keyframe, and the still was never read.
+
+As one long frame instead of repeats (9.0.2, both encoders), 5 and 8 s stated
+5.13 and 11.1 s, which Edge took for the length; without B-frames they were
+right. **Today's results do that too** when their first frame is a long one,
+trimmed or not: 8 s that begin on the frame before a still of 7 s state
+14.1 s (H.264 and HEVC; not AV1).
+
+**Real frames kept**, over six trims of each clip (9.0.2, `libx264`; the
+first two came out the same on `h264_nvenc`):
+
+| Clip | Real frames | As trimmed before | Held | Held, not in step |
+| --- | --- | --- | --- | --- |
+| 30 a second | 628 | 624 | 624 | 624 |
+| 60 a second, each up to 5.6 ms late | 1252 | 1249 | 1250 | 1190 |
+| Half of 60, each up to 15.6 ms late (MP4, 90000/1) | 662 | 424 | 628 | 611 |
+
+The 424 is a fault of its own (backlog).
+
+**Cost.** FFprobe's list: 66 to 101 ms once per trimmed job (the longest, 20
+minutes into a 1080p60 MP4 at 30 Mbps with a keyframe every 250 frames).
+The encode, 720p60, 7 and 8 s: 2.8 and 2.3 s before, 3.4 and 3.1 s held
+(`libx264`, veryfast); 1.8 and 1.5 s, 2.3 and 2.0 s (`h264_nvenc`). The
+moving part's SSIM was within 0.014 either way.
+
 ## Sub20 Lite
 
 Built in November 2026: the shared planner as WebAssembly (about 170 kB),
