@@ -140,7 +140,7 @@ The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait
 
 **Acceptance.** Automated: CI and the dry run. Manual: none beyond the owner's tag.
 
-**Built:** version 0.9.8. On `30397eb`, CI passed (run 51296138872) and so did the dry run (51296209572): 8 installers, 8 update keys in `latest.json`, each with its signature, and the notes as written. **The commit to tag is in `PLAN.md`, "The owner, now".** More fixes went in the same day, before any tag. CI passed on `153ec28` (51418512473), the last of them, and the dry run on `d4e22af` (51418628330), which adds only text:
+**Built:** version 0.9.8. On `30397eb`, CI passed (run 51296138872) and so did the dry run (51296209572): 8 installers, 8 update keys in `latest.json`, each with its signature, and the notes as written. **The commit to tag is in `PLAN.md`, "The owner, now".** More fixes went in the same day, before any tag. CI passed on `153ec28` (51418512473), the last of them, and both CI (51457501622) and the dry run (51457500518) on `3eb9f15`, which adds only text and the release files' new names:
 - **Replace keeps the original where a trim runs into a gap** (`8621b7b`).
 - **The window opens before FFmpeg answers** (`efcada8`): 0.12 to 0.15 s, against up to 50 s and more.
 - **Six choices in Settings are saved** (`50ba2ea`): "Videos at once" and the watch's "Already there", two waiting times, "Profile" and "Originals". No release ever kept them, so nobody can have used "Delete them" or the "processed" folder from Settings yet.

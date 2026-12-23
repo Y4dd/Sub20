@@ -38,7 +38,7 @@ Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardw
 
 ### The owner, now
 - **First: send the beta message** (`docs/launch/beta-post.md`, about 10 minutes). The wait for testers ends on 10 January, over the holidays, and nothing else in the plan brings one.
-- **Tag 0.9.8** at `d4e22af` (`git tag v0.9.8 d4e22af`, then `git push origin v0.9.8`) and publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
+- **Tag 0.9.8** at `3eb9f15` (`git tag v0.9.8 3eb9f15`, then `git push origin v0.9.8`) and publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
 - Open the installed Sub20 and check it offers the newest version. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
 - Answer Y4dd/Sub20#9.
 - Open the triage task at claude.ai/code/routines and check its GitHub trigger: it has no run on record, and #9 got neither a label nor an acknowledgement.
@@ -66,6 +66,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-23: **Finish the plan and polish the site** (owner): everything that needs nobody runs now. P5-T1, P5-T2 and P8-T4 are taken, P4-T8 is kept and rewritten as the site's polish, and the check-free bugs in the backlog are side jobs. Features stay after 1.0; tags, posts and the site's deploy stay the owner's.
 - 2026-12-23: **Side jobs from the backlog went into 0.9.8** (within the owner's "finish the plan"): the watch's retries, the encoder report, Options' numbers and `h264_nvenc`'s aim on short clips. The rule that kept 1080p after a near miss was measured and left out: the smaller picture scored better in 7 of 11 cases.
 - 2026-12-23: **More side jobs went into 0.9.8 before its tag** (the same goal): settings that never saved, a blank window, the watch's ways past its question, and what Replace may bin. The two about Replace began as: Replace keeps the original when picture is missing at the start or in the middle, which falls under "never lose a file"; then a lighter fix for a trim that begins in a still. That one failed its review too (it would lose originals that stay today), so it waits until after 1.0 (`record.md`, "A trim that begins in a still").
+- 2026-12-23: **The release page points to Sub20 with FFmpeg first** (owner): one table, the files without FFmpeg folded away as optional, names that say the system, and no `.sig` files, so GitHub shows every download (`src-tauri/CLAUDE.md`, "Releases").
 
 ---
 
