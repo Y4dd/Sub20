@@ -125,7 +125,7 @@ New features (Phase 7, and Y4dd/Sub20#9 until the owner decides on it). Lite bey
 - **Stills and filmstrips** had the same fault and seek the same way. They go by the file's extension, because asking FFprobe what a file is would add 0.11 to 0.15 s to each.
 - **Not done:** The bar can lag on these trims and jump at the end, since FFmpeg counts its progress from its first report under `-copyts`. A whole `.ts` with a still of over 10 s still loses picture (`docs/backlog.md`), and a trim that begins inside a still, of an MP4 too, shows nothing until the next picture; with Replace the original then goes, since only ends are compared (P8-T2).
 
-### P8-T6: 0.9.8, ready for the owner's tag
+### P8-T6: 0.9.8, ready for the owner's tag [built 2026-12-23, waits for the tag]
 **Depends on:** P8-T5, P5-T1, P5-T2, P4-T8. **Model:** Opus.
 
 The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait for them ends on 10 January.
@@ -139,6 +139,12 @@ The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait
 **After:** the live site answers on every page and lists 0.9.8, and the update feed says 0.9.8.
 
 **Acceptance.** Automated: CI and the dry run. Manual: none beyond the owner's tag.
+
+**Built:** version 0.9.8. CI and the dry run on it are in the Main Agent's report.
+- **More went in than planned:** four side jobs from the backlog. The watch tries again after a full disk, an encoder list that didn't load isn't remembered, Options' numbers take a comma, and `h264_nvenc` aims lower on clips under 30 s (193 first tries over the limit down to 66, of 304).
+- **On the graphics card:** 54 results from nine generated clips on the three NVENC encoders, whole and trimmed, all under the limit, with every damaged clip told as short (18 of 18). After that, 98 whole jobs for the short-clip aim (`record.md`, "First tries on short clips").
+- **The guides, `using-sub20.md` and `testing.md`** were read against the changes; what was out of date is fixed (`2870381`).
+- **Left for after it:** a trim that begins while the picture stands still shows nothing until the next frame, as it always has. The fix touches every trim's path and its second review still found cases, so 0.9.8 goes without it.
 
 ---
 

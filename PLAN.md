@@ -30,7 +30,7 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), CI on U
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T7 closes on 10 January 2027 with whatever has come in; T8 waits on SignPath, which holds nothing) |
 | 4 | 1.0 and the launch (plan 5) | in progress (T1, T5, T9 done; T2, T3, T4 built; T8 done 2026-12-23, not deployed; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
 | 6 | Safe before 1.0: the faults the December research found, true public words, 0.9.7. Runs before Phase 4 ends | done (0.9.7 published 2026-12-22; T2 has an optional check on a real iPhone clip) |
-| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4 and T5 done, in no release yet; T6 (0.9.8) is next; T3 waits on its Discord check |
+| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4 and T5 done, in no release yet; T6 (0.9.8) waits for the owner's tag; T3 waits on its Discord check |
 | 5 | Lite past its gate (plan 4) | T1 and T2 done 2026-12-23; the gate itself waits on clips from other browsers and GPUs |
 | 7 | Small things after 1.0: copy all, finished notices, paste to add, winget, the Store question | not started |
 
@@ -63,12 +63,13 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-22: **P8-T1 and P8-T2 start now** (owner), aiming for a 0.9.8 before the wait for testers ends on 10 January. Its tag is still the owner's word.
 - 2026-12-23: **P8-T5 starts, ahead of 0.9.8** (owner): P8-T2 found that trimming a `.ts` recording can lose the first seconds of its picture unsaid.
 - 2026-12-23: **Finish the plan and polish the site** (owner): everything that needs nobody runs now. P5-T1, P5-T2 and P8-T4 are taken, P4-T8 is kept and rewritten as the site's polish, and the check-free bugs in the backlog are side jobs. Features stay after 1.0; tags, posts and the site's deploy stay the owner's.
+- 2026-12-23: **Side jobs from the backlog went into 0.9.8** (within the owner's "finish the plan"): the watch's retries, the encoder report, Options' numbers and `h264_nvenc`'s aim on short clips. The rule that kept 1080p after a near miss was measured and left out: the smaller picture scored better in 7 of 11 cases.
 
 ---
 
 ## Open questions
 From the critique of 2026-12-22 ([`docs/critique/before-1.0.md`](docs/critique/before-1.0.md)). Nothing here is decided; each has a recommendation.
-1. **0.9.8 once P8-T5 is in?** It would carry P6-T5, P6-T9 and Phase 8's fixes to testers before 10 January. *Yes; the tag is the owner's word.*
+1. **Tag 0.9.8?** It would carry P6-T5, P6-T9 and Phase 8's fixes to testers before 10 January. *Yes. It is ready since 2026-12-23; the tag is the owner's word.*
 2. **Y4dd/Sub20#9,** an optional constant-quality first try: the owner answers on the pull request first.
 3. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
 4. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
