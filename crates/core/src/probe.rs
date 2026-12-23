@@ -212,11 +212,10 @@ pub(crate) struct Held {
     pub packets: Vec<Packet>,
 }
 
-/// Where a source says a track begins and ends, if it does.
+/// Where a source says a track ends, if it does.
 #[cfg(any(feature = "engine", test))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Stated {
-    pub start: Option<f64>,
     pub end: Option<f64>,
 }
 
@@ -245,10 +244,7 @@ fn read_held(root: &Value, sound: &[u32], clock: f64, mut packets: Vec<Packet>) 
             let tag = || stream.pointer("/tags/DURATION").and_then(Value::as_str).and_then(crate::timecode::parse);
             stream.get("duration").and_then(num).map(|length| start(stream).unwrap_or(0.0) + length).or_else(tag)
         };
-        Stated {
-            start: kept.iter().filter_map(|s| start(s)).reduce(f64::min).map(|t| t - clock),
-            end: kept.iter().filter_map(|s| end(s)).reduce(f64::max).map(|t| t - clock),
-        }
+        Stated { end: kept.iter().filter_map(|s| end(s)).reduce(f64::max).map(|t| t - clock) }
     };
     let is_kept =
         |stream: u32| picture.iter().chain(&sound).any(|s| s.get("index").and_then(num) == Some(f64::from(stream)));
@@ -620,8 +616,8 @@ mod tests {
         );
         // The part kept begins two seconds in, and the file's clock at one.
         let held = read_held(&root, &[0], 3.0, listed.clone());
-        assert_eq!(held.picture, Stated { start: Some(-1.5), end: Some(6.5) });
-        assert_eq!(held.sound, Stated { start: Some(-2.0), end: Some(10.0) });
+        assert_eq!(held.picture, Stated { end: Some(6.5) });
+        assert_eq!(held.sound, Stated { end: Some(10.0) });
         assert_eq!(
             held.packets.iter().map(|p| p.track).collect::<Vec<_>>(),
             [Some(Track::Picture), Some(Track::Sound), None, None]

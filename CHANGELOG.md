@@ -17,6 +17,9 @@ What changed in each release. The format follows
 - "Skip them" holds when the watched folder can't be reached at that moment,
   such as an unplugged drive. The new videos of that pile started once the
   folder was back.
+- Replace no longer puts the original in the Recycle Bin when the trimmed
+  result has sound but no picture, which could happen inside a stretch where
+  the picture stands still for a long time.
 
 ## [0.9.8] - 2026-12-23
 

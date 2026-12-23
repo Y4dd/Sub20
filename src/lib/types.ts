@@ -85,7 +85,7 @@ export interface JobResult {
   originalBytes: number;
   duration: number;
   /**
-   * The length it was to have, when the source gave out clearly before it. The original is kept then.
+   * The length it was to have, when the source gave out clearly before it or the result has no picture at all. The original is kept then.
    * Equal to `duration`, without `stopped`: the trim begins in a gap of the picture, so the result may begin with a later one.
    */
   shortOf: number | null;

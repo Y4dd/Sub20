@@ -1981,6 +1981,16 @@ async fn a_result_without_its_picture_never_costs_the_original() {
     // FLV can't say that a frame is held: its next one is only at 11.9 s.
     let still = b.root.join("still.flv");
     make_still(&b.tools, &still).await;
+    // Its picture ends at 5 s, so nothing is missing. The original has one all the same.
+    let over = b.root.join("over.mp4");
+    make_uneven(&b.tools, &over, 5, 12).await;
+    // One frame after a long still: with B-frames this MP4 says that its picture ends at 5.07 s.
+    let one_after = b.root.join("one-after.mp4");
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=40.0333"])
+        .args(["-f", "lavfi", "-i", "sine=frequency=440:duration=40.0333"])
+        .args(["-vf", "select='not(between(t,5.01,39.99))'", "-fps_mode", "vfr", "-c:v", "libx264", "-bf", "3"]);
+    assert!(ffmpeg::run(cmd.args(["-c:a", "aac"]).arg(&one_after), Duration::from_secs(60)).await.unwrap().ok);
 
     let mkv = EncodeOptions { container: Container::Mkv, ..on_the_cpu() };
     let fragmented = EncodeOptions { fast_finalize: true, ..on_the_cpu() };
@@ -1994,6 +2004,8 @@ async fn a_result_without_its_picture_never_costs_the_original() {
         ("inside a held frame, half a second", &held, on_the_cpu(), 6.5),
         ("inside a held frame, MKV", &held, mkv, 11.0),
         ("inside a held frame, from FLV", &still, on_the_cpu(), 11.0),
+        ("after the picture's end", &over, on_the_cpu(), 11.0),
+        ("before one last frame", &one_after, on_the_cpu(), 16.0),
     ] {
         let trim = Some(Trim { start: 6.0, end });
         let job = JobSpec { replace_original: true, trim, ..spec(input, options) };
@@ -2007,7 +2019,8 @@ async fn a_result_without_its_picture_never_costs_the_original() {
             .args(["-show_entries", "stream=nb_read_packets"])
             .arg(&result.output);
         let counted = ffmpeg::run(&mut cmd, Duration::from_secs(30)).await.unwrap().stdout;
-        let filled = input == &still && counted.trim().parse::<u32>().is_ok_and(|pictures| pictures > 0);
+        let filled =
+            [&still, &one_after].contains(&input) && counted.trim().parse::<u32>().is_ok_and(|pictures| pictures > 0);
         let stopped = (!filled).then_some(Stopped { track: Track::Picture, at: 0.0 });
         assert_eq!(result.stopped, stopped, "{what}: {counted}");
     }
@@ -2035,16 +2048,12 @@ async fn a_track_that_simply_ends_first_is_healthy() {
     // libx264's result of this one states its picture 7 s short.
     make_still(&b.tools, &b.root.join("still.mp4")).await;
     // A track that begins at 5 s, for a trim that ends before it.
-    for (name, on_time, late, maps) in [
-        ("late-sound.mp4", "picture-first.mp4", "sound-first.mp4", ["0:v", "1:a"]),
-        ("late-picture.mp4", "sound-first.mp4", "picture-first.mp4", ["0:a", "1:v"]),
-    ] {
-        let mut cmd = b.tools.ffmpeg();
-        cmd.args(["-y", "-loglevel", "error", "-i"]).arg(b.root.join(on_time)).args(["-itsoffset", "5", "-i"]);
-        cmd.arg(b.root.join(late)).args(["-map", maps[0], "-map", maps[1], "-c", "copy"]).arg(b.root.join(name));
-        let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
-        assert!(out.ok, "{}", out.stderr);
-    }
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-i"]).arg(b.root.join("picture-first.mp4"));
+    cmd.args(["-itsoffset", "5", "-i"]).arg(b.root.join("sound-first.mp4"));
+    cmd.args(["-map", "0:v", "-map", "1:a", "-c", "copy"]).arg(b.root.join("late-sound.mp4"));
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
+    assert!(out.ok, "{}", out.stderr);
 
     for (name, options, length) in [
         ("picture-first.mp4", on_the_cpu(), 12.0),
@@ -2054,11 +2063,10 @@ async fn a_track_that_simply_ends_first_is_healthy() {
         ("held.mp4", on_the_cpu(), 12.0),
         ("still.mp4", on_the_cpu(), 12.0),
         ("late-sound.mp4", on_the_cpu(), 4.0),
-        ("late-picture.mp4", on_the_cpu(), 4.0),
         ("muted.mp4", muted, 8.0),
         ("sound-only.mp4", sound_only, 8.0),
     ] {
-        let trim = name.starts_with("late-").then_some(Trim { start: 0.0, end: length });
+        let trim = (name == "late-sound.mp4").then_some(Trim { start: 0.0, end: length });
         let job = JobSpec { replace_original: true, trim, ..spec(&b.root.join(name), options) };
         let (_, done) = b.engine.submit_and_wait(job);
         let result = done.await.unwrap().unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -2209,7 +2217,6 @@ async fn a_clip_with_stills_is_healthy() {
         ("still.flv", 1.0, 5.0, muted),
         ("silent.mp4", 1.0, 5.0, on_the_cpu()),
         ("slow.mp4", 3.5, 8.9, on_the_cpu()),
-        ("picture-first.mp4", 9.0, 11.0, on_the_cpu()),
         ("late-picture.mp4", 1.0, 9.0, on_the_cpu()),
         ("late-picture.mkv", 1.0, 9.0, on_the_cpu()),
         ("late-picture.ts", 1.0, 9.0, on_the_cpu()),
