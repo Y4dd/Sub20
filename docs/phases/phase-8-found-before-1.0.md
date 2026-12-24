@@ -1,6 +1,6 @@
 # Phase 8: Found before 1.0
 
-**Status:** see `PLAN.md`. **T1 and T2 are done, T5 started 2026-12-23 (owner), and T4 follows it. T3 waits on its Discord check.** **Runs before Phase 4's release (P4-T7)**, out of number order. **Depends on:** none. **Read first:** `CLAUDE.md`, [`../critique/before-1.0.md`](../critique/before-1.0.md)
+**Status:** see `PLAN.md`. **All done but T3, which waits on its Discord check.** **Runs before Phase 4's release (P4-T7)**, out of number order. **Depends on:** none. **Read first:** `CLAUDE.md`, [`../critique/before-1.0.md`](../critique/before-1.0.md)
 
 ## Goal
 The two faults the December critique reproduced are fixed before 1.0, and the guidance the agents work from is true. Serves priorities 1 and 2.
@@ -9,7 +9,7 @@ The two faults the December critique reproduced are fixed before 1.0, and the gu
 The six tasks below. T1, T2 and T5 are for 1.0, and T6 takes them to testers first. T3 is for 1.0 only if its check fails in time. T4 holds nothing.
 
 ## Out of scope
-New features (Phase 7, and Y4dd/Sub20#9 until the owner decides on it). Lite beyond T1's half (Phase 5).
+New features (Phase 7, and Y4dd/Sub20#9, which the owner answered: not before 1.0). Lite beyond T1's half (Phase 5).
 
 ---
 

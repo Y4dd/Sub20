@@ -28,8 +28,8 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), CI on U
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
 | 2 | The critique's fixes (the owner's picks, at most 8) | done |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T7 closes on 10 January 2027 with whatever has come in; T8 waits on SignPath, which holds nothing) |
-| 4 | 1.0 and the launch (plan 5) | in progress (T1, T5, T9 done; T2, T3, T4 built; T8 done 2026-12-23 and live; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
-| 6 | Safe before 1.0: the faults the December research found, true public words, 0.9.7. Runs before Phase 4 ends | done (0.9.7 published 2026-12-22; T2 has an optional check on a real iPhone clip) |
+| 4 | 1.0 and the launch (plan 5) | in progress (T1, T2, T5, T9 done; T3, T4 built; T8 done 2026-12-23 and live; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
+| 6 | Safe before 1.0: the faults the December research found, true public words, 0.9.7. Runs before Phase 4 ends | done (0.9.7 published 2026-12-22; T2 not tried on a real iPhone clip) |
 | 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4, T5 and T6 done (0.9.8 published 2026-12-23); T3 waits on its Discord check |
 | 5 | Lite past its gate (plan 4) | T1 and T2 done 2026-12-23; the gate itself waits on clips from other browsers and GPUs |
 | 7 | Small things after 1.0: copy all, finished notices, paste to add, winget, the Store question | not started |
@@ -40,8 +40,7 @@ Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardw
 - **First: ask your friends** (`docs/launch/beta-post.md`, 10 minutes), one at a time, not in a server. The wait for testers ends on 10 January.
 - **Then submit Sub20** to AlternativeTo (`docs/launch/alternativeto.md`, 10 minutes), the two newsletters (`newsletters.md`, 10) and the blogs (`blogs.md`).
 - Open the installed Sub20 and check it offers 0.9.8, then take it: nobody has installed it yet. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
-- Answer Y4dd/Sub20#9.
-- Open the triage task at claude.ai/code/routines and check its GitHub trigger: it has no run on record, and #9 got neither a label nor an acknowledgement.
+- Open the triage task at claude.ai/code/routines and check its GitHub trigger: it had no run on record on 23 December, and Y4dd/Sub20#9 waited for the inbox.
 
 ---
 
@@ -58,7 +57,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-21: **A root page and canonical links** (owner): `Y4dd/y4dd.github.io` is a repository of its own, holding a small page and a `robots.txt` that names `/Sub20/sitemap-0.xml`, because Search Console had not fetched the sitemap for weeks and Google showed the site as "GitHub Pages documentation". Every page of the site also names itself as canonical (P6-T7), which reverses "no canonical until there is a domain". The page says Linux is untested: change it when that changes.
 - 2026-12-22: **The inbox runs once a day** (owner), at about 09:07, and at each sitting, in place of every 20 minutes.
 - 2026-12-22: **The Intel and AMD issue is open** (owner): Y4dd/Sub20#8, "help wanted", from `docs/launch/beta-post.md`. Indexing was requested in Search Console for five guides, the download page and the write-up.
-- 2026-12-22: **A critique before 1.0** (asked for by the owner): the plan, Phase 6's changes, Lite's encode path and the backlog's hard-rule items. It proposes Phase 8, P5-T1 and P5-T2; the owner's answers to the rest are pending (Open questions).
+- 2026-12-22: **A critique before 1.0** (asked for by the owner): the plan, Phase 6's changes, Lite's encode path and the backlog's hard-rule items. It proposes Phase 8, P5-T1 and P5-T2; the rest was answered by 2026-12-24 (below).
 - 2026-12-22: **P8-T1 and P8-T2 start now** (owner), aiming for a 0.9.8 before the wait for testers ends on 10 January. Its tag is still the owner's word.
 - 2026-12-23: **P8-T5 starts, ahead of 0.9.8** (owner): P8-T2 found that trimming a `.ts` recording can lose the first seconds of its picture unsaid.
 - 2026-12-23: **Finish the plan and polish the site** (owner): everything that needs nobody runs now. P5-T1, P5-T2 and P8-T4 are taken, P4-T8 is kept and rewritten as the site's polish, and the check-free bugs in the backlog are side jobs. Features stay after 1.0; tags, posts and the site's deploy stay the owner's.
@@ -67,12 +66,9 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-23: **The release page points to Sub20 with FFmpeg first** (owner): one table, the files without FFmpeg folded away as optional, names that say the system, and no `.sig` files, so GitHub shows every download (`src-tauri/CLAUDE.md`, "Releases").
 - 2026-12-23: **0.9.8 published** (owner), the watch's "Delete them" included, and the site with it. The draft was published while its files were still building, so 0.9.8 had no complete set of files for three minutes and the site was built without download links; it was built again (51481282826). Checked live: the update feed says 0.9.8, all 13 pages answer and every download link works.
 - 2026-12-23: **AlternativeTo, two newsletters and the blogs come before 1.0** (owner). The repository had 8 visitors in 14 days, so finding people comes first: friends one at a time, places people search, and writers. No posts in Discord servers that don't know the owner. Reddit and Show HN keep their dates.
+- 2026-12-24: **The critique's last questions answered** (owner). **P6-T2 closes** as not tried on a real iPhone clip; a clip that fails becomes a bug report. **`docs/research/`** stays on the owner's computer, uncommitted. **`lightningcss` (MPL-2.0) is accepted** in the site's build, as axe-core is for the tests: it runs at build time only, and is never shipped or edited. **Y4dd/Sub20#9** was answered on the pull request on 23 December: no features before 1.0, and changes asked for.
 
 ---
 
 ## Open questions
-From the critique of 2026-12-22 ([`docs/critique/before-1.0.md`](docs/critique/before-1.0.md)). Nothing here is decided; each has a recommendation.
-1. **Y4dd/Sub20#9,** an optional constant-quality first try: the owner answers on the pull request first.
-2. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
-3. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
-4. **`lightningcss` (MPL-2.0) in the site's build?** It came with Vite already; since 2026-12-23 `site/astro.config.mjs` also calls it by name to minify the kit. It runs only at build time and is never shipped or edited. *Accept it, as with axe-core.*
+None.
