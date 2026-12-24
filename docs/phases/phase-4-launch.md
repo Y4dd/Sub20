@@ -190,7 +190,7 @@ Plan 5's 5.7 and 5.8. The drafts go in `docs/launch/`, one file each, written as
 - **Manual:** none.
 
 **The calendar, changed** (owner, 2026-12-21; P6-T7 writes it into `docs/launch/README.md`): one post a week, small places first, and a slipped week moves the rest.
-- **18 to 24 January 2027:** AlternativeTo, and the awesome-svelte pull request.
+- **18 to 24 January 2027:** the awesome-svelte pull request. (AlternativeTo moved to December, owner, 2026-12-23.)
 - **Tue 26 January:** r/software or one game community, whichever's rules allow it.
 - **Tue 2 February:** r/tauri or r/rust, one of them.
 - **Tue 9 February:** Show HN, only with a free hour that day and an account Hacker News lets post one.

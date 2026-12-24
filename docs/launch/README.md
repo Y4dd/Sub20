@@ -2,12 +2,12 @@
 
 Drafted 2026-12-09 for P4-T3 (plan 5's 5.7 and 5.8), against the app as of 0.9.6. **Nothing here has been posted.** You read each draft and post on the calendar's days. Everything is written in your voice, first person, as a person and not as an advert; change anything that doesn't sound like you, and cut any line about you that isn't true. **Show HN is the exception:** Hacker News bans generated text, so [`show-hn.md`](show-hn.md) is a sheet of facts and you write the post.
 
-[`beta-post.md`](beta-post.md) comes before all of this, once 0.9.7 is out, so it isn't on the calendar.
+[`beta-post.md`](beta-post.md) comes before all of this, so it isn't on the calendar.
 
 ## Before you post anything
 
 1. Search every file for `[[`. Each is a placeholder that something unfinished fills in. **None may be left when you post.**
-2. For a Reddit, AlternativeTo or Product Hunt draft, read that place's rules the week you post and fill in its Rules block. They weren't read for these drafts: those sites refused automated access, and rules read now would be stale by the day you post anyway. Hacker News's rules were read on 2026-12-21 and the awesome lists' on 2026-12-09. Both are quoted in their files, each with its link.
+2. For a Reddit or Product Hunt draft, read that place's rules the week you post and fill in its Rules block. They weren't read for these drafts: those sites refused automated access, and rules read now would be stale by the day you post anyway. Hacker News's rules were read on 2026-12-21 and the awesome lists' on 2026-12-09. Both are quoted in their files, each with its link.
 3. Reread the facts against the app as released: a draft is only as true as the build it describes.
 
 | Placeholder | What fills it | Comes from |
@@ -44,6 +44,8 @@ The site's address is `https://y4dd.github.io/Sub20/` for 1.0 (owner, 2026-12-09
 | [reddit-discordapp.md](reddit-discordapp.md) | r/discordapp | people hitting the upload limit |
 | [reddit-game-communities.md](reddit-game-communities.md) | the games you play | a template, one community at a time |
 | [alternativeto.md](alternativeto.md) | AlternativeTo | people comparing tools |
+| [newsletters.md](newsletters.md) | two developer newsletters, as GitHub issues | developers who read Chinese |
+| [blogs.md](blogs.md) | writers who cover small free tools | people who read about tools |
 | [product-hunt.md](product-hunt.md) | Product Hunt | a maker launch |
 | [awesome-svelte.md](awesome-svelte.md) | pull request | a good fit |
 | [awesome-rust.md](awesome-rust.md) | pull request | only once the repository has the stars or downloads the list asks for |
@@ -62,9 +64,15 @@ Rules for every post:
 - A post that is removed isn't posted again. Read the reason and ask the moderators.
 - Write what happened under each entry, including the quiet ones: the look back on 25 February is decided from it.
 
-### 18 to 24 January: AlternativeTo, and the awesome-svelte pull request
+### 23 to 31 December: AlternativeTo, the newsletters and the blogs
 
-[alternativeto.md](alternativeto.md) and [awesome-svelte.md](awesome-svelte.md). Neither needs a thread kept open.
+Moved ahead of 1.0 (owner, 2026-12-23): AlternativeTo takes open betas and its queue is long, and a writer needs weeks too. [alternativeto.md](alternativeto.md) first, then [newsletters.md](newsletters.md), then [blogs.md](blogs.md). None needs a thread kept open.
+
+What happened:
+
+### 18 to 24 January: the awesome-svelte pull request
+
+[awesome-svelte.md](awesome-svelte.md). It needs no thread kept open.
 
 What happened:
 
