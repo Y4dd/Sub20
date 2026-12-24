@@ -66,9 +66,12 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-23: **The release page points to Sub20 with FFmpeg first** (owner): one table, the files without FFmpeg folded away as optional, names that say the system, and no `.sig` files, so GitHub shows every download (`src-tauri/CLAUDE.md`, "Releases").
 - 2026-12-23: **0.9.8 published** (owner), the watch's "Delete them" included, and the site with it. The draft was published while its files were still building, so 0.9.8 had no complete set of files for three minutes and the site was built without download links; it was built again (51481282826). Checked live: the update feed says 0.9.8, all 13 pages answer and every download link works.
 - 2026-12-23: **AlternativeTo, two newsletters and the blogs come before 1.0** (owner). The repository had 8 visitors in 14 days, so finding people comes first: friends one at a time, places people search, and writers. No posts in Discord servers that don't know the owner. Reddit and Show HN keep their dates.
-- 2026-12-24: **The critique's last questions answered** (owner). **P6-T2 closes** as not tried on a real iPhone clip; a clip that fails becomes a bug report. **`docs/research/`** stays on the owner's computer, uncommitted. **`lightningcss` (MPL-2.0) is accepted** in the site's build, as axe-core is for the tests: it runs at build time only, and is never shipped or edited. **Y4dd/Sub20#9** was answered on the pull request on 23 December: no features before 1.0, and changes asked for.
+- 2026-12-24: **The critique's last questions answered** (owner). **P6-T2 closes** as not tried on a real iPhone clip; a clip that fails becomes a bug report. **`docs/research/`** stays on the owner's computer, uncommitted. **`lightningcss` (MPL-2.0) is accepted** as a build tool, as axe-core is for the tests: Vite minifies the window's, Lite's and the site's CSS with it, and it is never shipped or edited. **Y4dd/Sub20#9** was answered on the pull request on 23 December: no features before 1.0, and changes asked for.
+- 2026-12-24: **Nothing lands without the reviewer's APPROVE** (owner), the Main Agent's own changes included, apart from `PLAN.md` and `docs/`. A question only the owner can answer goes in Open questions below with a recommended answer; the task waits on its own branch and other work goes on.
 
 ---
 
 ## Open questions
-None.
+Every decision waiting on the owner, one line each, deleted once answered: the question, the answer the agent recommends, and the tasks it blocks. For example: `- **Ship without testing in Safari?** *Yes, and say so in the README.* Blocks: P3-T4.`
+
+None waiting.
