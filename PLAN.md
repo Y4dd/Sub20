@@ -28,9 +28,9 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), CI on U
 | 1 | The critique: performance, usability and UI, feature completeness, code quality, each as ranked findings; the owner picks | done |
 | 2 | The critique's fixes (the owner's picks, at most 8) | done |
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T7 closes on 10 January 2027 with whatever has come in; T8 waits on SignPath, which holds nothing) |
-| 4 | 1.0 and the launch (plan 5) | in progress (T1, T5, T9 done; T2, T3, T4 built; T8 done 2026-12-23, not deployed; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
+| 4 | 1.0 and the launch (plan 5) | in progress (T1, T5, T9 done; T2, T3, T4 built; T8 done 2026-12-23 and live; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
 | 6 | Safe before 1.0: the faults the December research found, true public words, 0.9.7. Runs before Phase 4 ends | done (0.9.7 published 2026-12-22; T2 has an optional check on a real iPhone clip) |
-| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4 and T5 done, in no release yet; T6 (0.9.8) waits for the owner's tag; T3 waits on its Discord check |
+| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4, T5 and T6 done (0.9.8 published 2026-12-23); T3 waits on its Discord check |
 | 5 | Lite past its gate (plan 4) | T1 and T2 done 2026-12-23; the gate itself waits on clips from other browsers and GPUs |
 | 7 | Small things after 1.0: copy all, finished notices, paste to add, winget, the Store question | not started |
 
@@ -38,8 +38,7 @@ Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardw
 
 ### The owner, now
 - **First: send the beta message** (`docs/launch/beta-post.md`, about 10 minutes). The wait for testers ends on 10 January, over the holidays, and nothing else in the plan brings one.
-- **Tag 0.9.8** at `3eb9f15` (`git tag v0.9.8 3eb9f15`, then `git push origin v0.9.8`) and publish the draft the build makes, about 25 minutes later. Publishing also deploys the site's polish and Lite's fixes.
-- Open the installed Sub20 and check it offers the newest version. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
+- Open the installed Sub20 and check it offers 0.9.8, then take it: nobody has installed it yet. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
 - Answer Y4dd/Sub20#9.
 - Open the triage task at claude.ai/code/routines and check its GitHub trigger: it has no run on record, and #9 got neither a label nor an acknowledgement.
 
@@ -67,13 +66,13 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-23: **Side jobs from the backlog went into 0.9.8** (within the owner's "finish the plan"): the watch's retries, the encoder report, Options' numbers and `h264_nvenc`'s aim on short clips. The rule that kept 1080p after a near miss was measured and left out: the smaller picture scored better in 7 of 11 cases.
 - 2026-12-23: **More side jobs went into 0.9.8 before its tag** (the same goal): settings that never saved, a blank window, the watch's ways past its question, and what Replace may bin. The two about Replace began as: Replace keeps the original when picture is missing at the start or in the middle, which falls under "never lose a file"; then a lighter fix for a trim that begins in a still. That one failed its review too (it would lose originals that stay today), so it waits until after 1.0 (`record.md`, "A trim that begins in a still").
 - 2026-12-23: **The release page points to Sub20 with FFmpeg first** (owner): one table, the files without FFmpeg folded away as optional, names that say the system, and no `.sig` files, so GitHub shows every download (`src-tauri/CLAUDE.md`, "Releases").
+- 2026-12-23: **0.9.8 published** (owner), the watch's "Delete them" included, and the site with it. The draft was published while its files were still building, so 0.9.8 had no complete set of files for three minutes and the site was built without download links; it was built again (51481282826). Checked live: the update feed says 0.9.8, all 13 pages answer and every download link works.
 
 ---
 
 ## Open questions
 From the critique of 2026-12-22 ([`docs/critique/before-1.0.md`](docs/critique/before-1.0.md)). Nothing here is decided; each has a recommendation.
-1. **Tag 0.9.8?** It would carry P6-T5, P6-T9 and Phase 8's fixes to testers before 10 January. *Yes. It is ready since 2026-12-23; the tag is the owner's word. It is the first version where the watch's "Delete them" works, and the backlog lists the rare ways a video can still start without a yes: keep it, since originals go to the Recycle Bin and only after the result is saved.*
-2. **Y4dd/Sub20#9,** an optional constant-quality first try: the owner answers on the pull request first.
-3. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
-4. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
-5. **`lightningcss` (MPL-2.0) in the site's build?** It came with Vite already; since 2026-12-23 `site/astro.config.mjs` also calls it by name to minify the kit. It runs only at build time and is never shipped or edited. *Accept it, as with axe-core.*
+1. **Y4dd/Sub20#9,** an optional constant-quality first try: the owner answers on the pull request first.
+2. **Close P6-T2** as "not tried on a real iPhone clip"? Its must-pass check may never get a clip, and an open one holds later phases back. *Yes; a clip that turns up becomes a bug report or nothing.*
+3. **`docs/research/`** (the December research, not committed): keep it on this machine, or take the other projects' names out and commit it? *Keep it here; what it found now has a home in the plan.*
+4. **`lightningcss` (MPL-2.0) in the site's build?** It came with Vite already; since 2026-12-23 `site/astro.config.mjs` also calls it by name to minify the kit. It runs only at build time and is never shipped or edited. *Accept it, as with axe-core.*

@@ -125,7 +125,7 @@ New features (Phase 7, and Y4dd/Sub20#9 until the owner decides on it). Lite bey
 - **Stills and filmstrips** had the same fault and seek the same way. They go by the file's extension, because asking FFprobe what a file is would add 0.11 to 0.15 s to each.
 - **Not done:** The bar can lag on these trims and jump at the end, since FFmpeg counts its progress from its first report under `-copyts`. A whole `.ts` with a still of over 10 s still loses picture (`docs/backlog.md`), and a trim that begins inside a still, of an MP4 too, shows nothing until the next picture; with Replace the original then goes, since only ends are compared (P8-T2).
 
-### P8-T6: 0.9.8, ready for the owner's tag [built 2026-12-23, waits for the tag]
+### P8-T6: 0.9.8, ready for the owner's tag [done 2026-12-23]
 **Depends on:** P8-T5, P5-T1, P5-T2, P4-T8. **Model:** Opus.
 
 The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait for them ends on 10 January.
@@ -140,7 +140,7 @@ The way P6-T8 prepared 0.9.7, so that testers run what 1.0 ships before the wait
 
 **Acceptance.** Automated: CI and the dry run. Manual: none beyond the owner's tag.
 
-**Built:** version 0.9.8. On `30397eb`, CI passed (run 51296138872) and so did the dry run (51296209572): 8 installers, 8 update keys in `latest.json`, each with its signature, and the notes as written. **The commit to tag is in `PLAN.md`, "The owner, now".** More fixes went in the same day, before any tag. CI passed on `153ec28` (51418512473), the last of them, and both CI (51457501622) and the dry run (51457500518) on `3eb9f15`, which adds only text and the release files' new names:
+**Built:** version 0.9.8. On `30397eb`, CI passed (run 51296138872) and so did the dry run (51296209572): 8 installers, 8 update keys in `latest.json`, each with its signature, and the notes as written. **Tagged at `3eb9f15` and published the same day** (release run 51479739575, site 51481282826); the live checks passed. More fixes went in before the tag. CI passed on `153ec28` (51418512473), the last of them, and both CI (51457501622) and the dry run (51457500518) on `3eb9f15`, which adds only text and the release files' new names:
 - **Replace keeps the original where a trim runs into a gap** (`8621b7b`).
 - **The window opens before FFmpeg answers** (`efcada8`): 0.12 to 0.15 s, against up to 50 s and more.
 - **Six choices in Settings are saved** (`50ba2ea`): "Videos at once" and the watch's "Already there", two waiting times, "Profile" and "Originals". No release ever kept them, so nobody can have used "Delete them" or the "processed" folder from Settings yet.

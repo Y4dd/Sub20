@@ -1,6 +1,6 @@
 # The beta message
 
-For finding testers before 1.0. **It can go out now:** 0.9.7 is published, and 0.9.6 kept a clip's location in the compressed file. The wait for testers ends on 10 January 2027 with whatever has come in.
+For finding testers before 1.0. **It can go out now:** 0.9.8 is published, and 0.9.6 kept a clip's location in the compressed file. The wait for testers ends on 10 January 2027 with whatever has come in.
 
 It asks for five minutes, not a week. Change anything that doesn't sound like you.
 
@@ -26,7 +26,7 @@ Strangers have already picked up issues here and had their changes merged, so th
 
 **Title:** Does Sub20 encode on your Intel or AMD graphics card?
 
-> **Where:** Sub20 0.9.7 or later, on a computer with an Intel or AMD graphics card.
+> **Where:** Sub20 0.9.8 or later, on a computer with an Intel or AMD graphics card.
 >
 > **What happens:** nobody has seen these encoders finish a job in Sub20. Only NVIDIA has been tried. If one fails, the CPU takes over, so nothing is lost, but it's slower.
 >
