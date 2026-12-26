@@ -10,6 +10,17 @@ Drafted 2026-12-09 for P4-T3 (plan 5's 5.7 and 5.8), against the app as of 0.9.6
 2. For a Reddit or Product Hunt draft, read that place's rules the week you post and fill in its Rules block. They weren't read for these drafts: those sites refused automated access, and rules read now would be stale by the day you post anyway. Hacker News's rules were read on 2026-12-21 and the awesome lists' on 2026-12-09. Both are quoted in their files, each with its link.
 3. Reread the facts against the app as released: a draft is only as true as the build it describes.
 
+## Posting on Reddit
+
+Read on 2026-12-25 from other sites, because Reddit's own pages refuse automated access. Sharing your own app isn't against Reddit's rules in itself; each subreddit's moderators decide, so nothing here is a guarantee.
+
+- **Use your oldest account, and comment from now on** about other things. A new or empty account that opens with a link looks like spam: [one developer's were banned](https://zeli.app/story/49986223), and even 1,000 karma didn't save a later post.
+- **Write every post yourself.** The Reddit drafts here were written by an agent, so use them as notes and don't paste them. Text that reads as AI-written gets removed in some places. If someone asks whether AI helped build Sub20, say yes.
+- **Say "I made this"** at the start.
+- **Ask the moderators first** when the rules are unclear or can't be found. For example: "I made a free, open-source app that trims clips and gets them under Discord's size limit. No ads, no account. Would one post about it be OK here, and is there a flair or day I should use?"
+- **One subreddit a week, each post written for that place.** The same post in several reads as spam.
+- **Never use a second account** to get around a ban: it [can get you suspended from all of Reddit](https://redditlurk.com/guides/reddit-rules-on-promotion/).
+
 | Placeholder | What fills it | Comes from |
 | --- | --- | --- |
 | `[[RULES]]` | the place's rule on self-promotion, quoted, with the date you read it and a link | you, the week you post |
@@ -38,8 +49,8 @@ The site's address is `https://y4dd.github.io/Sub20/` for 1.0 (owner, 2026-12-09
 | [reddit-rust.md](reddit-rust.md) | r/rust | how the engine is built |
 | [reddit-sveltejs.md](reddit-sveltejs.md) | r/sveltejs | a Svelte 5 app that drives a Rust engine |
 | [reddit-tauri.md](reddit-tauri.md) | r/tauri | what a real Tauri 2 app ran into |
-| [reddit-opensource.md](reddit-opensource.md) | r/opensource | MIT, what is bundled and how |
 | [reddit-software.md](reddit-software.md) | r/software | people who need the job done |
+| [reddit-sideproject.md](reddit-sideproject.md) | r/SideProject | other makers: feedback on the app |
 | [reddit-coolgithubprojects.md](reddit-coolgithubprojects.md) | r/coolgithubprojects | a short repository post |
 | [reddit-discordapp.md](reddit-discordapp.md) | r/discordapp | people hitting the upload limit |
 | [reddit-game-communities.md](reddit-game-communities.md) | the games you play | a template, one community at a time |
@@ -62,7 +73,7 @@ Rules for every post:
 - Read the place's rules first, and follow them over anything written here. Where they forbid the post, skip it.
 - Never ask anyone to upvote or comment.
 - A post that is removed isn't posted again. Read the reason and ask the moderators.
-- Write what happened under each entry, including the quiet ones: the look back on 25 February is decided from it.
+- Write what happened under each entry, including the quiet ones: the look back on 4 March is decided from it.
 
 ### 23 to 31 December: AlternativeTo, the newsletters and the blogs
 
@@ -76,9 +87,9 @@ What happened:
 
 What happened:
 
-### Tuesday 26 January: r/software, or one game community
+### Wednesday 27 January: r/software, or one game community
 
-[reddit-software.md](reddit-software.md) or [reddit-game-communities.md](reddit-game-communities.md), whichever's rules allow it.
+[reddit-software.md](reddit-software.md) or [reddit-game-communities.md](reddit-game-communities.md), whichever's rules allow it. A Wednesday, because r/software's rules name that day for posts about your own software (its file has the details).
 
 What happened:
 
@@ -100,7 +111,13 @@ What happened:
 
 What happened:
 
-### Thursday 25 February: look back
+### Tuesday 23 February: r/SideProject
+
+[reddit-sideproject.md](reddit-sideproject.md). The surest to be allowed, so it can also take the place of any earlier post whose rules say no.
+
+What happened:
+
+### Thursday 4 March: look back
 
 No post. Read `npm run stats` and the entries above, then go on or stop.
 
@@ -108,7 +125,9 @@ What happened:
 
 ### Parked
 
-Not on the calendar: [r/sveltejs](reddit-sveltejs.md), [r/opensource](reddit-opensource.md), [r/coolgithubprojects](reddit-coolgithubprojects.md), [Product Hunt](product-hunt.md), the [short video](video-pc.md), [awesome-rust](awesome-rust.md) (it asks for 50 stars) and [awesome-ffmpeg](awesome-ffmpeg.md).
+Not on the calendar: [r/sveltejs](reddit-sveltejs.md), [r/coolgithubprojects](reddit-coolgithubprojects.md), [Product Hunt](product-hunt.md), the [short video](video-pc.md), [awesome-rust](awesome-rust.md) (it asks for 50 stars) and [awesome-ffmpeg](awesome-ffmpeg.md).
+
+**Dropped:** r/opensource (owner, 2026-12-25). Since October 2026 it [bars projects made with AI](https://runtimewire.com/article/r-opensource-bars-ai-projects-and-requires-a-year-of-maintenance-for-promotion), and asks for a year of upkeep and several contributors. Its draft is in git's history.
 
 ## The links
 

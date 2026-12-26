@@ -46,4 +46,4 @@ Strangers have already picked up issues here and had their changes merged, so th
 
 ## A subreddit
 
-Not before 1.0. Reddit's rules couldn't be read for this file, and the weekly posts from 26 January cover it (`README.md`).
+Not before 1.0. Reddit's rules couldn't be read for this file, and the weekly posts from 27 January cover it (`README.md`).
