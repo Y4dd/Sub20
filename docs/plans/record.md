@@ -899,6 +899,9 @@ Both a reviewer and this session asked whether a second attempt is needed at all
 - **It does what two attempts do, in one:** no cutoff, no attempt to throw away, and nothing for the window to explain. On `h264_nvenc` the worst is 1.2 under today's.
 - **`libx264` gives up more picture:** the 12 all score 93.7 or higher, but a lower number than 20 may suit it better. One missed the mark set before the run (never more than 2 under where quality 20 doesn't fit).
 - **The peak has to be `K`.** This version was added for `h264_nvenc` after a look at the first 41 rows, with the marks unchanged. With today's 1.2 times, 49 of 110 went over on `h264_nvenc` and 27 on `libx264`: with a quality set, the encoder uses all of the peak.
+- **On NVENC it isn't aimed at the size** (found by a second review): once `-cq` is set, FFmpeg drops the average bitrate and the buffer size and honours only the peak (`libavcodec/nvenc.c`, 8.0). So it is quality 20 under a ceiling of `K`.
+- **What it saves:** a median of 1.0 MB a trim on `h264_nvenc` and 4.6 MB on `libx264`; for those under the limit, 2.8 and 8.7 MB. Over the limit, two of the nine recordings give two thirds of the saving on `h264_nvenc`.
+- **What these trims don't cover:** none has under 10 MB of source, and `source_cap` was never active in them, while it was in 11 of the first test's recordings and trims. The smallest clips, where growing shows most, are untested.
 - **It doesn't end growth:** 12 of the 57 on `h264_nvenc` are still bigger than their source, against 27 today.
 - **Fewer second tries:** started at the engine's own first bitrate, 6 of the 110 go over on each encoder, against 16 on `h264_nvenc` and 14 on `libx264` today.
 - **Long recordings,** five of 59 to 169 s, whole, at 0.8 to 2.6 Mbps: mean VMAF moves by -1.2 to +0.9 on `h264_nvenc` and -0.3 to +3.4 on `libx264`. The 5th percentile falls by up to 4.4 and 4.0, so the tighter peak costs the hardest moments a little.
