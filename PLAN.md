@@ -62,4 +62,4 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 ## Open questions
 Every decision waiting on the owner, one line each, deleted once answered: the question, the answer the agent recommends, and the tasks it blocks. For example: `- **Ship without testing in Safari?** *Yes, and say so in the README.* Blocks: P3-T4.`
 
-None waiting.
+- **How should quality 20 go in (Y4dd/Sub20#9)?** *As one encode aimed at the size with quality 20 as its cap, in place of the pull request's two attempts, after 1.0: no cutoff, and the contributor's slider sets the cap. H.264 on `h264_nvenc` and `libx264` first. Ask the contributor to rework it, and credit them either way.* The others: merge it as an off-by-default setting after the review's fixes, or two attempts up to 1 times the limit. Figures: `record.md`, "One encode with a quality cap". Blocks: the reply on the pull request; nothing in 1.0.

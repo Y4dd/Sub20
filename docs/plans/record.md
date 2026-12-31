@@ -871,13 +871,38 @@ The section above left "only when the kept part is already under the limit" to c
 | up to 1 to 3 times, by the source's bits per pixel over 0.15 | 38, 6, 13% | 38, 16, 36% |
 | any size, if 20 MB gives the result 0.15 bits per pixel | 42, 6, 11% | 42, 18, 35% |
 
-- **1.5 times is the only plain cutoff that passes on both encoders,** and on `h264_nvenc` only just. On the first test's trims it added 6 tries: 1 win on `h264_nvenc` (17%) and 2 on `libx264` (33%).
+- **No cutoff over the limit is well supported** (corrected the same day after an independent review). 1.5 times is the only plain one that passes on both encoders here, on `h264_nvenc` only just, and with the first test's trims added it falls to 23% on `h264_nvenc` and 40% on `libx264` (28% counting only wins within 2 VMAF points of today's).
 - **Bits per pixel doesn't pick better.** Between 1 and 3 times the limit, a trim that fits had the higher source bits per pixel 58% of the time on `h264_nvenc` and 45% on `libx264`, where 50% is chance. The strict one, 20 MB giving at least 0.25 bits per pixel, passes too (35% and 50%), but finds 6 and 8 wins where 1.5 times finds 6 and 10. What is in the picture decides: of two recordings at 60 Mbps, on `h264_nvenc` one fits in 7 of its 8 trims from 1.25 to 2.75 times the limit and the other in 2 of 8.
-- **Under the limit holds up on the new trims:** 36 of 44 fit on `h264_nvenc` (18 wins) and 38 of 44 on `libx264` (31 wins).
-- **A miss costs** 1.2 s on `h264_nvenc` and 1.8 s on `libx264` (medians; at most 2.7 and 4.7), FFmpeg's start and stop included, on this fast laptop.
+- **Under the limit holds up on the new trims:** 36 of 44 fit on `h264_nvenc` (18 wins) and 38 of 44 on `libx264` (31 wins). It doesn't for clips compressed once already, in the first test: 4 of 28 fit on `h264_nvenc` (2 wins) and 5 of 11 on `libx264` (3 wins), nearly all of them under 20 MB.
+- **Quality 20 can still be bigger than its source:** 26 of the 57 that fit under the limit on `h264_nvenc` in both tests, up to 2.1 times, 20 of them from AV1. Today's result is bigger in 41 of the 57.
+- **A miss costs** 1.2 s on `h264_nvenc` and 1.8 s on `libx264` (medians; at most 2.7 and 4.7), FFmpeg's start and stop included, on this fast laptop. Up to 1.5 times the limit, 16 of the 18 misses on `h264_nvenc` had encoded at least 90% of the clip, so a miss there is nearly a whole encode wasted, and at 1 GB it would take about a minute (scaled up, not run).
 - **Where it fits it still looks good:** the lowest mean VMAF is 96.2 on `h264_nvenc` and 93.7 on `libx264`, at most 1.2 and 3.7 under today's (the first test had 2.0 at most on `libx264`). Today's verdict said sharp for all 135 of them.
 - Over the limit both results are under 20 MB, so a win there is a smaller file, not a better picture.
 - **Not measured:** other recordings, HEVC, VAAPI, slower computers, other sizes than 20 MB, by eye.
+
+### One encode with a quality cap (instead of PR 9's two, Windows 11, 31 December 2026)
+
+Both a reviewer and this session asked whether a second attempt is needed at all: the encoder can aim at the size as today and be told not to go past quality 20.
+
+**How:** the 110 new trims above, up to 2.75 times the limit, on each encoder. `K` is the bitrate today's result used, after any retries. The flags were `-rc vbr -cq 20 -b:v K -maxrate K -bufsize 2K` on `h264_nvenc` and `-crf 20 -maxrate K -bufsize 2K` on `libx264`. Every result was scored against the source and against today's.
+
+| | `h264_nvenc` | `libx264` |
+| --- | --- | --- |
+| Over 20 MB | 1 of 110, by 1.5% | 3 of 110, by 4.2% at most |
+| All 110 together: today, then capped | 1,882 MB, 1,661 MB | 1,935 MB, 1,371 MB |
+| The same with two attempts, up to 1 times the limit | 1,765 MB | 1,611 MB |
+| At least 20% smaller than today's | 32 | 60 |
+| Where quality 20 fits alone: within 10% of its size | 46 of 57 | 70 of 76 |
+| Where it doesn't fit: VMAF against today's, median and worst | -0.1, -0.7 | +0.5, -2.4 |
+| All: more than 2 VMAF points under today's | 0 | 12 |
+
+- **It does what two attempts do, in one:** no cutoff, no attempt to throw away, and nothing for the window to explain. On `h264_nvenc` the worst is 1.2 under today's.
+- **`libx264` gives up more picture:** the 12 all score 93.7 or higher, but a lower number than 20 may suit it better. One missed the mark set before the run (never more than 2 under where quality 20 doesn't fit).
+- **The peak has to be `K`.** This version was added for `h264_nvenc` after a look at the first 41 rows, with the marks unchanged. With today's 1.2 times, 49 of 110 went over on `h264_nvenc` and 27 on `libx264`: with a quality set, the encoder uses all of the peak.
+- **It doesn't end growth:** 12 of the 57 on `h264_nvenc` are still bigger than their source, against 27 today.
+- **Fewer second tries:** started at the engine's own first bitrate, 6 of the 110 go over on each encoder, against 16 on `h264_nvenc` and 14 on `libx264` today.
+- **Long recordings,** five of 59 to 169 s, whole, at 0.8 to 2.6 Mbps: mean VMAF moves by -1.2 to +0.9 on `h264_nvenc` and -0.3 to +3.4 on `libx264`. The 5th percentile falls by up to 4.4 and 4.0, so the tighter peak costs the hardest moments a little.
+- **Not measured:** two-pass Max, HEVC, AV1, Quick Sync, AMF, VAAPI, older drivers and FFmpeg versions, other sizes, clips compressed once already, by eye.
 
 ## A trim that begins in a still
 
