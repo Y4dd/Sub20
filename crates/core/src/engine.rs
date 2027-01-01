@@ -480,6 +480,10 @@ impl Engine {
             out_bytes: 0,
         });
         let input = absolute(&spec.input)?;
+        // What a Replace may send to the bin: the file as it was when it was read here.
+        // shortcut: told by length and date, so another file with both the same passes for it; ask for the file's ID too if that ever happens.
+        let state = || std::fs::metadata(&input).and_then(|m| Ok((m.len(), m.modified()?))).ok();
+        let as_read = state();
         let info = probe::probe(&tools, &input).await?;
         let planned = plan::plan(&info, spec.trim, &spec.options)?;
         for note in &planned.notes {
@@ -753,7 +757,12 @@ impl Engine {
             };
             self.log(id, format!("{what}. The original is kept."));
         }
-        let replace = spec.replace_original && short_of.is_none();
+        let same = || as_read.is_some() && state() == as_read;
+        let may_replace = spec.replace_original && short_of.is_none();
+        let replace = may_replace && same();
+        if may_replace && !replace {
+            self.log(id, "The original was changed or moved while it was being compressed, so it is kept.");
+        }
 
         // Publish under the final name.
         sink.emit(JobEvent::Progress {
@@ -769,7 +778,13 @@ impl Engine {
         let final_stem =
             spec.output_name.as_deref().and_then(|typed| output::clean_name(typed, extension)).unwrap_or(default_stem);
         let original = replace.then_some(input.as_path());
-        let placed = output::place(&partial, &out_dir, &final_stem, extension, original, |file| self.to_bin(file))?;
+        let placed = output::place(&partial, &out_dir, &final_stem, extension, original, |file| {
+            // Saving can wait for seconds, so it is asked again.
+            if !same() {
+                return Err(std::io::Error::other("it was changed or moved while it was being compressed"));
+            }
+            self.to_bin(file)
+        })?;
         if let Some(note) = &placed.note {
             self.log(id, note.clone());
         }

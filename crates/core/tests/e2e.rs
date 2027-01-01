@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 use sub20_core::encoders::{self, Codec};
 use sub20_core::engine::Failure;
 use sub20_core::ffmpeg::{self, Tools};
-use sub20_core::job::{AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Stopped, Track, Trim};
+use sub20_core::job::{
+    AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Phase, Stopped, Track, Trim,
+};
 use sub20_core::settings::{Existing, Originals};
 use sub20_core::watch::{Arrival, WatchStatus, Watcher, PILE};
 use sub20_core::{plan, probe, thumbs, Engine};
@@ -1760,11 +1762,16 @@ async fn a_source_moved_away_while_waiting_in_line_is_named() {
 /// A bench whose sink also calls `when_started` as a job's encode is about to
 /// begin: after the source was read, before FFmpeg runs.
 async fn bench_with(when_started: impl Fn(&Path) + Send + Sync + 'static) -> Option<Bench> {
+    bench_at(|event| matches!(event, JobEvent::Started { .. }), when_started).await
+}
+
+/// A bench whose sink also calls `act` with the test's folder at each event `when` picks.
+async fn bench_at(when: fn(&JobEvent) -> bool, act: impl Fn(&Path) + Send + Sync + 'static) -> Option<Bench> {
     let mut b = bench().await?;
     let (sink, root) = (b.events.clone(), b.root.clone());
     b.engine = engine_at(&b.root, move |event| {
-        if matches!(event, JobEvent::Started { .. }) {
-            when_started(&root);
+        if when(&event) {
+            act(&root);
         }
         sink.0.lock().unwrap().push(event);
     });
@@ -1884,6 +1891,64 @@ async fn a_source_that_ends_early_is_never_replaced() {
     assert!(error.starts_with("clip.mp4 couldn't be read as a video"), "{error}");
     assert!(!passes, "{error}");
     no_leftovers(&b.root);
+}
+
+/// Compresses `clip.mp4` with Replace on a bench that changes or moves it on
+/// the way: the result is saved under the usual name, and nothing is binned.
+async fn replaces_nothing(b: &Bench) {
+    let input = b.root.join("clip.mp4");
+    make_source(&b.tools, &input, 12, "1280x720").await;
+    let job = JobSpec { replace_original: true, ..spec(&input, on_the_cpu()) };
+    let (_, done) = b.engine.submit_and_wait(job);
+    let result = done.await.unwrap().expect("the job should succeed");
+    let saved = std::fs::metadata(&result.output).map(|m| m.len()).ok();
+    assert_eq!(saved, Some(result.size_bytes), "the result is where the job says: {result:?}");
+    assert!(!result.replaced_original && !b.root.join("bin").exists(), "{result:?}");
+    assert_eq!(result.output, b.root.join("clip-20mb.mp4"));
+    let kept = |e: &JobEvent| matches!(e, JobEvent::Log { line, .. } if line.contains("so it is kept"));
+    assert!(b.events.all().iter().any(kept), "the log says why");
+    no_leftovers(&b.root);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_original_that_changes_meanwhile_is_never_replaced() {
+    let now_holds = Arc::new(Mutex::new(Vec::new()));
+    let changed = now_holds.clone();
+    let change = move |root: &Path| {
+        let mut bytes = std::fs::read(root.join("clip.mp4")).unwrap();
+        bytes.extend([0; 64]);
+        std::fs::write(root.join("clip.mp4"), &bytes).unwrap();
+        *changed.lock().unwrap() = bytes;
+    };
+    let Some(b) = bench_with(change).await else { return };
+    replaces_nothing(&b).await;
+    assert!(std::fs::read(b.root.join("clip.mp4")).unwrap() == *now_holds.lock().unwrap(), "the new file is untouched");
+}
+
+/// Renamed once FFmpeg has it open, which Windows may refuse.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn an_original_renamed_meanwhile_is_never_replaced() {
+    let encoding =
+        |e: &JobEvent| matches!(e, JobEvent::Progress { phase: Phase::Encoding, percent, .. } if *percent > 0.0);
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let before = held.clone();
+    let rename = move |root: &Path| {
+        let clip = root.join("clip.mp4");
+        // Only at the first of these events.
+        let mut before = before.lock().unwrap();
+        if before.is_empty() {
+            *before = std::fs::read(&clip).unwrap();
+            std::fs::rename(&clip, root.join("other.mp4")).unwrap();
+        }
+    };
+    let Some(b) = bench_at(encoding, rename).await else { return };
+    replaces_nothing(&b).await;
+    assert!(!b.root.join("clip.mp4").exists());
+    assert!(
+        std::fs::read(b.root.join("other.mp4")).unwrap() == *held.lock().unwrap(),
+        "it is where it went, unchanged"
+    );
 }
 
 /// A clip whose picture and sound have lengths of their own.
