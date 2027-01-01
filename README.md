@@ -61,7 +61,7 @@ Take the file for your system from the [latest release](https://github.com/Y4dd/
 | Fedora, openSUSE | `.rpm` |
 | Other Linux | `.AppImage` |
 
-**Windows warns you the first time.** Sub20 isn't code-signed yet; [signing is planned](https://y4dd.github.io/Sub20/code-signing/). When you see "Windows protected your PC", click **More info**, then **Run anyway**.
+**Windows warns you the first time.** Sub20 isn't code-signed yet; [signing is planned](https://y4dd.github.io/Sub20/code-signing/). When you see "Windows protected your PC", click **More info**, then **Run anyway**. If Windows 11's Smart App Control blocks the installer instead, there is no way to let one app through, so it can't be run on that PC for now; use [Sub20 Lite](https://y4dd.github.io/Sub20/app/), the browser version.
 
 **Linux is untested:** the automated tests pass on it, but nobody has tried the installed app on a Linux desktop yet. If you do, please [say how it went](https://github.com/Y4dd/Sub20/issues/new/choose). Make the AppImage executable first: `chmod +x Sub20*.AppImage`.
 

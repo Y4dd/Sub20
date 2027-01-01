@@ -172,7 +172,9 @@ function guide(version, fragments) {
     "</details>",
     "",
     "**Windows warns you the first time:** click **More info**, then **Run anyway**. Sub20 isn't code-signed yet" +
-      " ([code signing policy](https://y4dd.github.io/Sub20/code-signing/)).",
+      " ([code signing policy](https://y4dd.github.io/Sub20/code-signing/)). If Windows 11's Smart App Control blocks" +
+      " the installer instead, there is no way to let one app through, so it can't be run on that PC for now; use" +
+      " [Sub20 Lite](https://y4dd.github.io/Sub20/app/), the browser version.",
     "",
     "**Linux is untested:** the automated tests pass, but nobody has tried the installed app on a Linux desktop yet." +
       " Make the AppImage executable first: `chmod +x Sub20*.AppImage`.",

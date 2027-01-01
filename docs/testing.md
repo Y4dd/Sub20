@@ -34,6 +34,9 @@ what the sheet says.
 1. **Windows:** run the installer. If SmartScreen says "Windows protected
    your PC", click **More info**, then **Run anyway**.
    *Expected:* it installs and Sub20 opens.
+   If Windows 11's Smart App Control blocks it instead, there is no way to
+   let one app through, so the installer can't be run on that PC for now:
+   try [Sub20 Lite](https://y4dd.github.io/Sub20/app/), the browser version.
 2. **Linux:** install the deb or the rpm, or make the AppImage executable
    (`chmod +x Sub20*.AppImage`) and run it.
    *Expected:* Sub20 is in your applications menu (deb, rpm) and opens.
