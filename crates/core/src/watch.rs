@@ -865,14 +865,36 @@ fn put_away(
             // then copy without the lock (a copy can take a while) and delete.
             std::fs::OpenOptions::new().write(true).create_new(true).open(&destination)?;
             drop(naming);
-            if let Err(error) = std::fs::copy(source, &destination) {
-                // The source was never touched, so the copy is never the only one.
-                let _ = std::fs::remove_file(&destination);
-                return Err(error);
-            }
-            std::fs::remove_file(source)
+            move_by_copy(source, &destination, |from, to| std::fs::copy(from, to))
         }
     }
+}
+
+/// Copies `source` over `destination`, then deletes it, unless it changed
+/// meanwhile: a copy between drives takes a while, and a file saved over or
+/// added to since would be deleted without ever having been copied.
+/// shortcut: a program that holds the file open and writes after the last look
+/// isn't noticed, upgrade to a lock or a lease if one is ever seen to.
+fn move_by_copy(
+    source: &Path,
+    destination: &Path,
+    copy: impl FnOnce(&Path, &Path) -> std::io::Result<u64>,
+) -> std::io::Result<()> {
+    // Not `fingerprint`, which rounds the date to seconds.
+    let state = || std::fs::metadata(source).and_then(|m| Ok((m.len(), m.modified()?)));
+    let copied = state().and_then(|before| {
+        let size = copy(source, destination)?;
+        if size != before.0 || state()? != before {
+            return Err(std::io::Error::other("it changed while it was being moved"));
+        }
+        Ok(())
+    });
+    if let Err(error) = copied {
+        // Sub20 hasn't deleted the source, so the copy is no loss.
+        let _ = std::fs::remove_file(destination);
+        return Err(error);
+    }
+    std::fs::remove_file(source)
 }
 
 #[cfg(test)]
@@ -2072,5 +2094,32 @@ mod tests {
         .unwrap();
         assert_eq!(*binned.lock().unwrap(), std::slice::from_ref(&source));
         assert!(source.exists(), "only the bin may take it; the fake bin kept it");
+    }
+
+    #[test]
+    fn an_original_changed_while_it_is_copied_stays() {
+        for change in ["saved over", "grown"] {
+            let dir = tempfile::tempdir().unwrap();
+            let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
+            std::fs::write(&source, b"the old version").unwrap();
+            let before = std::fs::metadata(&source).unwrap().modified().unwrap();
+            let moved = move_by_copy(&source, &destination, |from, to| {
+                let size = std::fs::copy(from, to)?;
+                if change == "grown" {
+                    std::fs::write(from, b"the old version and its end")?;
+                } else {
+                    // As long as the old one, so only its date tells them apart, by under a second.
+                    let newer = from.with_extension("tmp");
+                    std::fs::write(&newer, b"the new version")?;
+                    let file = std::fs::File::options().write(true).open(&newer)?;
+                    file.set_modified(before + Duration::from_millis(10))?;
+                    drop(file);
+                    std::fs::rename(&newer, from)?;
+                }
+                Ok(size)
+            });
+            assert!(source.exists(), "{change}: the newer file was deleted");
+            assert!(moved.is_err() && !destination.exists(), "{change}");
+        }
     }
 }
