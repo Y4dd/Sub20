@@ -11,6 +11,11 @@ What changed in each release. The format follows
 - **Report a problem**, beside Copy diagnostics at the foot of Settings,
   opens Sub20's bug form on GitHub in your browser.
 
+### Fixed
+
+- Cutting a finished video to a part that has no picture, only sound, no longer
+  puts the whole video in the Recycle Bin. Sub20 says so and cuts nothing.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed

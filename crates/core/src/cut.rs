@@ -85,6 +85,24 @@ pub fn parse_keyframes(csv: &str) -> Vec<f64> {
     times
 }
 
+/// Whether a file has a picture and none of it begins in `start..end`, by the
+/// same packets. Those flagged D are hidden, from before an earlier cut's
+/// start. The cut itself can't be asked: an MP4 cut inside a still can hold
+/// reordered frames from after its end, and FFprobe lists those at 0 s.
+#[cfg(any(feature = "engine", test))]
+pub(crate) fn loses_the_picture(csv: &str, start: f64, end: f64) -> bool {
+    let shown: Vec<f64> = csv
+        .lines()
+        .filter_map(|line| line.trim().split_once(','))
+        .filter(|(_, flags)| !flags.contains('D'))
+        .filter_map(|(time, _)| time.parse().ok())
+        .collect();
+    // FFmpeg is given whole milliseconds: one from before the start as rounded is hidden, and one in the
+    // last millisecond may be left out.
+    let start = (start * 1000.0).round() / 1000.0;
+    !shown.is_empty() && !shown.iter().any(|at| (start..end - 0.001).contains(at))
+}
+
 /// FFmpeg's arguments for copying `start..end` of `input` into `output`.
 ///
 /// In MP4 the seek is the start itself, and the muxer writes the edit list
@@ -121,6 +139,12 @@ pub fn args(input: &Path, start: f64, end: f64, output: &Path) -> Vec<OsString> 
 /// The result's keyframe times. Empty for a file without video.
 #[cfg(feature = "engine")]
 pub async fn keyframes(tools: &crate::ffmpeg::Tools, path: &Path) -> Result<Vec<f64>> {
+    Ok(parse_keyframes(&pictures(tools, path).await?))
+}
+
+/// Lists the picture's packets, one a line. Empty for a file without video.
+#[cfg(feature = "engine")]
+pub(crate) async fn pictures(tools: &crate::ffmpeg::Tools, path: &Path) -> Result<String> {
     let mut cmd = tools.ffprobe();
     cmd.args(crate::command::LOCAL_ONLY)
         .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"])
@@ -129,7 +153,7 @@ pub async fn keyframes(tools: &crate::ffmpeg::Tools, path: &Path) -> Result<Vec<
     if !out.ok {
         return Err(Error::Unreadable(path.to_path_buf(), crate::ffmpeg::tail(&out.stderr, 1)));
     }
-    Ok(parse_keyframes(&out.stdout))
+    Ok(out.stdout)
 }
 
 /// Copies `start..end` of `input` into `output`.
@@ -180,6 +204,18 @@ mod tests {
     fn keyframes_are_read_from_ffprobes_packets() {
         let csv = "0.000000,K__\n0.016667,___\nN/A,K__\n2.000000,K_\n1.983333,___\n4.000000,K__\n\n";
         assert_eq!(parse_keyframes(csv), [0.0, 2.0, 4.0]);
+    }
+
+    #[test]
+    fn a_part_loses_the_picture_when_none_begins_in_it() {
+        let still = "-0.033333,KD_\n0.000000,___\n1.000000,___\n7.000000,K__\n";
+        assert!(!loses_the_picture(still, 0.0, 4.0) && !loses_the_picture(still, 4.0, 8.0));
+        assert!(loses_the_picture(still, 2.0, 6.0), "inside the still");
+        assert!(loses_the_picture(still, 8.0, 12.0), "after the last picture");
+        assert!(loses_the_picture(still, 2.0, 7.0004), "FFmpeg is asked for 7.000");
+        assert!(loses_the_picture("2.966667,___\n", 2.9666, 6.0), "FFmpeg is asked for 2.967");
+        assert!(loses_the_picture("0.100000,_D_\n5.000000,K__\n", 0.0, 4.0), "a hidden one doesn't count");
+        assert!(!loses_the_picture("", 0.0, 4.0), "no picture to lose");
     }
 
     #[test]

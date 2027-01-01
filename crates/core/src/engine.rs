@@ -224,7 +224,8 @@ impl Engine {
     /// Cuts a finished result to `start..end` (seconds into it) by copying
     /// its packets. In Matroska the start moves back to a keyframe. The cut takes the
     /// result's name and the uncut file goes to the bin; if the bin refuses,
-    /// both stay. The history entry follows the cut.
+    /// both stay. The history entry follows the cut. A part without
+    /// the picture, of a result that has one, is refused.
     pub async fn cut_result(&self, path: &Path, start: f64, end: f64) -> Result<Cut> {
         self.cut_result_with(path, start, end, |file| self.to_bin(file)).await
     }
@@ -240,12 +241,13 @@ impl Engine {
     ) -> Result<Cut> {
         let tools = self.tools()?;
         let info = probe::probe(&tools, path).await?;
-        let keys = if info.has_video && !cut::starts_anywhere(path) {
-            cut::keyframes(&tools, path).await?
-        } else {
-            Vec::new()
-        };
+        let pictures = if info.has_video { cut::pictures(&tools, path).await? } else { String::new() };
+        let keys = if cut::starts_anywhere(path) { Vec::new() } else { cut::parse_keyframes(&pictures) };
         let (start, end) = cut::window(&keys, start, end, info.duration)?;
+        // The uncut file goes to the bin, and after a Replace it is the only one with a picture.
+        if cut::loses_the_picture(&pictures, start, end) {
+            return Err(Error::Invalid("That part has no picture, so nothing was cut.".into()));
+        }
 
         let dir = path.parent().ok_or_else(|| Error::Invalid(format!("{} has no folder", path.display())))?;
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();

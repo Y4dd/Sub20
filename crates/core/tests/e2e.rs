@@ -1524,6 +1524,63 @@ async fn a_matroska_result_is_cut_on_a_keyframe() {
     no_leftovers(&b.root);
 }
 
+/// A cut that would leave only the sound is refused, and nothing changes.
+async fn is_never_cut(b: &Bench, what: &str, file: &Path, start: f64, end: f64) {
+    let (bytes, history) = (std::fs::read(file).unwrap(), format!("{:?}", b.engine.history().list()));
+    let binned = |_: &Path| panic!("{what}: the only file with a picture went to the bin");
+    let refused = b.engine.cut_result_with(file, start, end, binned).await.unwrap_err().to_string();
+    assert!(refused.contains("no picture"), "{what}: {refused}");
+    assert!(std::fs::read(file).is_ok_and(|now| now == bytes), "{what}: the file stays as it was");
+    assert_eq!(format!("{:?}", b.engine.history().list()), history, "{what}");
+    no_leftovers(&b.root);
+}
+
+/// The picture can begin after the part kept or be over before it, or stand
+/// still all through it, and an MP4 cut hides the frame it stands on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_without_its_picture_never_costs_the_result() {
+    let Some(b) = bench().await else { return };
+    let at = |name: &str| b.root.join(name);
+    make_uneven(&b.tools, &at("over.mp4"), 5, 12).await;
+    let mut cmd = b.tools.ffmpeg();
+    cmd.args(["-y", "-loglevel", "error", "-itsoffset", "5", "-i"]).arg(at("over.mp4")).arg("-i").arg(at("over.mp4"));
+    cmd.args(["-map", "0:v", "-map", "1:a", "-c", "copy"]).arg(at("late.mp4"));
+    let out = ffmpeg::run(&mut cmd, Duration::from_secs(60)).await.unwrap();
+    assert!(out.ok, "{}", out.stderr);
+    copy(&b.tools, &at("late.mp4"), &[], &at("late.mkv")).await;
+    make_still(&b.tools, &at("still.mp4")).await;
+    // No keyframe after this one, so a cut holds frames from after its end, which FFprobe lists at 0 s.
+    make_with_still(&b.tools, &at("reordered.mp4"), "2").await;
+
+    // An empty picture track has no picture to lose, so this is cut as sound is.
+    copy(&b.tools, &at("late.mp4"), &["-t", "4"], &at("empty.mkv")).await;
+    assert!(probe::probe(&b.tools, &at("empty.mkv")).await.unwrap().has_video, "the track is there");
+    let cut = b.engine.cut_result_with(&at("empty.mkv"), 0.0, 2.0, |file| std::fs::remove_file(file)).await.unwrap();
+    assert_eq!(cut.output, at("empty.mkv"));
+
+    for (name, container, start, end) in [
+        ("late.mp4", Container::Mp4, 0.0, 4.0),
+        ("late.mkv", Container::Mkv, 0.0, 4.0),
+        ("over.mp4", Container::Mp4, 6.0, 10.0),
+        ("still.mp4", Container::Mp4, 6.0, 10.0),
+        ("reordered.mp4", Container::Mp4, 4.0, 6.0),
+    ] {
+        is_never_cut(&b, name, &at(name), start, end).await;
+
+        let options = EncodeOptions { container, ..on_the_cpu() };
+        let (_, done) = b.engine.submit_and_wait(JobSpec { replace_original: true, ..spec(&at(name), options) });
+        let result = done.await.unwrap().unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert!(result.replaced_original && result.output == at(name), "{name}: the result is whole");
+        // FFmpeg 6.1 can fill the time before a picture with its first frame, so that result has one there.
+        let shown = shown_at(&b.tools, &result.output).await;
+        if shown.iter().any(|at| (start..end).contains(at)) {
+            eprintln!("{name}: filled, {} pictures from {:?}", shown.len(), shown.first());
+            continue;
+        }
+        is_never_cut(&b, &format!("{name}, compressed"), &result.output, start, end).await;
+    }
+}
+
 /// What `make_tagged` writes into a clip.
 const TAGS: [&str; 7] = [
     "Our street",
