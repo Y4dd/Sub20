@@ -56,10 +56,11 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-25: **Reddit's calendar changed** (owner): r/software moves to Wednesday 27 January (its rules), r/SideProject is added on 23 February, the look back moves to 4 March, and r/opensource is dropped (it bars projects made with AI). How to post there: `docs/launch/README.md`, "Posting on Reddit".
 - 2026-12-29: **Quality first is automatic, with no setting** (owner, on PR 9): when the part kept is already under the limit, try quality 20 first; otherwise go straight to the size. After 1.0, and after a check on more clips. The contributor was asked to make the change or hand it over. Figures: `record.md`, "A set quality first".
 - 2026-12-31: **The quality setting stays, and the cutoff may be looser** (owner, on PR 9), which changes the line above: Sub20 decides by itself, the slider stays under Options' More, and the owner would merge the contributor's pull request with that. Still after 1.0. Cutoffs measured the same day: `record.md`, "When to try quality 20 first".
+- 2027-01-01: **Quality 20 as one encode, before 1.0** (owner, on PR 9), which changes "after 1.0" in the two lines above: aim for the quality with a bitrate ceiling, so there is no separate try and no cutoff, and the normal retry stays. The slider stays, off by default. The contributor was asked for their opinion first. The Main Agent's proposed cut-off is 7 January, so it can be reviewed and tried before the 12th; later than that, it goes in the first update after. On by default waits for a test on clips under 10 MB. Figures: `record.md`, "One encode with a quality cap".
 
 ---
 
 ## Open questions
 Every decision waiting on the owner, one line each, deleted once answered: the question, the answer the agent recommends, and the tasks it blocks. For example: `- **Ship without testing in Safari?** *Yes, and say so in the README.* Blocks: P3-T4.`
 
-- **Should quality 20 go in at all (Y4dd/Sub20#9)?** *Not now, and not as the pull request is. After 1.0, test clips under 10 MB, already compressed ones included; if enough of them shrink, build it as one encode with a quality cap, only for clips already under the limit, crediting the contributor; if not, decline it.* It makes some files smaller; nothing uploads or looks better for it. Figures: `record.md`, "One encode with a quality cap". Blocks: the reply on the pull request; nothing in 1.0.
+None waiting.
