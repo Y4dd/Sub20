@@ -1258,6 +1258,40 @@ async fn the_watch_keeps_an_original_that_gave_out() {
     watcher.reload();
 }
 
+/// "Delete them" with a profile that keeps only the sound: the video stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_watch_keeps_a_video_whose_sound_alone_was_saved() {
+    let Some(b) = bench().await else { return };
+    let inbox = b.root.join("inbox");
+    std::fs::create_dir_all(&inbox).unwrap();
+    make_source(&b.tools, &inbox.join("talk.mp4"), 3, "320x180").await;
+    let video = std::fs::read(inbox.join("talk.mp4")).unwrap();
+    b.engine
+        .settings()
+        .update(|s| {
+            s.profiles[0].options.audio_only = true;
+            s.watch.enabled = true;
+            s.watch.folder = Some(inbox.clone());
+            s.watch.originals = Originals::Delete;
+            s.watch.existing = Existing::ProcessExisting;
+            s.watch.stable_seconds = 1;
+            s.watch.poll_seconds = 1;
+            s.watch.compress = true;
+        })
+        .unwrap();
+    let watcher = Watcher::new(b.engine.clone(), &b.root.join("data"), Arc::new(|_| {}));
+    watcher.reload();
+    until(&watcher, "the question about it", |s| s.waiting == 1).await;
+    watcher.decide(true);
+    until(&watcher, "the sound", |s| s.done + s.failed == 1).await;
+    assert_eq!(watcher.status().done, 1, "{:?}", watcher.status());
+    assert!(inbox.join("talk-audio.m4a").exists());
+    assert!(std::fs::read(inbox.join("talk.mp4")).is_ok_and(|now| now == video), "the video stays as it was");
+    assert!(!b.root.join("bin").exists());
+    b.engine.settings().update(|s| s.watch.enabled = false).unwrap();
+    watcher.reload();
+}
+
 /// A watched clip whose job is canceled (Cancel all, a quit, an update) is
 /// not recorded as failed: this session leaves it alone, and the next start
 /// compresses it (code.md 3; before, it was never compressed).

@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
-use sub20_core::bench::{self, BenchClip};
+use sub20_core::bench::{Bench, BenchClip};
 use sub20_core::crawl::{self, Found};
 use sub20_core::cut::Cut;
 use sub20_core::hardware::Report;
@@ -64,8 +64,8 @@ struct AppState {
     /// This session's watch jobs, kept here so a window built again after
     /// closing still lists them.
     watched: Arc<Mutex<WatchedJobs>>,
-    /// The bench as it was left (`sub20_core::bench`).
-    bench_file: PathBuf,
+    /// The bench as it was left.
+    bench: Arc<Bench>,
     /// An update is downloading or installing, from the window or the tray.
     installing: AtomicBool,
     /// Written just before an update installs, so the new version comes
@@ -156,7 +156,7 @@ async fn bootstrap(state: State<'_, AppState>) -> CommandResult<Bootstrap> {
         let mut waiting = OPENED.lock().unwrap_or_else(|e| e.into_inner());
         let mut notice = NOTICE.lock().unwrap_or_else(|e| e.into_inner());
         WINDOW_READY.store(true, Ordering::SeqCst);
-        (in_name_order(std::mem::take(&mut *waiting)), notice.take(), bench::load(&state.bench_file))
+        (in_name_order(std::mem::take(&mut *waiting)), notice.take(), state.bench.load())
     };
     Ok(first_look(&state, opened_with, notice, bench))
 }
@@ -513,7 +513,7 @@ fn ffmpeg_folder_chosen(folder: Option<&Path>, before: Option<&Path>, picked: &H
 async fn save_bench(state: State<'_, AppState>, clips: Vec<BenchClip>) -> CommandResult<()> {
     // The same lock as the watch's additions, so the two never interleave.
     let _turn = OPENED.lock().unwrap_or_else(|e| e.into_inner());
-    bench::save(&state.bench_file, &clips).map_err(text)
+    state.bench.save(&clips).map_err(text)
 }
 
 /// Clips the folder watch puts on the bench: saved with it first, so they
@@ -522,7 +522,7 @@ async fn save_bench(state: State<'_, AppState>, clips: Vec<BenchClip>) -> Comman
 /// name only by its history entry).
 fn bench_arrivals(
     app: &AppHandle,
-    file: &Path,
+    bench: &Bench,
     results: &Mutex<HashSet<PathBuf>>,
     notices: &Arc<notify::Notices>,
     paths: Vec<PathBuf>,
@@ -536,7 +536,7 @@ fn bench_arrivals(
     }
     {
         let _turn = OPENED.lock().unwrap_or_else(|e| e.into_inner());
-        if let Err(e) = bench::add(file, &paths) {
+        if let Err(e) = bench.add(&paths) {
             log::warn!("could not save the bench: {e}");
         }
         if WINDOW_READY.load(Ordering::SeqCst) {
@@ -1422,9 +1422,9 @@ pub fn run() {
                 let _ = window.emit("job", event);
             });
             let engine = Engine::new(&data_dir, &cache_dir.join("work"), bundled, sink);
-            let bench_file = data_dir.join("bench.json");
+            let bench = Arc::new(Bench::new(data_dir.join("bench.json")));
             let tray_record = data_dir.join("restart-in-tray");
-            let (handing, bench_to, made) = (app.handle().clone(), bench_file.clone(), results.clone());
+            let (handing, bench_to, made) = (app.handle().clone(), bench.clone(), results.clone());
             let watcher = Arc::new(Watcher::new(
                 engine.clone(),
                 &data_dir,
@@ -1474,7 +1474,7 @@ pub fn run() {
                 fetch_dir: cache_dir.join("ffmpeg-download"),
                 picked: Mutex::default(),
                 watched,
-                bench_file,
+                bench,
                 installing: AtomicBool::new(false),
                 tray_record: tray_record.clone(),
             });
@@ -1642,7 +1642,7 @@ mod tests {
             fetch_dir: PathBuf::new(),
             picked: Mutex::default(),
             watched: Arc::default(),
-            bench_file: PathBuf::new(),
+            bench: Arc::new(Bench::new(PathBuf::new())),
             installing: AtomicBool::new(false),
             tray_record: PathBuf::new(),
         };

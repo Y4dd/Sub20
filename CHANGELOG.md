@@ -20,12 +20,12 @@ What changed in each release. The format follows
 - Replace no longer puts a video in the Recycle Bin if it was changed, moved or
   renamed while it was being compressed. Both files are kept.
 - "Keep only the sound" no longer puts the video in the Recycle Bin when
-  Replace is on. The sound is saved beside the video.
+  Replace is on, or when a watched folder's originals are set to be deleted.
+  The sound is saved and the video stays.
 - The folder watch no longer deletes a video that changed while it was being
   moved into "processed" on another drive. The video stays where it was.
 - Clips waiting in the list keep their trim and name when Sub20 starts without
   their drive, and are back when it next starts with the drive plugged in.
-  Plug it in while Sub20 is closed: one plugged in later isn't noticed yet.
 - When the disk fills up while the processor makes an H.264 video, Sub20 says
   that the disk is full. It used to show a line of FFmpeg's statistics.
 

@@ -302,14 +302,19 @@
           </div>
           <div class="row">
             <label for="watch-originals">Originals</label>
-            <select id="watch-originals" class="field" value={s.watch.originals} onchange={(event) => {
-              const originals = event.currentTarget.value as "keep" | "delete" | "move";
-              void app.saveSettings((n) => (n.watch.originals = originals));
-            }}>
-              <option value="keep">Leave them where they are</option>
-              <option value="move">Move them into a "processed" folder</option>
-              <option value="delete">Delete them once the result is saved</option>
-            </select>
+            <div>
+              <select id="watch-originals" class="field" value={s.watch.originals} onchange={(event) => {
+                const originals = event.currentTarget.value as "keep" | "delete" | "move";
+                void app.saveSettings((n) => (n.watch.originals = originals));
+              }}>
+                <option value="keep">Leave them where they are</option>
+                <option value="move">Move them into a "processed" folder</option>
+                <option value="delete">Delete them once the result is saved</option>
+              </select>
+              {#if s.watch.originals === "delete"}
+                <p class="muted note">A video stays when only its sound is saved.</p>
+              {/if}
+            </div>
           </div>
         </div>
       {/if}

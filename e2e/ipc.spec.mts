@@ -120,6 +120,7 @@ test("every menu and number in Settings keeps what is chosen", { timeout: 60_000
     await page.keyboard.press((await field.evaluate((f) => f.tagName)) === "SELECT" ? "End" : "ArrowUp");
     await page.keyboard.press("Tab");
   }
+  await sheet.getByText("A video stays when only its sound is saved.").waitFor();
   const chosen = await values();
   assert.equal(chosen.length, 8);
   for (const [i, [name, value]] of chosen.entries()) assert.notEqual(value, before[i][1], `${name} was changed`);

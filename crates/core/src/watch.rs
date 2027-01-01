@@ -748,6 +748,7 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
         OutputMode::Folder => config.output_folder.clone(),
         OutputMode::SameFolder | OutputMode::Replace => None,
     };
+    let sound_only = options.audio_only;
     shared.in_flight.lock().expect("flight lock").insert(k.clone());
     let reloads = shared.reloads.load(Ordering::SeqCst);
     let (_, outcome) = shared.engine.submit_and_wait(JobSpec {
@@ -783,8 +784,8 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
             Originals::Keep
         };
         let outcome = match &result {
-            // Cut short by its source: the original stays, as it holds more.
-            Ok(result) if originals == Originals::Delete && result.short_of.is_some() => Outcome::Done,
+            // Cut short by its source, or only the sound was wanted: the original stays, as it holds more.
+            Ok(result) if originals == Originals::Delete && (sound_only || result.short_of.is_some()) => Outcome::Done,
             Ok(result) => {
                 let to_bin = |file: &Path| shared.engine.to_bin(file);
                 if let Err(e) = put_away(&path, &result.output, originals, to_bin) {
