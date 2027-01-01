@@ -2,6 +2,7 @@
   // How the videos are compressed. Everything here applies to the whole list.
   import { app, backend } from "../app.svelte";
   import { engineOf, readWhole, CODEC_LABEL } from "../format";
+  import { DEFAULT_CQ, MAX_CQ, MIN_CQ, clampCq, parkCq, selectedEncoder } from "../cq";
   import type { Codec, Effort, EncoderStatus } from "../types";
   import Segmented from "./Segmented.svelte";
   import Sheet from "./Sheet.svelte";
@@ -14,11 +15,8 @@
   const disabled = $derived(new Set(app.settings?.disabledEncoders ?? []));
   const working = (codec: Codec): EncoderStatus[] =>
     (app.report?.encoders ?? []).filter((e) => e.codec === codec && e.state === "works");
-  const usable = (codec: Codec): EncoderStatus[] => working(codec).filter((e) => !disabled.has(e.name));
   /** The encoder a job will really use. */
-  const chosen = $derived(
-    o.encoder ? (app.report?.encoders.find((e) => e.name === o.encoder) ?? null) : (usable(o.codec)[0] ?? working(o.codec)[0] ?? null),
-  );
+  const chosen = $derived(selectedEncoder(app.report, o, disabled));
 
   // Where each plays in Discord, shown for all three so the choice is clear.
   // From the owner's test (November 2026): all three played in Discord on a
@@ -58,6 +56,47 @@
     if (value === "custom") {
       o.maxWidth = 1280;
       o.maxHeight = 720;
+    }
+  }
+
+  const cqValue = $derived(clampCq(o.cq ?? o.cqValue ?? DEFAULT_CQ));
+  const cqUnavailable = $derived(!!o.videoKbps || o.audioOnly);
+  const cqUnsupported = $derived(chosen !== null && !chosen.supportsCq);
+  const cqDisabled = $derived(cqUnavailable || cqUnsupported);
+  const cqEnabled = $derived(o.cq !== null && !cqDisabled);
+  /** Why it can't be used now, in place of a silent grey switch. */
+  const cqWhy = $derived(
+    o.audioOnly ? "There is no picture to set a quality for."
+    : o.videoKbps ? "Not used with a fixed bitrate."
+    : !cqUnsupported ? ""
+    : o.codec === "av1" ? "Not available for AV1 yet."
+    : `Not available on ${chosen?.familyLabel} (${chosen?.name}) yet.`,
+  );
+
+  function setCqEnabled(enabled: boolean) {
+    if (cqDisabled) return;
+    if (enabled) {
+      o.cqValue = cqValue;
+      o.cq = cqValue;
+    } else parkCq(o);
+  }
+
+  function setCqValue(value: number) {
+    if (cqDisabled || !Number.isInteger(value) || value < MIN_CQ || value > MAX_CQ) return;
+    o.cqValue = value;
+    if (o.cq !== null) o.cq = value;
+  }
+
+  function setFixedBitrate(value: number | null) {
+    o.videoKbps = value;
+    if (value !== null) parkCq(o);
+  }
+
+  function setAudioOnly(audioOnly: boolean) {
+    o.audioOnly = audioOnly;
+    if (audioOnly) {
+      parkCq(o);
+      if (o.audio === "none") o.audio = "aac";
     }
   }
 
@@ -268,12 +307,42 @@
         <label for="opt-kbps">Fixed bitrate</label>
         <div>
           <div class="suffix">
-            <input id="opt-kbps" class="field" inputmode="numeric" placeholder="Off" value={o.videoKbps ?? ""} onchange={(event) => (o.videoKbps = readWhole(event.currentTarget.value))} />
+            <input id="opt-kbps" class="field" inputmode="numeric" placeholder="Off" value={o.videoKbps ?? ""} onchange={(event) => setFixedBitrate(readWhole(event.currentTarget.value))} />
             <span>kbps</span>
           </div>
           <p class="note">Encodes the picture at this bitrate and ignores the size limit.</p>
         </div>
       </div>
+
+      {#if backend.can.encoders}
+      <div class="row">
+        <span class="label">Quality first</span>
+        <div>
+          <Toggle checked={cqEnabled} disabled={cqDisabled} onchange={setCqEnabled}>
+            Try a set quality first
+            <small>A short clip can come out well under the limit. If it comes out too big, Sub20 fits it to the size as usual, which takes longer.</small>
+          </Toggle>
+          <div class="cq-slider" title="Known as constant quality, CRF or CQ. Lower numbers look better and make bigger files.">
+            <input
+              id="opt-cq"
+              type="range"
+              min={MIN_CQ}
+              max={MAX_CQ}
+              step="1"
+              value={cqValue}
+              disabled={cqDisabled}
+              aria-label="Picture quality"
+              aria-describedby={cqWhy ? "cq-note" : undefined}
+              aria-valuetext={`${cqValue}, lower looks better`}
+              oninput={(event) => setCqValue(Number(event.currentTarget.value))}
+            />
+            <output for="opt-cq" aria-hidden="true">{cqValue}</output>
+            <p class="ends" aria-hidden="true"><span>Looks better</span><span>Smaller file</span></p>
+          </div>
+          {#if cqWhy}<p id="cq-note" class="note">{cqWhy}</p>{/if}
+        </div>
+      </div>
+      {/if}
 
       {#if res === "custom" || (!o.autoResolution && (o.maxWidth || o.maxHeight))}
         <div class="row">
@@ -316,7 +385,7 @@
       </Toggle>
       {/if}
       {#if backend.can.ffmpeg}
-      <Toggle checked={o.audioOnly} onchange={(on) => { o.audioOnly = on; if (on && o.audio === "none") o.audio = "aac"; }}>
+      <Toggle checked={o.audioOnly} onchange={setAudioOnly}>
         Keep only the sound
         <small>Writes an audio file and drops the picture.</small>
       </Toggle>
@@ -434,6 +503,32 @@
     accent-color: var(--trim);
   }
 
+  .cq-slider {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .cq-slider input[type="range"] {
+    margin: 0;
+  }
+
+  .cq-slider output {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .cq-slider .ends {
+    display: flex;
+    justify-content: space-between;
+    margin: -8px 0 0;
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+
   details {
     margin-top: 26px;
     border-top: 1px solid var(--line);
@@ -456,7 +551,8 @@
     margin-top: 22px;
   }
 
-  .toggles small {
+  .toggles small,
+  .row small {
     display: block;
     color: var(--muted);
     font-size: var(--step--1);

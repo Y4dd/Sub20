@@ -42,6 +42,9 @@ const code = (path: string) => `${GITHUB}/blob/main/${path}`;
   <p>So the app checks. After every encode Sub20 reads the file's size, and a result even one byte over is not saved. It is encoded again at a lower bitrate, taking whichever is lower of two guesses: the bitrate scaled down by the miss with 3% to spare, or the bitrate minus the miss spread over the clip's length with a quarter to spare (<a href={code("crates/core/src/plan.rs")}><code>lower_bitrate</code></a>).</p>
   <p>Each encoder gets up to two of those retries; what happens after that is further down. Before the first aim (also further down) was added, one recording, The Finals at 20 MB, came out 2.4% over on <code>libx264</code>; the retry at 4980 kbps landed at 19.43 MB. A generated 2-hour 4K file at 500 MB came out 3.9% over on <code>h264_nvenc</code>, and the retry brought it to 491 MB. If nothing gets under, no file is saved, and the job fails with a message that names a fix: a larger size, a shorter part or a lower resolution.</p>
 
+  <h2>Trying a quality first</h2>
+  <p>Filling the limit is a waste for a short clip that would look the same at half the size. So the desktop app can encode once at a set quality before any of this (<b>Options → More → Try a set quality first</b>, off by default). A quality has no size to aim at, so FFmpeg is stopped as soon as the file passes the limit, and the steps above take over with all their retries. The same check applies either way: nothing over the limit is saved. It covers H.264 and HEVC on the CPU, NVENC and VAAPI. None of the measurements here use it.</p>
+
   <h2>Where a GPU runs out of road</h2>
   <p>Retrying lower only works while the encoder goes lower. <code>h264_nvenc</code> has a floor. On a generated 60-second 720p clip at 30 fps, full of moving noise, picture only (9 December 2026):</p>
   <div class="table-scroll">

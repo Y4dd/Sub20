@@ -3,10 +3,11 @@
 // desktop. No browser in it, so `node --test` runs it (`settings.test.ts`).
 
 import type { EncodeOptions, Settings } from "../types";
+import { DEFAULT_CQ } from "../cq.ts";
 import { DISCORD_TIERS } from "../format.ts";
 
 const OPTIONS: EncodeOptions = {
-  targetMb: 20, videoKbps: null, codec: "h264", encoder: null, audio: "aac", audioKbps: 128, effort: "p4", tune: "hq",
+  targetMb: 20, videoKbps: null, cq: null, cqValue: DEFAULT_CQ, codec: "h264", encoder: null, audio: "aac", audioKbps: 128, effort: "p4", tune: "hq",
   container: "mp4", autoResolution: true, minAutoHeight: 240, maxShortSide: null, maxWidth: null, maxHeight: null,
   maxFps: null, audioOnly: false, fastFinalize: false, hardwareDecode: false, mixAudio: true,
 };

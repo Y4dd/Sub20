@@ -234,7 +234,7 @@ async function takeShared(): Promise<string[]> {
 async function report(): Promise<Report> {
   const here = await codecsHere();
   const status = (codec: Codec): EncoderStatus => ({
-    name: gpuName(codec), label: "Browser encoder", codec, family: "cpu", familyLabel: "This browser",
+    name: gpuName(codec), label: "Browser encoder", codec, family: "cpu", familyLabel: "This browser", supportsCq: false,
     state: here.includes(codec) ? "works" : "missing", detail: here.includes(codec) ? null : "This browser can't encode it", device: null,
   });
   return {
