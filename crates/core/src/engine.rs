@@ -868,10 +868,7 @@ impl Engine {
                     }
                     Some((true, line)) => {
                         let Some(line) = without_tags.line(&line) else { continue };
-                        if recent.len() == 12 {
-                            recent.pop_front();
-                        }
-                        recent.push_back(line.clone());
+                        keep_last(&mut recent, line.clone());
                         self.log(id, line);
                     }
                     None => break,
@@ -957,6 +954,18 @@ async fn forward_lines(pipe: impl AsyncRead + Unpin, is_log: bool, tx: mpsc::Sen
             }
         }
     }
+}
+
+/// How many of FFmpeg's last lines a failure is explained from. libx264 prints about 20
+/// lines of statistics after the error, so a dozen lost the cause.
+const LAST_LINES: usize = 60;
+
+/// Adds a line, letting the oldest go beyond `LAST_LINES`.
+fn keep_last(recent: &mut VecDeque<String>, line: String) {
+    if recent.len() == LAST_LINES {
+        recent.pop_front();
+    }
+    recent.push_back(line);
 }
 
 /// Picks the most telling line from FFmpeg's last words.
@@ -1470,6 +1479,43 @@ mod tests {
         assert_eq!(explain(&lines), "[h264_nvenc @ 0x1] Cannot load libcuda.so.1");
         assert_eq!(explain(&[]), "no details were given");
     }
+
+    /// FFmpeg 9.0.2's own last lines, from libx264 on a 700 KB disk.
+    #[test]
+    fn a_full_disk_is_named_over_libx264s_statistics() {
+        let said = "\
+[out#0/mp4 @ 0x1] Error closing file: No space left on device
+[out#0/mp4 @ 0x1] video:750KiB audio:51KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=   86 fps= 39 q=-1.0 Lsize=     512KiB time=00:00:06.10 bitrate= 686.9kbits/s speed=2.78x elapsed=0:00:02.19
+[libx264 @ 0x2] frame I:1     Avg QP:20.22  size: 25617
+[libx264 @ 0x2] frame P:103   Avg QP:31.73  size:  9756
+[libx264 @ 0x2] frame B:82    Avg QP:38.41  size:  5681
+[libx264 @ 0x2] consecutive B-frames: 23.1% 50.5% 11.3% 15.1%
+[libx264 @ 0x2] mb I  I16..4: 70.8% 23.6%  5.6%
+[libx264 @ 0x2] mb P  I16..4:  0.7%  3.0%  0.4%  P16..4:  6.6%  2.3%  1.1%  0.0%  0.0%    skip:85.9%
+[libx264 @ 0x2] mb B  I16..4:  0.2%  0.2%  0.0%  B16..8:  8.5%  0.7%  0.1%  direct: 2.1%  skip:88.2%  L0:53.6% L1:42.6% BI: 3.8%
+[libx264 @ 0x2] final ratefactor: 30.93
+[libx264 @ 0x2] 8x8 transform intra:63.1% inter:51.4%
+[libx264 @ 0x2] coded y,uvDC,uvAC intra: 8.3% 21.7% 20.5% inter: 1.0% 5.1% 4.5%
+[libx264 @ 0x2] i16 v,h,dc,p: 84% 11%  2%  2%
+[libx264 @ 0x2] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  5% 12% 80%  1%  0%  0%  0%  0%  2%
+[libx264 @ 0x2] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 16% 44% 33%  0%  0%  0%  1%  0%  5%
+[libx264 @ 0x2] i8c dc,h,v,p: 72% 13% 11%  4%
+[libx264 @ 0x2] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 0x2] ref P L0: 47.2%  7.6% 29.1% 16.1%
+[libx264 @ 0x2] ref B L0: 70.6% 26.0%  3.4%
+[libx264 @ 0x2] ref B L1: 97.6%  2.4%
+[libx264 @ 0x2] kb/s:1930.68
+[aac @ 0x3] Qavg: 112.797
+Conversion failed!";
+        let mut recent = VecDeque::new();
+        for line in said.lines() {
+            keep_last(&mut recent, line.to_string());
+        }
+        let lines: Vec<String> = recent.into();
+        assert_eq!(explain(&lines), "[out#0/mp4 @ 0x1] Error closing file: No space left on device");
+    }
+
     #[test]
     fn cleanup_removes_the_partial_file_and_scratch_folder() {
         let dir = tempfile::tempdir().unwrap();
