@@ -907,6 +907,25 @@ Both a reviewer and this session asked whether a second attempt is needed at all
 - **Long recordings,** five of 59 to 169 s, whole, at 0.8 to 2.6 Mbps: mean VMAF moves by -1.2 to +0.9 on `h264_nvenc` and -0.3 to +3.4 on `libx264`. The 5th percentile falls by up to 4.4 and 4.0, so the tighter peak costs the hardest moments a little.
 - **Not measured:** two-pass Max, HEVC, AV1, Quick Sync, AMF, VAAPI, older drivers and FFmpeg versions, other sizes, clips compressed once already, by eye.
 
+### One encode with a quality cap, on clips under 10 MB (Windows 11, 31 December 2026)
+
+The gap left above. 50 whole recordings under 10 MB (37 HEVC, 7 H.264, 6 AV1) and the middle 5 s of 51 larger ones whose 5 s are under 10 MB, to H.264 at 20 MB, with the same flags and the same peak (`K`). Today's side is the engine as it ships, its source cap included.
+
+Marks set before the run, for turning it on by default: at least half come out 20% or more smaller; no more than 5% score over 2 VMAF points under today's; fewer end up bigger than their source than today.
+
+| | `h264_nvenc` | `libx264` |
+| --- | --- | --- |
+| At least 20% smaller than today's | **35 of 101** (missed) | 72 of 101 |
+| More than 2 VMAF points under today's, and the worst | 0, -1.6 | 2, -3.2 |
+| Bigger than their source: today, then capped | 97, 88 | 100, 77 |
+| All 101 (482 MB of source): today, then capped | 1,092 MB, 916 MB | 1,493 MB, 908 MB |
+| Median saving | 1.0 MB | 5.3 MB |
+| Over 20 MB | 0 | 1 |
+
+- **Not on by default on the GPU:** it missed the first mark. Whole HEVC recordings hardly change (a median of 5% smaller on `h264_nvenc`, 4% on `libx264`). On `libx264` it passes all three.
+- **Growth stays:** most small clips still come out bigger than they went in, with or without it. Most of the whole ones are HEVC or AV1 turned into H.264.
+- **Not measured:** other sizes, HEVC and AV1 output, other GPU encoders, by eye.
+
 ## A trim that begins in a still
 
 Built twice as side jobs on 23 December 2026, and neither landed. The first is `31eaa90` on the remote branch `lab/still-ci4`, the second `5623692` on `lab/few-ci`. Generated clips only. The side job's session measured the table; nobody has run it again.
