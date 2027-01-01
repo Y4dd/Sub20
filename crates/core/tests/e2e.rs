@@ -2743,3 +2743,43 @@ async fn a_turned_ten_bit_hlg_clip_comes_out_upright_in_ordinary_colour() {
         .any(|e| matches!(e, JobEvent::Log { line, .. } if line.contains("converted to ordinary colour"))));
     stands_like_its_source(&b.tools, &input, &result.output).await;
 }
+
+/// "Skip the finishing step" writes a fragmented MP4, and a small cut of one is larger than it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_never_goes_over_the_limit() {
+    let Some(b) = bench().await else { return };
+    let input = b.root.join("clip.mp4");
+    make_source(&b.tools, &input, 10, "640x360").await;
+    let options =
+        EncodeOptions { target_mb: 1.0, encoder: Some("libx264".into()), fast_finalize: true, ..Default::default() };
+    let (_, done) = b.engine.submit_and_wait(spec(&input, options));
+    let result = done.await.unwrap().expect("the job should succeed");
+    let (tight, unknown) = (b.root.join("tight.mp4"), b.root.join("unknown.mp4"));
+    std::fs::copy(&result.output, &tight).unwrap();
+    std::fs::copy(&result.output, &unknown).unwrap();
+    // The same result, 100 bytes under its limit.
+    let mut entry = b.engine.history().list()[0].clone();
+    entry.result.output = tight.clone();
+    entry.result.target_mb = Some((result.size_bytes + 100) as f64 / 1048576.0);
+    b.engine.history().add(entry).unwrap();
+
+    for file in [&tight, &unknown] {
+        let refused = b.engine.cut_result_with(file, 0.3, 10.0, |_| panic!("nothing goes to the bin")).await;
+        assert!(refused.is_err(), "{} was cut to {refused:?}", file.display());
+        assert_eq!(std::fs::metadata(file).unwrap().len(), result.size_bytes);
+    }
+    // Larger, and still under its own limit.
+    let cut = b.engine.cut_result_with(&result.output, 0.3, 10.0, |file| std::fs::remove_file(file)).await.unwrap();
+    assert!(cut.size_bytes > result.size_bytes && cut.size_bytes <= 1 << 20, "{} bytes", cut.size_bytes);
+
+    // A typed bitrate has no limit to go over.
+    let typed = b.root.join("typed.mp4");
+    std::fs::copy(&unknown, &typed).unwrap();
+    let mut entry = b.engine.history().list()[0].clone();
+    (entry.result.output, entry.result.size_bytes) = (typed.clone(), result.size_bytes);
+    entry.result.target_mb = None;
+    b.engine.history().add(entry).unwrap();
+    let cut = b.engine.cut_result_with(&typed, 0.3, 10.0, |file| std::fs::remove_file(file)).await.unwrap();
+    assert!(cut.size_bytes > result.size_bytes, "{} bytes", cut.size_bytes);
+    no_leftovers(&b.root);
+}

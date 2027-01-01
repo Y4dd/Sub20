@@ -258,6 +258,17 @@ impl Engine {
         cut::copy(&tools, path, start, end, &partial).await?;
 
         let size_bytes = std::fs::metadata(&partial).ctx("could not read the cut file")?.len();
+        // "Skip the finishing step" writes a fragmented MP4, and a small cut of one comes out larger.
+        if size_bytes > info.size_bytes {
+            let mut made = self.inner.history.list().into_iter().map(|entry| entry.result);
+            let made = made.find(|r| r.output == path && r.size_bytes == info.size_bytes);
+            // With no entry the limit isn't known, only that the uncut file is under it.
+            let most =
+                made.map_or(info.size_bytes, |r| r.target_mb.map_or(u64::MAX, |mb| (mb * 1024.0 * 1024.0) as u64));
+            if size_bytes > most {
+                return Err(Error::Invalid("Cutting so little would make the file larger, so nothing was cut.".into()));
+            }
+        }
         let duration = probe::probe(&tools, &partial).await.map(|i| i.duration).unwrap_or(end - start);
         let placed = output::place(&partial, dir, &stem, &extension, Some(path), to_bin)?;
         let note = (!placed.replaced).then(|| {

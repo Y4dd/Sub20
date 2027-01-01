@@ -1,7 +1,9 @@
 //! Cutting a finished result shorter without encoding it again.
 //!
-//! The packets are copied, so a cut is quick, loses nothing and can only make
-//! the file smaller. A copy has to begin on a keyframe. In MP4 and MOV that
+//! The packets are copied, so a cut is quick and loses nothing. The file nearly
+//! always gets smaller; a small cut of a fragmented MP4 can make it larger, and
+//! `Engine::cut_result` refuses one that would go over the limit.
+//! A copy has to begin on a keyframe. In MP4 and MOV that
 //! doesn't move the start: the packets from the keyframe before it are kept
 //! and an edit list tells players to begin at the start itself (Chromium,
 //! and so Discord's desktop player and Sub20's window, do). Matroska has no
