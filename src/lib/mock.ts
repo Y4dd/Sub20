@@ -298,7 +298,7 @@ function simulate(id: string, job: CompressRequest, origin: "manual" | "watch" =
       window.clearInterval(timer);
       timers.delete(id);
       const stem = demo.name.replace(/\.[^.]+$/, "");
-      const replace = settings.outputMode === "replace" && SHORT === null;
+      const replace = settings.outputMode === "replace" && !job.options.audioOnly && SHORT === null;
       const name = job.outputName?.trim() || (replace ? stem : `${stem}-${job.options.targetMb}mb`);
       const result: JobResult = {
         output: inFolder(VIDEOS, `${name}.${job.options.container}`),

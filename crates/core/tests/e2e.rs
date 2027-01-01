@@ -11,9 +11,7 @@ use std::time::{Duration, Instant};
 use sub20_core::encoders::{self, Codec};
 use sub20_core::engine::Failure;
 use sub20_core::ffmpeg::{self, Tools};
-use sub20_core::job::{
-    AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Phase, Stopped, Track, Trim,
-};
+use sub20_core::job::{AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Stopped, Track, Trim};
 use sub20_core::settings::{Existing, Originals};
 use sub20_core::watch::{Arrival, WatchStatus, Watcher, PILE};
 use sub20_core::{plan, probe, thumbs, Engine};
@@ -765,6 +763,28 @@ async fn audio_only_and_muted() {
     assert_eq!(result.audio_kbps, 0);
 }
 
+/// The result has no picture, so it can't stand in for the video.
+#[tokio::test(flavor = "multi_thread")]
+async fn keeping_only_the_sound_never_replaces_the_video() {
+    let Some(b) = bench().await else { return };
+    let input = b.root.join("talk.mp4");
+    make_source(&b.tools, &input, 3, "320x180").await;
+    let video = std::fs::read(&input).unwrap();
+    for (typed, saved) in [(None, "talk-audio.m4a"), (Some("the joke"), "the joke.m4a"), (Some("talk"), "talk.m4a")] {
+        let options = EncodeOptions { audio_only: true, ..Default::default() };
+        let output_name = typed.map(String::from);
+        let job = JobSpec { replace_original: true, output_name, ..spec(&input, options) };
+        let (_, done) = b.engine.submit_and_wait(job);
+        let result = done.await.unwrap().expect("the sound should be saved");
+        assert!(!result.replaced_original && !b.root.join("bin").exists(), "{saved}: {result:?}");
+        assert_eq!(result.output, b.root.join(saved));
+        assert!(std::fs::read(&input).is_ok_and(|now| now == video), "{saved}: the video stays as it was");
+    }
+    let blamed = |e: &JobEvent| matches!(e, JobEvent::Log { line, .. } if line.contains("changed or moved"));
+    assert!(!b.events.all().iter().any(blamed), "the log doesn't say the video changed");
+    no_leftovers(&b.root);
+}
+
 /// The loudest sample in a file's sound, in dB (0 is full scale).
 async fn max_volume(tools: &Tools, path: &Path) -> f64 {
     let mut cmd = tools.ffmpeg();
@@ -964,7 +984,8 @@ async fn a_trimmed_mpeg_stream_has_its_picture_from_the_first_frame() {
                 let beep = heard_at(&b.tools, &result.output, 0).await;
                 assert!((beep.0 - 0.5).abs() < 0.05, "{what}: the beep belongs at 0.5 s: {beep:?}");
             }
-            assert!(result.short_of.is_none() && result.replaced_original, "{what}: nothing is missing");
+            assert!(result.short_of.is_none(), "{what}: nothing is missing");
+            assert_eq!(result.replaced_original, pictured, "{what}: only a picture takes the original's place");
             std::fs::write(&input, copy).unwrap();
         }
     }
@@ -1929,6 +1950,7 @@ async fn an_original_that_changes_meanwhile_is_never_replaced() {
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]
 async fn an_original_renamed_meanwhile_is_never_replaced() {
+    use sub20_core::job::Phase;
     let encoding =
         |e: &JobEvent| matches!(e, JobEvent::Progress { phase: Phase::Encoding, percent, .. } if *percent > 0.0);
     let held = Arc::new(Mutex::new(Vec::new()));
@@ -2156,6 +2178,7 @@ async fn a_result_without_its_picture_never_costs_the_original() {
 
 /// The other way round: nothing is missing from these, so nothing is said and
 /// Replace works, though a track ends long before the length the file states.
+/// Only the sound-only one keeps its original, as they always do.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_track_that_simply_ends_first_is_healthy() {
     let Some(b) = bench().await else { return };
@@ -2195,12 +2218,14 @@ async fn a_track_that_simply_ends_first_is_healthy() {
         ("sound-only.mp4", sound_only, 8.0),
     ] {
         let trim = (name == "late-sound.mp4").then_some(Trim { start: 0.0, end: length });
+        let pictured = !options.audio_only;
         let job = JobSpec { replace_original: true, trim, ..spec(&b.root.join(name), options) };
         let (_, done) = b.engine.submit_and_wait(job);
         let result = done.await.unwrap().unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!((result.short_of, result.stopped), (None, None), "{name}");
         assert!((result.duration - length).abs() < 0.1, "{name}: says {}", result.duration);
-        assert!(result.replaced_original && b.root.join("bin").join(name).exists(), "{name}: Replace works");
+        assert_eq!(result.replaced_original, pictured, "{name}: Replace works");
+        assert_eq!(b.root.join("bin").join(name).exists(), pictured, "{name}: Replace works");
     }
 }
 

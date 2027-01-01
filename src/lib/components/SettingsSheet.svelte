@@ -160,7 +160,7 @@
         <button type="button" class="link" onclick={() => pick((folder) => app.saveSettings((n) => (n.outputFolder = folder)))}>Change</button>
       </p>
     {:else if s.outputMode === "replace"}
-      <p class="muted note">The result takes the original's place, as clip.{app.options.container} or the name you gave it. The original goes to the {BIN}, so it can be put back. Watched folders still save beside the original.</p>
+      <p class="muted note">The result takes the original's place, as clip.{app.options.container} or the name you gave it. The original goes to the {BIN}, so it can be put back. With Keep only the sound on, the sound is saved beside the video, which stays. Watched folders still save beside the original.</p>
     {:else}
       <p class="muted note">A video called clip.mov is saved beside it as clip-{plain(app.options.targetMb)}mb.{app.options.container}. Originals are never changed.</p>
     {/if}

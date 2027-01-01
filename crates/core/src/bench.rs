@@ -52,7 +52,8 @@ pub fn load(file: &Path) -> Vec<BenchClip> {
 ///
 /// shortcut: only the disk as it is now is asked. A kept clip whose folder is
 /// back by a later save is dropped by it if the list still doesn't name it (a
-/// drive plugged in while Sub20 is open), and one whose folder is gone for
+/// drive plugged in while Sub20 is open), one taken off or finished while its
+/// folder is away comes back at a later start, and one whose folder is gone for
 /// good stays in the file unseen; to do better, remember what `load` left out.
 pub fn save(file: &Path, clips: &[BenchClip]) -> Result<()> {
     let mut clips = clips.to_vec();

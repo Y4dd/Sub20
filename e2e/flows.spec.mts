@@ -311,6 +311,42 @@ describe("a clip from bench to Discord", () => {
     await page.close();
   });
 
+  test("with Replace, only the sound is saved beside the video, which stays", { timeout: 60_000 }, async () => {
+    const { page, errors } = await open("?clips");
+    await page.getByLabel("Start time").waitFor();
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByText("Replace the original", { exact: true }).click();
+    await settings.getByText(/the sound is saved beside the video, which stays/).waitFor();
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "detached" });
+
+    const name = page.getByRole("textbox", { name: /result/i });
+    const shown = async () => {
+      await page.getByRole("button", { name: /^Rename the result of / }).first().click();
+      const value = await name.inputValue();
+      await page.keyboard.press("Escape");
+      return value;
+    };
+    const plain = await shown();
+    assert.doesNotMatch(plain, /-audio$|mb$/, "Replace keeps the original's name");
+
+    await page.locator("button.options").click();
+    const options = page.getByRole("dialog", { name: "Options" });
+    await options.getByText("More", { exact: true }).click();
+    await options.getByText("Keep only the sound").click();
+    await page.keyboard.press("Escape");
+    await options.waitFor({ state: "detached" });
+    assert.equal(await shown(), `${plain}-audio`);
+
+    await page.getByRole("button", { name: /^Compress/ }).click();
+    await page.getByRole("button", { name: /^Copy/ }).waitFor({ timeout: 40_000 });
+    await page.getByRole("button", { name: "Compress again" }).waitFor();
+    assert.equal(await page.getByText(/^The original is in the/).count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test("a size too small for the clip is refused, with the fix", async () => {
     const { page, errors } = await open("?clips");
     await page.getByLabel("Start time").waitFor();

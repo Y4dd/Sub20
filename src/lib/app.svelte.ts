@@ -1020,8 +1020,8 @@ class App {
   /** The name a result gets when none was typed. */
   defaultStem(clip: Clip): string {
     const stem = clip.name.replace(/\.[^.]+$/, "");
-    if (this.settings?.outputMode === "replace") return stem;
     if (this.options.audioOnly) return `${stem}-audio`;
+    if (this.settings?.outputMode === "replace") return stem;
     if (this.options.videoKbps) return `${stem}-${this.options.videoKbps}k`;
     return `${stem}-${plain(this.options.targetMb)}mb`;
   }

@@ -15,6 +15,19 @@ What changed in each release. The format follows
 
 - Cutting a finished video to a part that has no picture, only sound, no longer
   puts the whole video in the Recycle Bin. Sub20 says so and cuts nothing.
+- Cutting very little off a finished video can make the file larger. Sub20 now
+  refuses such a cut when it could put the video over its size limit.
+- Replace no longer puts a video in the Recycle Bin if it was changed, moved or
+  renamed while it was being compressed. Both files are kept.
+- "Keep only the sound" no longer puts the video in the Recycle Bin when
+  Replace is on. The sound is saved beside the video.
+- The folder watch no longer deletes a video that changed while it was being
+  moved into "processed" on another drive. The video stays where it was.
+- Clips waiting in the list keep their trim and name when Sub20 starts without
+  their drive, and are back when it next starts with the drive plugged in.
+  Plug it in while Sub20 is closed: one plugged in later isn't noticed yet.
+- When the disk fills up while the processor makes an H.264 video, Sub20 says
+  that the disk is full. It used to show a line of FFmpeg's statistics.
 
 ## [0.9.8] - 2026-12-23
 
