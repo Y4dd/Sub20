@@ -258,5 +258,5 @@ result stays under the size.
    a computer.
 6. Report the list from step 4 and whether step 5 played, with the
    browser, its version, the device, and its graphics card if you know
-   it. There is no Copy diagnostics in Lite, so those few words are what
-   tell us where it ran.
+   it. **Copy diagnostics**, at the bottom of Settings, copies the browser
+   and its version; the device and graphics card are yours to add.

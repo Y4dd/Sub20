@@ -309,10 +309,10 @@ Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open
 **Before the tag:**
 1. **The changelog:** `[Unreleased]` becomes `## [1.0.0]`, written for people who use the app.
 2. **The version:** `npm run set-version -- 1.0.0`.
-3. **A read against the app as released:** every guide, the compare page, the privacy page and `docs/testing.md`. Each guide's `GUIDES.checked` date moves only after it has been read.
+3. **A read against the app as released:** every guide, the compare page, the privacy page and `docs/testing.md`. The privacy page and `docs/testing.md` don't mention Report a problem yet, and it is only in 1.0, so they gain it here. Each guide's `GUIDES.checked` date moves only after it has been read.
 4. **If SignPath has granted** (P3-T8's "after the grant"):
    - the required credit on the policy and download pages;
-   - the SmartScreen text in the README, `SmartScreenNote.astro` and `docs/testing.md`;
+   - the SmartScreen and Smart App Control text in the README, `SmartScreenNote.astro`, the download page, the home page's FAQ and `docs/testing.md`;
    - `guide()`'s "isn't code-signed yet" line in `collect-release.mjs`.
 
    **If not**, all of these stay as they are and say nothing new.
