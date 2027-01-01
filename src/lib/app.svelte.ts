@@ -586,6 +586,14 @@ class App {
     }
   }
 
+  async reportProblem() {
+    try {
+      await backend.reportProblem();
+    } catch (error) {
+      this.notify(`Could not open your browser: ${error}`);
+    }
+  }
+
   notify(text: string) {
     const id = ++this.#noticeId;
     this.notices.push({ id, text });

@@ -659,6 +659,17 @@ fn open_file(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> Comma
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(text)
 }
 
+/// Sub20's bug form on GitHub. Fixed, with nothing about the user or their
+/// files in it. The window's copy is in `types.ts`; a test keeps them equal.
+const REPORT_URL: &str = "https://github.com/Y4dd/Sub20/issues/new?template=bug.yml";
+
+/// Opens the bug form in the user's browser. It takes no address, so the
+/// window can't open any other.
+#[tauri::command]
+fn report_problem(app: AppHandle) -> CommandResult<()> {
+    app.opener().open_url(REPORT_URL, None::<&str>).map_err(text)
+}
+
 /// What `open_file` accepts: a result, or FFmpeg's licence notice (the
 /// bundled one, or the one beside a downloaded FFmpeg), nothing else.
 fn may_open(
@@ -1537,6 +1548,7 @@ pub fn run() {
             check_update,
             install_update,
             copy_diagnostics,
+            report_problem,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start Sub20");
@@ -1766,6 +1778,15 @@ mod tests {
             let line = format!(r#"DeleteRegValue HKCU "{key}" "{id}""#);
             assert!(hooks.contains(&line), "hooks.nsh lacks: {line}");
         }
+    }
+
+    #[test]
+    fn the_report_link_is_the_windows_own_and_names_a_form_that_exists() {
+        let line = format!(r#"export const REPORT_URL = "{REPORT_URL}";"#);
+        assert!(include_str!("../../src/lib/types.ts").contains(&line), "types.ts lacks: {line}");
+        // Renaming the form stops this compiling.
+        assert!(include_str!("../../.github/ISSUE_TEMPLATE/bug.yml").starts_with("name: Bug report"));
+        assert!(REPORT_URL.ends_with("?template=bug.yml"));
     }
 
     #[test]

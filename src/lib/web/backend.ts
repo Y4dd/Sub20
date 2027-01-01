@@ -5,7 +5,7 @@
 
 import { version } from "../../../package.json";
 import {
-  type Added, type Backend, type Bootstrap, type Capabilities, type Codec, type CompressRequest, type DropEvent,
+  REPORT_URL, type Added, type Backend, type Bootstrap, type Capabilities, type Codec, type CompressRequest, type DropEvent,
   type EncoderStatus, type JobEvent, type JobResult, type Report, type Settings, type WatchStatus,
 } from "../types";
 
@@ -380,6 +380,9 @@ export const webBackend: Backend = {
   copyDiagnostics: async (log) => {
     const lines = [`Sub20 Lite ${version}`, navigator.userAgent, "", ...log];
     await navigator.clipboard.writeText(lines.join("\n"));
+  },
+  reportProblem: async () => {
+    window.open(REPORT_URL, "_blank", "noopener");
   },
   dragOut: async () => {},
   download: async (path) => {

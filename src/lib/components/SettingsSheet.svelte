@@ -440,8 +440,10 @@
       FFmpeg is free software under the GNU GPL.
       <button type="button" class="link quiet" onclick={() => app.ffmpegNotice && backend.openFile(app.ffmpegNotice)}>Its licence and source</button><br />
     {/if}
-    <button type="button" class="link quiet" onclick={() => app.copyDiagnostics()}>Copy diagnostics</button>
-    for a bug report. Sub20 sends nothing about you anywhere{backend.can.ffmpeg ? "" : ", and your videos never leave this device"}.
+    <button type="button" class="link quiet" onclick={() => app.copyDiagnostics()}>Copy diagnostics</button>, then
+    <button type="button" class="link quiet" onclick={() => app.reportProblem()}>Report a problem</button>:
+    it opens a form on GitHub to paste them into.<br />
+    Sub20 sends nothing about you anywhere{backend.can.ffmpeg ? "" : ", and your videos never leave this device"}.
   </p>
 </Sheet>
 

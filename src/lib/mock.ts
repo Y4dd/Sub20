@@ -6,7 +6,7 @@ import type {
   Added, Backend, CompressRequest, EncodeOptions, EncoderStatus, FfmpegOffer, FfmpegStatus, Frame, HistoryEntry, JobEvent, NoticeClick,
   JobResult, MediaInfo, Plan, Quality, Report, Settings, Trim,
 } from "./types";
-import { DESKTOP } from "./types";
+import { DESKTOP, REPORT_URL } from "./types";
 import { webBackend } from "./web/backend";
 
 export const DEFAULT_OPTIONS: EncodeOptions = {
@@ -578,6 +578,9 @@ export const mockBackend: Backend = {
     ].join("\n");
     // A browser refuses the clipboard without focus; the demo shows the text instead.
     await navigator.clipboard.writeText(text).catch(() => console.info(text));
+  },
+  reportProblem: async () => {
+    window.open(REPORT_URL, "_blank", "noopener");
   },
   dragOut: async () => {},
   pickVideos: async () => {

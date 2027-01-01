@@ -6,6 +6,11 @@ What changed in each release. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Report a problem**, beside Copy diagnostics at the foot of Settings,
+  opens Sub20's bug form on GitHub in your browser.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed

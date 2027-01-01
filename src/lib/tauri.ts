@@ -89,6 +89,7 @@ export const tauriBackend: Backend = {
   checkUpdate: () => invoke("check_update"),
   installUpdate: () => invoke("install_update"),
   copyDiagnostics: (log) => invoke("copy_diagnostics", { log }),
+  reportProblem: () => invoke("report_problem"),
   dragOut: async (path, thumb) => {
     const icon = (thumb && thumbFiles.get(thumb)) ?? thumbFiles.values().next().value;
     if (!icon) return;

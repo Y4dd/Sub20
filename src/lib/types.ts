@@ -390,6 +390,9 @@ export interface Cut {
   note: string | null;
 }
 
+/** Sub20's bug form on GitHub, for the browser builds. The shell opens its own copy (`REPORT_URL` in `lib.rs`). */
+export const REPORT_URL = "https://github.com/Y4dd/Sub20/issues/new?template=bug.yml";
+
 export interface Backend {
   readonly demo: boolean;
   readonly frame: Frame;
@@ -456,6 +459,8 @@ export interface Backend {
   installUpdate(): Promise<void>;
   /** Puts what a bug report needs on the clipboard, as Markdown with the home folder hidden. `log` is the shown job's FFmpeg log. */
   copyDiagnostics(log: string[]): Promise<void>;
+  /** Opens Sub20's bug form on GitHub in the user's browser. Nothing is sent or filled in. */
+  reportProblem(): Promise<void>;
   /** Drags a finished video out of the window, a filmstrip thumbnail under the pointer. */
   dragOut(path: string, thumb: string | null): Promise<void>;
   pickVideos(): Promise<string[]>;

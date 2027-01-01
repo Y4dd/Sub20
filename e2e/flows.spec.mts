@@ -129,6 +129,21 @@ describe("first run", () => {
   });
 });
 
+test("Report a problem opens the bug form, with nothing added to its address", async () => {
+  // Recorded, not opened: no request goes to GitHub.
+  const { page, errors } = await open("?clips", undefined, undefined, (page) =>
+    page.addInitScript(() => (window.open = (...args) => (((window as any).opened ??= []).push(args), null))));
+  await page.getByLabel("Start time").waitFor();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Report a problem" }).click();
+  assert.deepEqual(await page.evaluate(() => (window as any).opened), [
+    ["https://github.com/Y4dd/Sub20/issues/new?template=bug.yml", "_blank", "noopener"],
+  ]);
+  await shot(page, "report-a-problem");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 describe("a clip from bench to Discord", () => {
   test("the plan names the bitrate the encode will use", async () => {
     const { page, errors } = await open("?clips");
