@@ -4,7 +4,7 @@
 //! window saves it a moment after it changes; the shell adds to it the clips
 //! the folder watch puts on the bench while there is no window.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -46,9 +46,29 @@ pub fn load(file: &Path) -> Vec<BenchClip> {
     clips.into_iter().filter(|clip| clip.path.is_file() && seen.insert(clip.path.clone())).collect()
 }
 
-/// Replaces the saved bench.
+/// Replaces the saved bench, but keeps, at the end, each saved clip that
+/// `clips` doesn't name and whose folder isn't there: `load` left it out, so
+/// whoever took that list never saw it (a USB drive or a share that is away).
+///
+/// shortcut: only the disk as it is now is asked. A kept clip whose folder is
+/// back by a later save is dropped by it if the list still doesn't name it (a
+/// drive plugged in while Sub20 is open), and one whose folder is gone for
+/// good stays in the file unseen; to do better, remember what `load` left out.
 pub fn save(file: &Path, clips: &[BenchClip]) -> Result<()> {
-    let text = serde_json::to_string_pretty(clips).map_err(|e| Error::Json { what: "the bench".into(), source: e })?;
+    let mut clips = clips.to_vec();
+    let old = read_json(file).ok().and_then(|text| serde_json::from_str::<Vec<BenchClip>>(&text).ok());
+    let mut named: HashSet<PathBuf> = clips.iter().map(|clip| clip.path.clone()).collect();
+    // Each folder is asked about once: a dead share can be slow to answer.
+    let mut there: HashMap<PathBuf, bool> = HashMap::new();
+    for clip in old.unwrap_or_default() {
+        let Some(folder) = clip.path.parent() else { continue };
+        if named.contains(&clip.path) || *there.entry(folder.to_path_buf()).or_insert_with(|| folder.is_dir()) {
+            continue;
+        }
+        named.insert(clip.path.clone());
+        clips.push(clip);
+    }
+    let text = serde_json::to_string_pretty(&clips).map_err(|e| Error::Json { what: "the bench".into(), source: e })?;
     write_atomic(file, &text)
 }
 
@@ -121,5 +141,60 @@ mod tests {
         );
         std::fs::write(&file, text).unwrap();
         assert_eq!(load(&file), vec![BenchClip { trim: Some(Trim { start: 1.0, end: 2.0 }), ..BenchClip::new(clip) }]);
+    }
+
+    /// A bench of one trimmed, named clip in a folder that has since gone
+    /// away, as a drive does: the bench file, the folder, where it went and
+    /// the clip.
+    fn one_clip_away(dir: &Path) -> (PathBuf, PathBuf, PathBuf, BenchClip) {
+        let (file, drive, away) = (dir.join("bench.json"), dir.join("drive"), dir.join("away"));
+        std::fs::create_dir(&drive).unwrap();
+        let path = drive.join("clip.mp4");
+        std::fs::write(&path, b"x").unwrap();
+        let clip = BenchClip {
+            trim: Some(Trim { start: 1.5, end: 9.0 }),
+            output_name: Some("the play".into()),
+            ..BenchClip::new(path)
+        };
+        save(&file, std::slice::from_ref(&clip)).unwrap();
+        std::fs::rename(&drive, &away).unwrap();
+        assert!(load(&file).is_empty(), "a clip that can't be opened isn't shown");
+        (file, drive, away, clip)
+    }
+
+    #[test]
+    fn saving_keeps_a_clip_whose_folder_is_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let (file, drive, away, clip) = one_clip_away(dir.path());
+        // Twice, as the window saves after every change.
+        save(&file, &load(&file)).unwrap();
+        save(&file, &load(&file)).unwrap();
+        std::fs::rename(&away, &drive).unwrap();
+        assert_eq!(load(&file), vec![clip], "with its trim and name");
+    }
+
+    #[test]
+    fn adding_keeps_a_clip_whose_folder_is_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let (file, drive, away, clip) = one_clip_away(dir.path());
+        let other = dir.path().join("other.mp4");
+        std::fs::write(&other, b"x").unwrap();
+        add(&file, std::slice::from_ref(&other)).unwrap();
+        std::fs::rename(&away, &drive).unwrap();
+        assert_eq!(load(&file), vec![BenchClip::new(other), clip]);
+    }
+
+    #[test]
+    fn a_clip_taken_off_stays_off_while_its_folder_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("bench.json");
+        let (there, deleted) = (dir.path().join("there.mp4"), dir.path().join("deleted.mp4"));
+        std::fs::write(&there, b"x").unwrap();
+        std::fs::write(&deleted, b"x").unwrap();
+        save(&file, &[BenchClip::new(there), BenchClip::new(deleted.clone())]).unwrap();
+        std::fs::remove_file(&deleted).unwrap();
+        save(&file, &[]).unwrap();
+        std::fs::write(&deleted, b"x").unwrap();
+        assert!(load(&file).is_empty());
     }
 }
