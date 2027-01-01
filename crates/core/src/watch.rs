@@ -873,8 +873,9 @@ fn put_away(
 /// Copies `source` over `destination`, then deletes it, unless it changed
 /// meanwhile: a copy between drives takes a while, and a file saved over or
 /// added to since would be deleted without ever having been copied.
-/// shortcut: a program that holds the file open and writes after the last look
-/// isn't noticed, upgrade to a lock or a lease if one is ever seen to.
+/// shortcut: a program that holds the file open and writes after the last look,
+/// or saves over it between that look and the delete, isn't noticed. Upgrade to
+/// a lock, or to renaming it aside before the look, if one is ever seen to.
 fn move_by_copy(
     source: &Path,
     destination: &Path,
@@ -882,19 +883,25 @@ fn move_by_copy(
 ) -> std::io::Result<()> {
     // Not `fingerprint`, which rounds the date to seconds.
     let state = || std::fs::metadata(source).and_then(|m| Ok((m.len(), m.modified()?)));
-    let copied = state().and_then(|before| {
-        let size = copy(source, destination)?;
-        if size != before.0 || state()? != before {
-            return Err(std::io::Error::other("it changed while it was being moved"));
+    let error = match state().and_then(|before| Ok((before, copy(source, destination)?))) {
+        Ok((before, size)) => {
+            // On Linux a large file renamed over the source can take half a second
+            // to land. The metadata shows the old one until then, and the delete
+            // would wait and take the new one. Listing the folder waits too.
+            if let Some(Ok(mut folder)) = source.parent().map(std::fs::read_dir) {
+                let _ = folder.next();
+            }
+            match state() {
+                Ok(now) if now == before && size == before.0 => return std::fs::remove_file(source),
+                // The source may be gone, and then the whole copy is the only one.
+                Err(error) if size == before.0 => return Err(error),
+                _ => std::io::Error::other("it changed while it was being moved"),
+            }
         }
-        Ok(())
-    });
-    if let Err(error) = copied {
-        // Sub20 hasn't deleted the source, so the copy is no loss.
-        let _ = std::fs::remove_file(destination);
-        return Err(error);
-    }
-    std::fs::remove_file(source)
+        Err(error) => error,
+    };
+    let _ = std::fs::remove_file(destination);
+    Err(error)
 }
 
 #[cfg(test)]
@@ -2121,5 +2128,19 @@ mod tests {
             assert!(source.exists(), "{change}: the newer file was deleted");
             assert!(moved.is_err() && !destination.exists(), "{change}");
         }
+    }
+
+    #[test]
+    fn an_original_gone_once_it_is_copied_leaves_its_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
+        std::fs::write(&source, b"the only version").unwrap();
+        let moved = move_by_copy(&source, &destination, |from, to| {
+            let size = std::fs::copy(from, to)?;
+            std::fs::remove_file(from)?;
+            Ok(size)
+        });
+        assert!(moved.is_err());
+        assert_eq!(std::fs::read(&destination).unwrap(), b"the only version");
     }
 }
