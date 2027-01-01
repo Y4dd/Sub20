@@ -75,7 +75,7 @@ test_safety: never touch the owner's real Sub20 settings, history, bench or watc
 
 
 ## Working autonomously
-The owner wants to be in the loop as little as possible. This replaces the earlier "push only on the owner's word, in batches" rule (`docs/plans/README.md`), which existed because sessions waited on CI; workers now watch CI in the background.
+The owner sets the direction, makes the decisions listed under "Stop for the owner" and does the checks a person has to do; agents handle the routine steps between those without waiting. This replaces the earlier "push only on the owner's word, in batches" rule (`docs/plans/README.md`), which existed because sessions waited on CI; workers now watch CI in the background.
 - **Commit and push to `main` without asking** once `check` and the `local_checks` pass and the `reviewer` agent's verdict is APPROVE. That includes the Main Agent's own changes, apart from its edits to `PLAN.md` and `docs/`. A push runs CI only; releases still go out only from a `v*` tag the owner asks for.
 - **Coding style:** the smallest complete change, and a `shortcut: <limit>, <when to upgrade>` comment on every known limit.
 - **Small choices are yours.** Decide implementation and reversible design choices, and record them in the task's `Built:` line.
