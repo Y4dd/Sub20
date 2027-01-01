@@ -39,7 +39,9 @@ the original to the Recycle Bin (the Trash on Linux) so it can be put back.
 The result is saved before the original is moved, so a failure never loses
 either. If the video turns out to end early, its picture or sound stops before
 the end, or a trim begins where the picture stands still, the original stays
-where it is and the result is saved beside it. Watched folders always save beside the original.
+where it is and the result is saved beside it. With **Keep only the sound**, the
+sound is saved beside the video and the video stays. Watched folders always save
+beside the original.
 
 ## Options
 

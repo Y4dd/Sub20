@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 use sub20_core::encoders::{self, Codec};
 use sub20_core::engine::Failure;
 use sub20_core::ffmpeg::{self, Tools};
-use sub20_core::job::{AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Stopped, Track, Trim};
+use sub20_core::job::{
+    AudioChoice, Container, Effort, EncodeOptions, JobEvent, JobSpec, Origin, Phase, Stopped, Track, Trim,
+};
 use sub20_core::settings::{Existing, Originals};
 use sub20_core::watch::{Arrival, WatchStatus, Watcher, PILE};
 use sub20_core::{plan, probe, thumbs, Engine};
@@ -1946,11 +1948,29 @@ async fn an_original_that_changes_meanwhile_is_never_replaced() {
     assert!(std::fs::read(b.root.join("clip.mp4")).unwrap() == *now_holds.lock().unwrap(), "the new file is untouched");
 }
 
+/// Changed between the first look and the bin, when the result already has the original's name to take.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_original_that_changes_as_the_result_is_saved_is_never_replaced() {
+    let saving = |e: &JobEvent| matches!(e, JobEvent::Progress { phase: Phase::Finalizing, .. });
+    let change = |root: &Path| std::fs::write(root.join("clip.mp4"), b"another video").unwrap();
+    let Some(b) = bench_at(saving, change).await else { return };
+    let input = b.root.join("clip.mp4");
+    make_source(&b.tools, &input, 3, "320x180").await;
+    let (_, done) = b.engine.submit_and_wait(JobSpec { replace_original: true, ..spec(&input, on_the_cpu()) });
+    let result = done.await.unwrap().expect("the job should succeed");
+    assert!(!result.replaced_original && !b.root.join("bin").exists(), "{result:?}");
+    assert_eq!(std::fs::read(&input).unwrap(), b"another video");
+    assert_eq!(result.output, b.root.join("clip-2.mp4"));
+    assert_eq!(std::fs::metadata(&result.output).unwrap().len(), result.size_bytes);
+    let told = |e: &JobEvent| matches!(e, JobEvent::Log { line, .. } if line.contains("so both were kept"));
+    assert!(b.events.all().iter().any(told), "the log says why");
+    no_leftovers(&b.root);
+}
+
 /// Renamed once FFmpeg has it open, which Windows may refuse.
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]
 async fn an_original_renamed_meanwhile_is_never_replaced() {
-    use sub20_core::job::Phase;
     let encoding =
         |e: &JobEvent| matches!(e, JobEvent::Progress { phase: Phase::Encoding, percent, .. } if *percent > 0.0);
     let held = Arc::new(Mutex::new(Vec::new()));
