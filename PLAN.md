@@ -37,9 +37,9 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), CI on U
 Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardware and Discord steps are batched, spread across phases to fit.
 
 ### The owner, now
-- **First: ask your friends** (`docs/launch/beta-post.md`, 10 minutes), one at a time, not in a server. The wait for testers ends on 10 January.
+- **First: ask the three people who sent pull requests, then your friends** (`docs/launch/beta-post.md`, 10 minutes), one at a time, not in a server. The wait for testers ends on 10 January.
 - **Then submit Sub20** to AlternativeTo (`docs/launch/alternativeto.md`, 10 minutes), the two newsletters (`newsletters.md`, 10) and the blogs (`blogs.md`).
-- Open the installed Sub20 and check it offers 0.9.8, then take it: nobody has installed it yet. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
+- Open the installed Sub20 and check it offers 0.9.8, then take it. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
 - Open the triage task at claude.ai/code/routines and check its GitHub trigger: it had no run on record on 23 December, and Y4dd/Sub20#9 waited for the inbox.
 
 ---
@@ -57,10 +57,12 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-29: **Quality first is automatic, with no setting** (owner, on PR 9): when the part kept is already under the limit, try quality 20 first; otherwise go straight to the size. After 1.0, and after a check on more clips. The contributor was asked to make the change or hand it over. Figures: `record.md`, "A set quality first".
 - 2026-12-31: **The quality setting stays, and the cutoff may be looser** (owner, on PR 9), which changes the line above: Sub20 decides by itself, the slider stays under Options' More, and the owner would merge the contributor's pull request with that. Still after 1.0. Cutoffs measured the same day: `record.md`, "When to try quality 20 first".
 - 2026-12-31: **Quality 20 as one encode, before 1.0** (owner, on PR 9), which changes "after 1.0" in the two lines above: aim for the quality with a bitrate ceiling, so there is no separate try and no cutoff, and the normal retry stays. The slider stays, off by default. The contributor was asked for their opinion first. The Main Agent's proposed cut-off is 7 January, so it can be reviewed and tried before the 12th; later than that, it goes in the first update after. It stays off by default in 1.0: on 101 clips under 10 MB it missed its mark on the GPU and passed on the CPU. Figures: `record.md`, "One encode with a quality cap".
+- 2026-12-31: **Ship on 12 January, post a few times, decide on 4 March** (owner), after four agents judged the launch, its reach, its resume value and shelving it. **Before the tag,** as side jobs: a "Report a problem" link in Settings, install steps that mention Smart App Control, and the fix for a cut that leaves no picture. **Accepted for 1.0:** the backlog's other cases where Replace puts an original in the Recycle Bin; they need Replace turned on, and mostly an odd or damaged clip, and the notes name them. **Before the first Reddit post,** one clip finished on someone else's computer, an AMD one if possible. **On 4 March,** by Windows installer downloads and strangers who wrote: 100 or more and 3 or more, go on at this pace; 30 to 99, stop posting and fix only serious bugs; under 30 and nobody, stop promoting and leave it public.
+- 2026-12-31: **`docs/launch/` stays on the owner's computer, uncommitted** (owner): the drafts were public, and they are notes for posts the owner writes. Git's history still has them.
 
 ---
 
 ## Open questions
 Every decision waiting on the owner, one line each, deleted once answered: the question, the answer the agent recommends, and the tasks it blocks. For example: `- **Ship without testing in Safari?** *Yes, and say so in the README.* Blocks: P3-T4.`
 
-- **Get 1.0 ready for strangers, or stop here?** *Ship on 12 January, post a few times, decide on 4 March. Before the tag: a "Report a problem" link in the app, install steps that mention Smart App Control, the small fix for cutting a result that leaves no picture (`docs/backlog.md`), and the launch drafts moved out of the public repository. The rarer Replace cases are accepted and named in the release notes: they need an odd or damaged clip and Replace turned on, and the original is in the Recycle Bin.* Blocks: P4-T7.
+None waiting.

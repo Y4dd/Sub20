@@ -316,7 +316,7 @@ Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open
    - `guide()`'s "isn't code-signed yet" line in `collect-release.mjs`.
 
    **If not**, all of these stay as they are and say nothing new.
-5. **The notes say Linux is untested,** as the README does (P6-T7).
+5. **The notes say Linux is untested,** as the README does (P6-T7), and that with Replace turned on an odd or damaged clip's original can still go to the Recycle Bin (owner, 2026-12-31: accepted for 1.0; the cases are in `docs/backlog.md`).
 6. **Push, CI, then the dry run of `release.yml` by hand.** The dry run's `latest.json` has every key, each with a signature.
 
 **The tag and after** (the owner's):
@@ -336,6 +336,9 @@ Plan 5's 5.6, the way plan 2 released 0.9.0. Phase 4's Depends on holds: no open
 
    **Pass:** it comes back in the tray with no window, and Copy diagnostics says 1.0.0. **Failure:** it doesn't come back, comes back with a window, or comes back at the old version.
 2. **If signed:** download the installer from the release page in a browser and run it. **Pass:** Windows names SignPath Foundation as the publisher. **Failure:** it says "Unknown publisher". If 1.0.0 is the first signed release, this is the step P3-T8 left for this phase.
+
+3. **Report a problem** (added 2026-12-31): at the foot of Settings, choose it. **Pass:** your browser opens Sub20's new-issue page. **Failure:** nothing opens, or another page does.
+4. **Quality 20, only if Y4dd/Sub20#9 is in by 7 January:** compress two clips with it on, then off. **Pass:** both are under the limit and look right. **Failure:** one is over, or looks worse than without it.
 
 The AppImage's update is unchecked: the Arch sitting was skipped.
 
