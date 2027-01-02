@@ -866,7 +866,7 @@ fn put_away(
             // then copy without the lock (a copy can take a while) and delete.
             std::fs::OpenOptions::new().write(true).create_new(true).open(&destination)?;
             drop(naming);
-            move_by_copy(source, &destination, |from, to| std::fs::copy(from, to))
+            move_by_copy(source, &destination, |from, to| std::fs::copy(from, to), to_disk)
         }
     }
 }
@@ -875,6 +875,8 @@ fn put_away(
 /// meanwhile: a copy between drives takes a while, and a file saved over or
 /// added to since would be deleted without ever having been copied.
 /// One a program still has open for writing stays too (`no_writer`).
+/// `sync` puts the copy on the disk first: a power cut or a pulled drive would
+/// otherwise take what the system hadn't written out yet, with the source gone.
 /// shortcut: a program that opens the file or saves over it between the last
 /// look and the delete isn't noticed. Upgrade to a lock, or to renaming it
 /// aside before the look, if one is ever seen to.
@@ -882,11 +884,13 @@ fn move_by_copy(
     source: &Path,
     destination: &Path,
     copy: impl FnOnce(&Path, &Path) -> std::io::Result<u64>,
+    sync: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     // Not `fingerprint`, which rounds the date to seconds.
     let state = || std::fs::metadata(source).and_then(|m| Ok((m.len(), m.modified()?)));
     let error = match state().and_then(|before| Ok((before, copy(source, destination)?))) {
         Ok((before, size)) => {
+            let synced = sync(destination);
             // On Linux a large file renamed over the source can take half a second
             // to land. The metadata shows the old one until then, and the delete
             // would wait and take the new one. Listing the folder waits too.
@@ -895,7 +899,10 @@ fn move_by_copy(
             }
             let closed = crate::output::no_writer(source).is_ok();
             match state() {
-                Ok(now) if closed && now == before && size == before.0 => return std::fs::remove_file(source),
+                Ok(now) if closed && now == before && size == before.0 => match synced {
+                    Ok(()) => return std::fs::remove_file(source),
+                    Err(error) => error,
+                },
                 // The source may be gone, and then the whole copy is the only one.
                 Err(error) if size == before.0 => return Err(error),
                 _ => std::io::Error::other("it changed while it was being moved, or is still being written"),
@@ -905,6 +912,33 @@ fn move_by_copy(
     };
     let _ = std::fs::remove_file(destination);
     Err(error)
+}
+
+/// Waits until what was written to `file` is on its disk. It may be read-only,
+/// as a copy of a read-only original is, and stays so.
+/// shortcut: the folder's own entry for it isn't synced. Sync the folder too if
+/// a copy is ever missing after a power cut.
+fn to_disk(file: &Path) -> std::io::Result<()> {
+    let write = || std::fs::File::options().write(true).open(file);
+    #[cfg(windows)]
+    {
+        // Syncing needs a handle open for writing, which a read-only file refuses.
+        let kept = std::fs::metadata(file)?.permissions();
+        if kept.readonly() {
+            let mut writable = kept.clone();
+            #[allow(clippy::permissions_set_readonly_false)] // On Windows it only clears the attribute.
+            writable.set_readonly(false);
+            std::fs::set_permissions(file, writable)?;
+        }
+        // Only the opening is tried again: a second sync can pass after a failed one.
+        crate::settings::patiently(write)?.sync_all()?;
+        if kept.readonly() {
+            let _ = std::fs::set_permissions(file, kept);
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    write().or_else(|_| std::fs::File::open(file))?.sync_all()
 }
 
 #[cfg(test)]
@@ -2114,7 +2148,7 @@ mod tests {
             let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
             std::fs::write(&source, b"the old version").unwrap();
             let before = std::fs::metadata(&source).unwrap().modified().unwrap();
-            let moved = move_by_copy(&source, &destination, |from, to| {
+            let copy = |from: &Path, to: &Path| {
                 let size = std::fs::copy(from, to)?;
                 if change == "grown" {
                     std::fs::write(from, b"the old version and its end")?;
@@ -2130,7 +2164,8 @@ mod tests {
                     std::fs::rename(&newer, from)?;
                 }
                 Ok(size)
-            });
+            };
+            let moved = move_by_copy(&source, &destination, copy, |_| Ok(()));
             assert!(source.exists(), "{change}: the newer file was deleted");
             assert!(moved.is_err() && !destination.exists(), "{change}");
             drop(recorder);
@@ -2142,12 +2177,52 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
         std::fs::write(&source, b"the only version").unwrap();
-        let moved = move_by_copy(&source, &destination, |from, to| {
+        let copy = |from: &Path, to: &Path| {
             let size = std::fs::copy(from, to)?;
             std::fs::remove_file(from)?;
             Ok(size)
+        };
+        let moved = move_by_copy(&source, &destination, copy, |_| Ok(()));
+        assert!(moved.is_err());
+        assert_eq!(std::fs::read(&destination).unwrap(), b"the only version");
+    }
+
+    #[test]
+    fn an_original_stays_when_its_copy_cannot_reach_the_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
+        std::fs::write(&source, b"the only safe version").unwrap();
+        let copy = |from: &Path, to: &Path| std::fs::copy(from, to);
+        let moved = move_by_copy(&source, &destination, copy, |_| Err(std::io::Error::other("the drive was pulled")));
+        assert!(source.exists(), "the original was deleted while its copy was not on the disk");
+        assert_eq!(moved.unwrap_err().to_string(), "the drive was pulled");
+        assert!(!destination.exists(), "a copy that may be cut short was left behind");
+    }
+
+    #[test]
+    fn an_original_gone_before_its_copy_fails_to_sync_leaves_that_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
+        std::fs::write(&source, b"the only version").unwrap();
+        let copy = |from: &Path, to: &Path| std::fs::copy(from, to);
+        let moved = move_by_copy(&source, &destination, copy, |_| {
+            std::fs::remove_file(&source)?;
+            Err(std::io::Error::other("the drive was pulled"))
         });
         assert!(moved.is_err());
         assert_eq!(std::fs::read(&destination).unwrap(), b"the only version");
+    }
+
+    #[test]
+    fn a_read_only_copy_is_synced_and_stays_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let copy = dir.path().join("moved.mp4");
+        std::fs::write(&copy, b"all of it").unwrap();
+        let mut permissions = std::fs::metadata(&copy).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&copy, permissions.clone()).unwrap();
+        to_disk(&copy).unwrap();
+        assert_eq!(std::fs::read(&copy).unwrap(), b"all of it", "opening it for writing must not empty it");
+        assert_eq!(std::fs::metadata(&copy).unwrap().permissions(), permissions);
     }
 }
