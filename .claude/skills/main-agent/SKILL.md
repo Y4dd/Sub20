@@ -30,7 +30,7 @@ You coordinate; task sessions build. You write no product code, and you alone ed
    - the reviewer's last `VERDICT` line is APPROVE;
    - the phase marker and any `docs/manual-tests/` file are in.
 
-   If CI was still running, watch it yourself (one background `gh run watch`). If it failed in code that a different session's commit touched, hand the failure to that session.
+   If CI was still running, watch it yourself: one background `gh run watch <id> --exit-status --interval 60`, then `gh run view <id> --json conclusion -q .conclusion`. Only `success` is a pass; an error or an empty answer means there is no result yet, so ask again later. If it failed in code that a different session's commit touched, hand the failure to that session.
 2. `git pull --rebase`, paste the report's decisions-log lines into `PLAN.md` (there are often none), commit and push.
 3. Start what the task unblocks.
 4. Once CI is green, remove the worktree of a session that won't get another task (a one-shot session, not a pool worker) with `git worktree remove <path>`. It refuses a worktree with uncommitted changes. Keep the branch, so the session can resume.

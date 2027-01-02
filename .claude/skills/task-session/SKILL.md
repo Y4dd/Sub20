@@ -36,7 +36,7 @@ You can't approve your own work. The reviewer's `VERDICT` line decides:
 4. Then run `push`: fast-forward only, never force.
 
 ## 5. Confirm CI
-Get the run id with `gh run list --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'`. `--commit` needs the full SHA, and the run can take a few seconds to appear. Then run one background `gh run watch <id> --exit-status`, not a polling loop. A docs-only push may start no run.
+Get the run id with `gh run list --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId'`. `--commit` needs the full SHA, and the run can take a few seconds to appear. Then run one background `gh run watch <id> --exit-status --interval 60`, not a polling loop: all sessions share one hourly GitHub limit. When it ends, read the result with `gh run view <id> --json conclusion -q .conclusion`. Only `success` is a pass; an error or an empty answer means there is no result yet, so ask again later. A docs-only push may start no run.
 
 Fix any failure before reporting. If the failing run includes another session's commit and the failure is in code yours didn't touch, don't fix it: report it. With no CI set up yet, say so and report on the local checks.
 
