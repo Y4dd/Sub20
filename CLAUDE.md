@@ -161,7 +161,7 @@ What was decided and why, one file per part. Claude Code loads a folder's file o
 | Site: the pages, pictures, search, downloads | [`site/CLAUDE.md`](site/CLAUDE.md) |
 
 ## Discord facts
-H.264 plays inline on every device and stays the default. The owner's test (15 November 2026): on a Windows computer all three played inline; on a phone H.264 and HEVC played and AV1 did not. HEVC plays only where the device decodes it (an earlier test had it not playing), so the window says HEVC may not play on every device and AV1 may not play on phones, never that they won't; the free limit is 20 MiB, matching the app's 1024 × 1024 MB (confirmed by upload in November 2026: 20,971,000 bytes went through, 20,972,000 did not).
+H.264 plays inline on every device and stays the default. The owner's test (15 November 2026): on a Windows computer all three played inline; on a phone H.264 and HEVC played and AV1 did not. HEVC plays only where the device decodes it (an earlier test had it not playing), so the window says HEVC may not play on every device and AV1 may not play on phones, never that they won't; an MKV with AV1 and Opus (the "Smallest (AV1)" profile) plays in the chat on a Windows computer (owner, 2027-01-01; phones not tried); the free limit is 20 MiB, matching the app's 1024 × 1024 MB (confirmed by upload in November 2026: 20,971,000 bytes went through, 20,972,000 did not).
 
 ## Planned next
 [`PLAN.md`](PLAN.md) and `docs/phases/` are the road from here (adopted 8 December 2026), and `CHANGELOG.md` says what is out. `docs/plans/`, the seven plans before them, is history; `docs/plans/record.md` stays the home for measurements. Sub20 Lite is live but still gated on the size test across real clips, browsers and GPUs, which doesn't hold up 1.0.

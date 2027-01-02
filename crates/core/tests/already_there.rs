@@ -156,3 +156,18 @@ async fn an_original_that_grew_meanwhile_stays_until_all_of_it_is_compressed() {
     assert_eq!(w.binned(), [w.inbox.join("old1.mp4")]);
     w.done();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_original_a_recorder_still_has_open_stays() {
+    // Open until the tests end, with nothing written: a paused recording.
+    let open = |_: &Engine, inbox: &Path| {
+        std::mem::forget(std::fs::OpenOptions::new().append(true).open(inbox.join("old1.mp4")).unwrap());
+    };
+    let Some(w) = watched(1, open).await else { return };
+    w.asked(1).await;
+    w.watcher.decide(true);
+    w.until("the clip compressed", |s| (s.done, s.failed, s.in_progress) == (1, 0, 0)).await;
+    assert_eq!(w.binned(), <[PathBuf; 0]>::default());
+    assert!(w.inbox.join("old1.mp4").exists());
+    w.done();
+}

@@ -1,6 +1,6 @@
 # Phase 8: Found before 1.0
 
-**Status:** see `PLAN.md`. **All done but T3, which waits on its Discord check.** **Runs before Phase 4's release (P4-T7)**, out of number order. **Depends on:** none. **Read first:** `CLAUDE.md`, [`../critique/before-1.0.md`](../critique/before-1.0.md)
+**Status:** see `PLAN.md`. **All done.** **Runs before Phase 4's release (P4-T7)**, out of number order. **Depends on:** none. **Read first:** `CLAUDE.md`, [`../critique/before-1.0.md`](../critique/before-1.0.md)
 
 ## Goal
 The two faults the December critique reproduced are fixed before 1.0, and the guidance the agents work from is true. Serves priorities 1 and 2.
@@ -69,8 +69,8 @@ New features (Phase 7, and Y4dd/Sub20#9, which the owner answered: not before 1.
 - **A trim inside a held frame** comes out with no picture with FFmpeg 9.0, which Sub20 ships, so it is said and the original stays, half a second's trim included. FFmpeg 6.1 (Ubuntu's) repeats a frame until the next one instead, so there nothing is missing. A track that begins after the trim isn't missed either.
 - **Not done:** only ends are compared. A gap at the start or in the middle isn't noticed, nor a picture that decodes to garbage, nor one of several mixed sound tracks that dies under the others, nor up to a second of one track where a file was cut off within a second of the end of the part kept (nothing readable is lost; it only isn't said). **Found, not fixed:** trimming a `.ts` file loses the picture up to its next keyframe (the first 2 s of a trim from 4 s, keyframes every 3 s), and all of it if none follows; only the second is said. A `.ts` with a still of over half a minute, trimmed inside it, showed 4 s of the picture from after it (seen in the review).
 
-### P8-T3: "Smallest (AV1)" saves a file Discord plays
-**Depends on:** none. **Model:** Opus. **Waits for** `docs/manual-tests/P8-T3.md`, one paste into Discord.
+### P8-T3: "Smallest (AV1)" saves a file Discord plays [done 2027-01-01]
+**Depends on:** none. **Model:** Opus. **Waited for** one paste into Discord.
 
 **Read, not confirmed:** the shipped profile "Smallest (AV1)" saves MKV with Opus (`settings.rs`, `Settings::default`), and nothing found says Discord plays MKV in the chat. From the backlog.
 
@@ -82,6 +82,8 @@ New features (Phase 7, and Y4dd/Sub20#9, which the owner answered: not before 1.
 - Options says beside MKV that Discord doesn't play it in the chat.
 
 **Acceptance.** Automated: unit tests for the move (untouched, changed, renamed), a window spec for the note. Manual: the paste above.
+
+**Built:** nothing to build. The owner pasted a "Smallest (AV1)" result (MKV with Opus) into Discord on Windows on 2027-01-01 and it played in the chat, so the profile stays as it is.
 
 ### P8-T4: CLAUDE.md is true, and split by folder [done 2026-12-23]
 **Depends on:** P8-T1, P8-T2. **Model:** Sonnet.

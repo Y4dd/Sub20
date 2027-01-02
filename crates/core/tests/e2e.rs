@@ -2001,6 +2001,39 @@ async fn an_original_that_changes_as_the_result_is_saved_is_never_replaced() {
     no_leftovers(&b.root);
 }
 
+/// A recorder writes in bursts: between two the file looks still, but the recorder has it open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recording_still_being_written_is_never_replaced() {
+    let recorder = Mutex::new(None);
+    let open = move |root: &Path| {
+        let file = std::fs::File::options().append(true).open(root.join("clip.mp4")).unwrap();
+        *recorder.lock().unwrap() = Some(file);
+    };
+    let Some(b) = bench_with(open).await else { return };
+    replaces_nothing(&b).await;
+    assert!(b.root.join("clip.mp4").exists());
+}
+
+/// Opened between the first look and the bin, so only the bin's own look can tell.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_original_opened_for_writing_as_the_result_is_saved_is_never_replaced() {
+    let saving = |e: &JobEvent| matches!(e, JobEvent::Progress { phase: Phase::Finalizing, .. });
+    let recorder = Mutex::new(None);
+    let open = move |root: &Path| {
+        let file = std::fs::File::options().append(true).open(root.join("clip.mp4")).unwrap();
+        *recorder.lock().unwrap() = Some(file);
+    };
+    let Some(b) = bench_at(saving, open).await else { return };
+    let input = b.root.join("clip.mp4");
+    make_source(&b.tools, &input, 3, "320x180").await;
+    let (_, done) = b.engine.submit_and_wait(JobSpec { replace_original: true, ..spec(&input, on_the_cpu()) });
+    let result = done.await.unwrap().expect("the job should succeed");
+    assert!(!result.replaced_original && !b.root.join("bin").exists(), "{result:?}");
+    assert!(input.exists());
+    assert_eq!(result.output, b.root.join("clip-2.mp4"));
+    no_leftovers(&b.root);
+}
+
 /// Renamed once FFmpeg has it open, which Windows may refuse.
 #[cfg(target_os = "linux")]
 #[tokio::test(flavor = "multi_thread")]

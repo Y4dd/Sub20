@@ -30,17 +30,16 @@ As `CLAUDE.md`'s Environment: Windows 11 with an RTX 5070 Ti (verified), CI on U
 | 3 | Reliability and the beta's close: plans 3 and 7's open work, one hardware sitting | built (T7 closes on 10 January 2027 with whatever has come in; T8 waits on SignPath, which holds nothing) |
 | 4 | 1.0 and the launch (plan 5) | in progress (T1, T2, T5, T9 done; T3, T4 built; T8 done 2026-12-23 and live; T7, the 1.0.0 release, is planned for 12 January 2027, after Phase 6) |
 | 6 | Safe before 1.0: the faults the December research found, true public words, 0.9.7. Runs before Phase 4 ends | done (0.9.7 published 2026-12-22; T2 not tried on a real iPhone clip) |
-| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | in progress: T1, T2, T4, T5 and T6 done (0.9.8 published 2026-12-23); T3 waits on its Discord check |
+| 8 | Found before 1.0: the two faults the December critique reproduced, one Discord check, CLAUDE.md made true. Runs before P4-T7 | done (0.9.8 published 2026-12-23; the Discord check passed 2027-01-01) |
 | 5 | Lite past its gate (plan 4) | T1 and T2 done 2026-12-23; the gate itself waits on clips from other browsers and GPUs |
 | 7 | Small things after 1.0: copy all, finished notices, paste to add, winget, the Store question | not started |
 
 Check budget: 15 × 2 = **30 minutes** of manual checks per phase at most. Hardware and Discord steps are batched, spread across phases to fit.
 
 ### The owner, now
-- **First: ask the three people who sent pull requests, then your friends** (`docs/launch/beta-post.md`, 10 minutes), one at a time, not in a server. The wait for testers ends on 10 January.
-- **Then submit Sub20** to AlternativeTo (`docs/launch/alternativeto.md`, 10 minutes), the two newsletters (`newsletters.md`, 10) and the blogs (`blogs.md`).
-- Open the installed Sub20 and check it offers 0.9.8, then take it. In the same sitting, paste one MKV into Discord (`docs/manual-tests/P8-T3.md`).
-- Open the triage task at claude.ai/code/routines and check its GitHub trigger: it had no run on record on 23 December, and Y4dd/Sub20#9 waited for the inbox.
+- **First: your friends who share clips** (10 minutes), one at a time, not in a server, AMD owners first. The wait for testers ends on 10 January. The people who sent pull requests are not asked (owner, 2027-01-01).
+- **Then submit Sub20** to the two newsletters (10 minutes) and the blogs (5 each). AlternativeTo is submitted. The texts are in `docs/launch/`, on your computer.
+- Open the triage task at claude.ai/code/routines and check that a GitHub trigger is attached: the task is on, but had no run on 1 January, though Y4dd/Sub20#9 was opened after it was made.
 
 ---
 
@@ -60,6 +59,7 @@ Phases 0 and 1: [`docs/decisions/phase-0-1.md`](docs/decisions/phase-0-1.md). Ph
 - 2026-12-31: **Ship on 12 January, post a few times, decide on 4 March** (owner), after four agents judged the launch, its reach, its resume value and shelving it. **Before the tag,** as side jobs: a "Report a problem" link in Settings, install steps that mention Smart App Control, and the fix for a cut that leaves no picture. **Accepted for 1.0:** the backlog's other cases where Replace puts an original in the Recycle Bin; they need Replace turned on, and mostly an odd or damaged clip, and the notes name them. **Before the first Reddit post,** one clip finished on someone else's computer, an AMD one if possible. **On 4 March,** by Windows installer downloads and strangers who wrote: 100 or more and 3 or more, go on at this pace; 30 to 99, stop posting and fix only serious bugs; under 30 and nobody, stop promoting and leave it public.
 - 2026-12-31: **`docs/launch/` stays on the owner's computer, uncommitted** (owner): the drafts were public, and they are notes for posts the owner writes. Git's history still has them.
 - 2027-01-01: **Five more file-safety fixes go into 1.0** (owner), after an unattended run on the server: Replace bins only the file it read; the watch's move to another drive keeps an original that changed meanwhile; a cut that would push a result over its limit is refused; clips waiting on the bench survive a start without their drive; and "Keep only the sound" always keeps the video, also with Replace on. Two more fixes wait until after 1.0, and the run's other findings are in the backlog, "From the server's run".
+- 2027-01-01: **A sixth file-safety fix goes into 1.0** (owner): Replace and the watch leave a recording alone while a program has it open for writing. Found while building it: the watch's move to another drive deleted such a recording for good, not into the bin.
 
 ---
 

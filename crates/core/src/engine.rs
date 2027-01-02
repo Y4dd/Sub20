@@ -190,7 +190,9 @@ impl Engine {
         }
     }
 
+    /// Sends a file to the bin, unless a program is still writing to it.
     pub(crate) fn to_bin(&self, file: &Path) -> std::io::Result<()> {
+        output::no_writer(file)?;
         (self.inner.bin)(file)
     }
 
@@ -771,9 +773,13 @@ impl Engine {
         let same = || as_read.is_some() && state() == as_read;
         // A result with only the sound can't stand in for the video.
         let may_replace = spec.replace_original && !spec.options.audio_only && short_of.is_none();
-        let replace = may_replace && same();
+        // `to_bin` asks about a writer again; asked here too, the result gets its usual name.
+        let replace = may_replace && output::no_writer(&input).is_ok() && same();
         if may_replace && !replace {
-            self.log(id, "The original was changed or moved while it was being compressed, so it is kept.");
+            self.log(
+                id,
+                "The original was changed or moved while it was being compressed, or is still being written, so it is kept.",
+            );
         }
 
         // Publish under the final name.

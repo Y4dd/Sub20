@@ -19,6 +19,9 @@ What changed in each release. The format follows
   refuses such a cut when it could put the video over its size limit.
 - Replace no longer puts a video in the Recycle Bin if it was changed, moved or
   renamed while it was being compressed. Both files are kept.
+- A recording that is still running, or paused, is no longer put in the Recycle
+  Bin by Replace, nor deleted or moved by the folder watch, while the recorder
+  has the file open.
 - "Keep only the sound" no longer puts the video in the Recycle Bin when
   Replace is on, or when a watched folder's originals are set to be deleted.
   The sound is saved and the video stays.

@@ -111,6 +111,58 @@ pub fn place(
     Ok(Placed { path: if renamed { wanted } else { saved }, replaced: true, note: None })
 }
 
+/// Fails while a program has `path` open for writing, as a recorder does from
+/// its first frame to its last, also between its bursts and while paused. A
+/// file that can't be asked about passes: what comes next meets the same trouble.
+/// Ask this before comparing size and date, so a writer that has just closed shows there.
+// shortcut: a recorder that closes the file between bursts isn't noticed, nor, on Linux, one in another user's file or on a drive without leases; the size and date looked at beside this are all there is then.
+pub(crate) fn no_writer(path: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    let free = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Sharing reads and deletes but not writes: refused while a writer is there.
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_DELETE: u32 = 4;
+        const ERROR_SHARING_VIOLATION: i32 = 32;
+        // Asked once: a recorder that closes during a wait would pass with what it wrote last unseen.
+        let open = std::fs::File::options().read(true).share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE).open(path);
+        !matches!(open, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION))
+    };
+    #[cfg(target_os = "linux")]
+    let free = {
+        use std::os::fd::AsRawFd;
+        // `fcntl.h`'s, which libc leaves out for glibc.
+        const F_SETSIG: libc::c_int = 10;
+        let Ok(file) = std::fs::File::open(path) else { return Ok(()) };
+        let fd = file.as_raw_fd();
+        // SAFETY: plain system calls on a descriptor that is open until the end of this block.
+        // A read lease is refused with EAGAIN while the file is open for writing. Someone opening
+        // it while the lease lasts raises a signal, SIGIO by default, which would end Sub20;
+        // SIGURG is ignored. Without that signal set, no lease is asked for.
+        unsafe {
+            if libc::fcntl(fd, F_SETSIG, libc::SIGURG) == -1 {
+                return Ok(());
+            }
+            let leased = libc::fcntl(fd, libc::F_SETLEASE, libc::F_RDLCK) != -1;
+            let refused = !leased && io::Error::last_os_error().raw_os_error() == Some(libc::EAGAIN);
+            if leased {
+                libc::fcntl(fd, libc::F_SETLEASE, libc::F_UNLCK);
+            }
+            !refused
+        }
+    };
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let free = {
+        let _ = path;
+        true
+    };
+    if free {
+        Ok(())
+    } else {
+        Err(io::Error::other("another program is still writing to it"))
+    }
+}
+
 /// Where a job writes until its result is finished: `.stem.1a2b3c4d.part.ext`
 /// in the results folder, hidden on Linux and skipped by the folder watch.
 /// `id` is the job's, a UUID.
@@ -235,6 +287,20 @@ mod tests {
         assert_eq!(clean_name("   ", "mp4"), None);
         assert_eq!(clean_name("...", "mp4"), None);
         assert_eq!(clean_name("??", "mp4"), None);
+    }
+
+    #[test]
+    fn a_file_open_for_writing_is_told_from_one_being_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clip.mp4");
+        let writer = std::fs::File::create(&path).unwrap();
+        assert!(no_writer(&path).is_err(), "nothing was written lately, but it is open");
+        drop(writer);
+        let reader = std::fs::File::open(&path).unwrap();
+        no_writer(&path).unwrap();
+        no_writer(&path).expect("asking leaves nothing behind");
+        drop(reader);
+        no_writer(&dir.path().join("gone.mp4")).expect("the caller finds out what is wrong");
     }
 
     fn bin(dir: &Path) -> impl Fn(&Path) -> io::Result<()> + '_ {

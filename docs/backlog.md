@@ -33,7 +33,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 - **The empty bracket animates its width on drag-over** (audit 5) → #5.
 
 **From the December research** (2026-12-21; read in the code, not reproduced; Phase 6 took the rest):
-- **The shipped profile "Smallest (AV1)" saves MKV:** now P8-T3.
 - **An encoder that hangs is never noticed:** an encode has no time limit; Cancel works. M. FFmpeg 9.0.2 itself hung on a trim of one odd fragmented MP4 made for a test (P8-T2, tried outside the app).
 - **NVENC's quality features are off** (lookahead, adaptive quantisation, multipass). Needs a quality measure (SSIM or VMAF) that `perf` doesn't have, and the first aims measured again. M.
 - **200 filmstrips take about two minutes,** two at a time (`pick.md` 16, never moved here). S.
@@ -93,7 +92,6 @@ Work found along the way that no phase holds yet: audit findings past a phase's 
 
 **From the server's run** (2027-01-01; FFmpeg 9.0.2 on Linux with an RTX 2060, generated clips only, nothing tried on Windows unless it says so). Reproduced there, unless it says otherwise.
 - **Two fixes are built and wait until after 1.0,** as local branches on the owner's computer, each with the reviewer's APPROVE: `run/r1-3-watch-drive-back` (the watch starts again when its folder is back; it removes the entry above) and `run/r2-3-first-try-index` (a long clip whose MP4 index pushed the first try over is encoded once: a stand-in for 15 minutes at 20 MB took 9.4 s instead of 17.1).
-- **Replace can bin a recording that is still running,** when a part near its start is trimmed: 6 of 12 tries, with the check that Replace bins only the file it read in place, because a recorder writes in bursts and the file looks still between two. The watch's "Delete them" can do the same to a recording that is paused. The file goes to the bin, not away. The trial fix works on Linux only. First step: try it on Windows with a real recorder, which may refuse. M.
 - **Settings or history that can't be read at a start are replaced** with the defaults or an empty list, and no `.broken` copy is kept (run with a file the user may not read). By reading: a damaged `bench.json` is read as an empty bench, also with no copy, and `settings::write_atomic` doesn't sync before it renames, so a power cut could leave a file empty. S to M.
 - **"Holds 37 minutes at most" isn't true:** a 37-minute clip at 20 MB was accepted, then failed after two tries. Nothing was saved over the limit. The planner keeps back a fixed share for the MP4's index, which grows with the number of frames. The fix changes a number the window shows, `mock.ts` and Lite: the owner's call. S.
 - **AV1 on the CPU can waste half the size on a clip of a few seconds:** SVT-AV1's first try came out up to 82% over, and the retry then overcorrects. Other clips didn't show it, and no margin suited them all, so it needs real recordings. M.

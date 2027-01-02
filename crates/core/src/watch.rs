@@ -776,9 +776,9 @@ fn dispatch(shared: &Arc<Shared>, config: &WatchSettings, path: PathBuf, k: Stri
             status.in_progress = shared.in_flight.lock().expect("flight lock").len() as u32;
             return;
         }
-        // More was saved to it since, so the result may lack its end: it stays,
-        // and counts as new.
-        let originals = if fingerprint(&path) == Some(print) {
+        // More was saved to it since, or is about to be, so the result may lack
+        // its end: it stays, and counts as new once it has changed.
+        let originals = if crate::output::no_writer(&path).is_ok() && fingerprint(&path) == Some(print) {
             safer(chosen, shared.engine.settings().get().watch.originals)
         } else {
             Originals::Keep
@@ -874,9 +874,10 @@ fn put_away(
 /// Copies `source` over `destination`, then deletes it, unless it changed
 /// meanwhile: a copy between drives takes a while, and a file saved over or
 /// added to since would be deleted without ever having been copied.
-/// shortcut: a program that holds the file open and writes after the last look,
-/// or saves over it between that look and the delete, isn't noticed. Upgrade to
-/// a lock, or to renaming it aside before the look, if one is ever seen to.
+/// One a program still has open for writing stays too (`no_writer`).
+/// shortcut: a program that opens the file or saves over it between the last
+/// look and the delete isn't noticed. Upgrade to a lock, or to renaming it
+/// aside before the look, if one is ever seen to.
 fn move_by_copy(
     source: &Path,
     destination: &Path,
@@ -892,11 +893,12 @@ fn move_by_copy(
             if let Some(Ok(mut folder)) = source.parent().map(std::fs::read_dir) {
                 let _ = folder.next();
             }
+            let closed = crate::output::no_writer(source).is_ok();
             match state() {
-                Ok(now) if now == before && size == before.0 => return std::fs::remove_file(source),
+                Ok(now) if closed && now == before && size == before.0 => return std::fs::remove_file(source),
                 // The source may be gone, and then the whole copy is the only one.
                 Err(error) if size == before.0 => return Err(error),
-                _ => std::io::Error::other("it changed while it was being moved"),
+                _ => std::io::Error::other("it changed while it was being moved, or is still being written"),
             }
         }
         Err(error) => error,
@@ -2106,7 +2108,8 @@ mod tests {
 
     #[test]
     fn an_original_changed_while_it_is_copied_stays() {
-        for change in ["saved over", "grown"] {
+        for change in ["saved over", "grown", "still open in a recorder"] {
+            let mut recorder = None;
             let dir = tempfile::tempdir().unwrap();
             let (source, destination) = (dir.path().join("clip.mp4"), dir.path().join("moved.mp4"));
             std::fs::write(&source, b"the old version").unwrap();
@@ -2115,6 +2118,8 @@ mod tests {
                 let size = std::fs::copy(from, to)?;
                 if change == "grown" {
                     std::fs::write(from, b"the old version and its end")?;
+                } else if change == "still open in a recorder" {
+                    recorder = Some(std::fs::File::options().append(true).open(from)?);
                 } else {
                     // As long as the old one, so only its date tells them apart, by under a second.
                     let newer = from.with_extension("tmp");
@@ -2128,6 +2133,7 @@ mod tests {
             });
             assert!(source.exists(), "{change}: the newer file was deleted");
             assert!(moved.is_err() && !destination.exists(), "{change}");
+            drop(recorder);
         }
     }
 
